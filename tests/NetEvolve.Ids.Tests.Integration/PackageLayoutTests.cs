@@ -36,8 +36,8 @@ public class PackageLayoutTests
                     UseShellExecute = false,
                 }
             )!;
-            var log = await process.StandardOutput.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            var log = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
             if (process.ExitCode != 0)
             {
                 throw new InvalidOperationException(
@@ -45,17 +45,18 @@ public class PackageLayoutTests
                 );
             }
 
-            var package = await ZipFile
-                .OpenReadAsync(Directory.GetFiles(output, "*.nupkg").Single(), cancellationToken)
-                .ConfigureAwait(false);
-            await using (package.ConfigureAwait(false))
+            var package = await ZipFile.OpenReadAsync(
+                Directory.GetFiles(output, "*.nupkg").Single(),
+                cancellationToken
+            );
+            await using (package)
             {
                 _entries = [.. package.Entries.Select(entry => entry.FullName)];
                 var nuspec = package.Entries.Single(entry =>
                     entry.FullName.EndsWith(".nuspec", StringComparison.Ordinal)
                 );
-                using var reader = new StreamReader(await nuspec.OpenAsync(cancellationToken).ConfigureAwait(false));
-                _nuspec = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+                using var reader = new StreamReader(await nuspec.OpenAsync(cancellationToken));
+                _nuspec = await reader.ReadToEndAsync(cancellationToken);
             }
         }
         finally
@@ -78,6 +79,6 @@ public class PackageLayoutTests
     private static string Metadata(string key) =>
         typeof(PackageLayoutTests)
             .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => string.Equals(attribute.Key, key, StringComparison.Ordinal))
+            .Single(attribute => attribute.Key == key)
             .Value!;
 }

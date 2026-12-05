@@ -26,6 +26,6 @@ public class GeneratorTests
         var driver = CSharpGeneratorDriver.Create(generators).RunGenerators(compilation, cancellationToken);
 
         _ = await Assert.That(generators).Count().IsEqualTo(1);
-        _ = await Verify(driver).ToTask().ConfigureAwait(false);
+        _ = await Verify(driver);
     }
 }
