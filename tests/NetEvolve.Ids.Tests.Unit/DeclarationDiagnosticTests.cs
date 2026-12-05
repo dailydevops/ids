@@ -31,14 +31,10 @@ public class DeclarationDiagnosticTests
 
         var diagnostic = result.Diagnostics.Single(d => d.Id == id);
         _ = await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
-        _ = await Assert.That(diagnostic.Location.SourceTree).IsNotNull();
-        _ = await Assert
-            .That(
-                diagnostic
-                    .Location.SourceTree!.ToString()
-                    .Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length)
-            )
-            .IsEqualTo(expectedLocationText);
+        ArgumentNullException.ThrowIfNull(expectedLocationText);
+        var start = source.IndexOf(expectedLocationText, StringComparison.Ordinal);
+        _ = await Assert.That(diagnostic.Location.SourceSpan.Start).IsEqualTo(start);
+        _ = await Assert.That(diagnostic.Location.SourceSpan.Length).IsEqualTo(expectedLocationText.Length);
         _ = await Assert
             .That(result.GeneratedTrees.Any(tree => tree.FilePath.EndsWith(".Id.g.cs", StringComparison.Ordinal)))
             .IsFalse();

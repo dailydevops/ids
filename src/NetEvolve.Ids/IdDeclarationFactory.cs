@@ -57,9 +57,33 @@ internal static class IdDeclarationFactory
                 .AttributeClass!.TypeArguments[0]
                 .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             new EquatableArray<string>(GetDeclaredMembers(symbol)),
-            new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span)
+            new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),
+            new EquatableArray<SourceLocation>(GetDuplicateAttributeLocations(symbol, attribute, cancellationToken))
         );
     }
+
+    private static ImmutableArray<SourceLocation> GetDuplicateAttributeLocations(
+        INamedTypeSymbol symbol,
+        AttributeData attribute,
+        CancellationToken cancellationToken
+    ) =>
+        [
+            .. symbol
+                .GetAttributes()
+                .Where(candidate =>
+                    SymbolEqualityComparer.Default.Equals(
+                        candidate.AttributeClass?.OriginalDefinition,
+                        attribute.AttributeClass!.OriginalDefinition
+                    )
+                )
+                .Skip(1)
+                .Select(duplicate =>
+                {
+                    var location = duplicate.ApplicationSyntaxReference!.GetSyntax(cancellationToken).GetLocation();
+                    var lineSpan = location.GetLineSpan();
+                    return new SourceLocation(lineSpan.Path, location.SourceSpan, lineSpan.Span);
+                }),
+        ];
 
     private static ContainingType CreateContainingType(INamedTypeSymbol symbol, CancellationToken cancellationToken) =>
         new(

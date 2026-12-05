@@ -31,8 +31,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(declarations, static (output, declaration) =>
         {
-            // Diagnostics for invalid declarations are reported by a later step; until then they are skipped.
-            if (IdSourceBuilder.IsValid(declaration))
+            if (!DeclarationDiagnostics.Report(output, declaration))
             {
                 output.AddSource(IdSourceBuilder.GetHintName(declaration), IdSourceBuilder.Build(declaration));
             }
