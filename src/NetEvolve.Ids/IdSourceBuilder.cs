@@ -84,7 +84,8 @@ internal static class IdSourceBuilder
         var members = $$"""
             {{GetAccessibility(
                 declaration.Accessibility
-            )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>
+            )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>,
+                global::System.IComparable<{{name}}>, global::System.IComparable
             {
                 private readonly {{type}} _value;
 
@@ -98,6 +99,13 @@ internal static class IdSourceBuilder
 
                 public bool Equals({{name}} other) => {{comparer}}.Equals(_value, other._value);
 
+                public int CompareTo({{name}} other) => _value.CompareTo(other._value);
+
+                int global::System.IComparable.CompareTo(object? obj) =>
+                    obj is null ? 1
+                    : obj is {{name}} other ? CompareTo(other)
+                    : throw new global::System.ArgumentException("Object must be of type {{name}}.", nameof(obj));
+
                 public override bool Equals(object? obj) => obj is {{name}} other && Equals(other);
 
                 public override int GetHashCode() => {{comparer}}.GetHashCode(_value);
@@ -107,6 +115,14 @@ internal static class IdSourceBuilder
                 public static bool operator ==({{name}} left, {{name}} right) => left.Equals(right);
 
                 public static bool operator !=({{name}} left, {{name}} right) => !left.Equals(right);
+
+                public static bool operator <({{name}} left, {{name}} right) => left.CompareTo(right) < 0;
+
+                public static bool operator <=({{name}} left, {{name}} right) => left.CompareTo(right) <= 0;
+
+                public static bool operator >({{name}} left, {{name}} right) => left.CompareTo(right) > 0;
+
+                public static bool operator >=({{name}} left, {{name}} right) => left.CompareTo(right) >= 0;
 
                 public static explicit operator {{name}}({{type}} value) => new {{name}}(value);
 
