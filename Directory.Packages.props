@@ -18,7 +18,7 @@
     <GlobalPackageReference Include="Roslynator.Refactorings" Version="5.0.1" />
   </ItemGroup>
   <ItemGroup Label="Entity Framework Core, matching the target framework">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" Condition=" '$(TargetFramework)' == 'net10.0' " />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net10.0' " />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup>
