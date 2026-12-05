@@ -50,6 +50,33 @@ public class MarkerAttributeTests
     }
 
     [Test]
+    public async Task Generator_ProjectWithPartialEmbeddedAttribute_CompilesWithoutDiagnostics(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Other generators (for example TUnit) emit EmbeddedAttribute as a partial class into the same project.
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            """
+            namespace Microsoft.CodeAnalysis
+            {
+                internal sealed partial class EmbeddedAttribute : System.Attribute { }
+            }
+
+            [NetEvolve.Ids.Id<int>]
+            public partial struct OrderId;
+            """,
+            cancellationToken: cancellationToken
+        );
+
+        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
+
+        _ = await Assert.That(updated.GetDiagnostics(cancellationToken)).IsEmpty();
+    }
+
+    [Test]
     public async Task Generator_TwoProjectsWithInternalsVisibleTo_CompileWithoutAmbiguity(
         CancellationToken cancellationToken
     )
