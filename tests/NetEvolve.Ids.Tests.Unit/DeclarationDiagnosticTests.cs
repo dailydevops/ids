@@ -56,6 +56,28 @@ public class DeclarationDiagnosticTests
     }
 
     [Test]
+    [Arguments("protected")]
+    [Arguments("private protected")]
+    [Arguments("protected internal")]
+    public async Task Declaration_ProtectedStyle_ReportsOnlyNeid0007(
+        string modifiers,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = $"using NetEvolve.Ids;\npartial class Outer {{ [Id<int>] {modifiers} partial struct OrderId; }}";
+        var (output, driver) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation("DiagnosticTests", source, cancellationToken: cancellationToken),
+            cancellationToken
+        );
+
+        _ = await Assert.That(driver.GetRunResult().Diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0007"]);
+        _ = await Assert
+            .That(output.GetDiagnostics(cancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error))
+            .IsEmpty();
+    }
+
+    [Test]
     [Arguments("partial class Outer { [Id<int>] internal partial struct OrderId; }")]
     [Arguments("public partial class Outer { [Id<int>] public partial struct OrderId; }")]
     [Arguments("[Id<int>] public partial struct OrderId;")]

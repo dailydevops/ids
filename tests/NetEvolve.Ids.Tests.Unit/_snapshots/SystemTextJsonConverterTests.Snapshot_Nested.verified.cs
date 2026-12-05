@@ -6,10 +6,10 @@ namespace Shop
     public partial class Outer
     {
         [global::System.Text.Json.Serialization.JsonConverter(typeof(OrderId.SystemTextJsonConverter))]
-        private readonly partial struct OrderId
+        internal readonly partial struct OrderId
         {
             /// <summary>Reads and writes <see cref="OrderId"/> as its raw value, exactly like the backing type.</summary>
-            private sealed class SystemTextJsonConverter : global::System.Text.Json.Serialization.JsonConverter<OrderId>
+            internal sealed class SystemTextJsonConverter : global::System.Text.Json.Serialization.JsonConverter<OrderId>
             {
                 public override OrderId Read(
                     ref global::System.Text.Json.Utf8JsonReader reader,

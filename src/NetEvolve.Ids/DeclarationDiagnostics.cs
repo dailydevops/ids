@@ -84,16 +84,7 @@ internal static class DeclarationDiagnostics
             Report(ContainingTypeNotPartial, location, declaration.Name, containingType.Name);
         }
 
-        // Effective accessibility is the narrowest one along the chain of containing types.
-        var narrowest = declaration.Accessibility;
-        foreach (var containingType in containingTypes)
-        {
-            if (containingType.Accessibility is not (Accessibility.Public or Accessibility.Internal))
-            {
-                narrowest = containingType.Accessibility;
-            }
-        }
-
+        var narrowest = GetEffectiveAccessibility(declaration);
         if (narrowest is not (Accessibility.Public or Accessibility.Internal))
         {
             Report(NotPublicOrInternal, location, declaration.Name, Describe(narrowest));
@@ -105,6 +96,21 @@ internal static class DeclarationDiagnostics
         }
 
         return reported;
+    }
+
+    /// <summary>The narrowest accessibility along the declaration and its containing types.</summary>
+    internal static Accessibility GetEffectiveAccessibility(IdDeclaration declaration)
+    {
+        var narrowest = declaration.Accessibility;
+        foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
+        {
+            if (containingType.Accessibility is not (Accessibility.Public or Accessibility.Internal))
+            {
+                narrowest = containingType.Accessibility;
+            }
+        }
+
+        return narrowest;
     }
 
     private static string Describe(Accessibility accessibility) =>
