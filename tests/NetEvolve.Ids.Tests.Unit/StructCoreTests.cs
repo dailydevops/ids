@@ -119,11 +119,15 @@ public class StructCoreTests
     }
 
     [Test]
-    [Arguments("int x = new OrderId(1);")]
-    [Arguments("OrderId x = 1;")]
-    [Arguments("OrderId a = default; OtherId b = a;")]
-    [Arguments("OtherId a = default; OrderId b = a;")]
-    public async Task Id_ImplicitConversion_DoesNotCompile(string statement, CancellationToken cancellationToken)
+    [Arguments("int x = new OrderId(1);", "CS0266")]
+    [Arguments("OrderId x = 1;", "CS0266")]
+    [Arguments("OrderId a = default; OtherId b = a;", "CS0029")]
+    [Arguments("OtherId a = default; OrderId b = a;", "CS0029")]
+    public async Task Id_ImplicitConversion_DoesNotCompile(
+        string statement,
+        string expectedCode,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var compilation = GeneratorHarness.CreateCompilation(
@@ -143,7 +147,7 @@ public class StructCoreTests
 
         // Without the generated members the statements fail for another reason, so require the generated types.
         _ = await Assert.That(GeneratedIds(driver)).Count().IsEqualTo(2);
-        _ = await Assert.That(updated.GetDiagnostics(cancellationToken).Select(d => d.Id)).Contains("CS0266");
+        _ = await Assert.That(updated.GetDiagnostics(cancellationToken).Select(d => d.Id)).Contains(expectedCode);
     }
 
     [Test]
@@ -210,6 +214,25 @@ public class StructCoreTests
         var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
 
         _ = await Assert.That(driver.GetRunResult().Results.Single().Exception).IsNull();
+    }
+
+    [Test]
+    public async Task Id_AttributeOnlyOnLaterPart_StillGenerates(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness
+            .CreateCompilation("Consumer", "partial struct OrderId;", cancellationToken: cancellationToken)
+            .AddSyntaxTrees(
+                CSharpSyntaxTree.ParseText(
+                    "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
+                    cancellationToken: cancellationToken
+                )
+            );
+
+        var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+
+        _ = await Assert.That(GeneratedIds(driver)).HasSingleItem();
+        _ = await Assert.That(updated.GetDiagnostics(cancellationToken)).IsEmpty();
     }
 
     [Test]
