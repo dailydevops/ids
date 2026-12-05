@@ -31,19 +31,31 @@ internal static class GeneratorHarness
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var generators = Assembly
-            .Load("NetEvolve.Ids")
-            .GetTypes()
-            .Where(type => typeof(IIncrementalGenerator).IsAssignableFrom(type))
-            .Select(type =>
-                ((IIncrementalGenerator)Activator.CreateInstance(type, nonPublic: true)!).AsSourceGenerator()
-            )
-            .ToArray();
         var driver = CSharpGeneratorDriver
-            .Create(generators)
+            .Create(CreateGenerators())
             .RunGeneratorsAndUpdateCompilation(compilation, out var updated, out _, cancellationToken);
         return (updated, driver);
     }
+
+    public static GeneratorDriver CreateTrackingDriver() =>
+        CSharpGeneratorDriver.Create(
+            CreateGenerators(),
+            driverOptions: new GeneratorDriverOptions(
+                IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true
+            )
+        );
+
+    private static ISourceGenerator[] CreateGenerators() =>
+        [
+            .. Assembly
+                .Load("NetEvolve.Ids")
+                .GetTypes()
+                .Where(type => typeof(IIncrementalGenerator).IsAssignableFrom(type))
+                .Select(type =>
+                    ((IIncrementalGenerator)Activator.CreateInstance(type, nonPublic: true)!).AsSourceGenerator()
+                ),
+        ];
 
     private static IEnumerable<MetadataReference> GetPlatformReferences() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
