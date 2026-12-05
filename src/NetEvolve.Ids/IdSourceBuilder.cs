@@ -85,7 +85,10 @@ internal static class IdSourceBuilder
             {{GetAccessibility(
                 declaration.Accessibility
             )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>,
-                global::System.IComparable<{{name}}>, global::System.IComparable
+                global::System.IComparable<{{name}}>, global::System.IComparable,
+                global::System.IParsable<{{name}}>, global::System.ISpanParsable<{{name}}>,
+                global::System.IUtf8SpanParsable<{{name}}>, global::System.IFormattable,
+                global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
             {
                 private readonly {{type}} _value;
 
@@ -111,6 +114,97 @@ internal static class IdSourceBuilder
                 public override int GetHashCode() => {{comparer}}.GetHashCode(_value);
 
                 public override string ToString() => _value.ToString();
+
+                public string ToString(string? format, global::System.IFormatProvider? provider) =>
+                    _value.ToString(format, provider);
+
+                public bool TryFormat(
+                    global::System.Span<char> destination,
+                    out int charsWritten,
+                    global::System.ReadOnlySpan<char> format,
+                    global::System.IFormatProvider? provider
+                ) => TryFormatCore(_value, destination, out charsWritten, format, provider);
+
+                public bool TryFormat(
+                    global::System.Span<byte> utf8Destination,
+                    out int bytesWritten,
+                    global::System.ReadOnlySpan<char> format,
+                    global::System.IFormatProvider? provider
+                ) => TryFormatCore(_value, utf8Destination, out bytesWritten, format, provider);
+
+                // Constrained calls reach interface-only TryFormat overloads (e.g. Guid) without boxing.
+                private static bool TryFormatCore<T>(
+                    T value,
+                    global::System.Span<char> destination,
+                    out int charsWritten,
+                    global::System.ReadOnlySpan<char> format,
+                    global::System.IFormatProvider? provider
+                ) where T : global::System.ISpanFormattable => value.TryFormat(destination, out charsWritten, format, provider);
+
+                private static bool TryFormatCore<T>(
+                    T value,
+                    global::System.Span<byte> utf8Destination,
+                    out int bytesWritten,
+                    global::System.ReadOnlySpan<char> format,
+                    global::System.IFormatProvider? provider
+                ) where T : global::System.IUtf8SpanFormattable => value.TryFormat(utf8Destination, out bytesWritten, format, provider);
+
+                public static {{name}} Parse(string s, global::System.IFormatProvider? provider) =>
+                    new {{name}}({{type}}.Parse(s, provider));
+
+                public static {{name}} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>
+                    new {{name}}({{type}}.Parse(s, provider));
+
+                public static {{name}} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
+                    new {{name}}({{type}}.Parse(utf8Text, provider));
+
+                public static bool TryParse(
+                    [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s,
+                    global::System.IFormatProvider? provider,
+                    out {{name}} result
+                )
+                {
+                    if ({{type}}.TryParse(s, provider, out var value))
+                    {
+                        result = new {{name}}(value);
+                        return true;
+                    }
+
+                    result = default;
+                    return false;
+                }
+
+                public static bool TryParse(
+                    global::System.ReadOnlySpan<char> s,
+                    global::System.IFormatProvider? provider,
+                    out {{name}} result
+                )
+                {
+                    if ({{type}}.TryParse(s, provider, out var value))
+                    {
+                        result = new {{name}}(value);
+                        return true;
+                    }
+
+                    result = default;
+                    return false;
+                }
+
+                public static bool TryParse(
+                    global::System.ReadOnlySpan<byte> utf8Text,
+                    global::System.IFormatProvider? provider,
+                    out {{name}} result
+                )
+                {
+                    if ({{type}}.TryParse(utf8Text, provider, out var value))
+                    {
+                        result = new {{name}}(value);
+                        return true;
+                    }
+
+                    result = default;
+                    return false;
+                }
 
                 public static bool operator ==({{name}} left, {{name}} right) => left.Equals(right);
 
