@@ -20,6 +20,13 @@
     <!-- A separate symbol package would be empty. -->
     <IncludeSymbols>false</IncludeSymbols>
   </PropertyGroup>
+  <PropertyGroup Label="Package icon">
+    <PackageIcon>logo.png</PackageIcon>
+  </PropertyGroup>
+  <ItemGroup Label="Package icon file">
+    <!-- NetEvolve.Defaults only picks up logo.png via $(SolutionDir), which is undefined when the project is packed on its own; the condition avoids a duplicate (NU5118) in solution builds. -->
+    <None Include="$(MSBuildThisFileDirectory)../../logo.png" Pack="true" PackagePath="" Visible="false" Condition="!Exists('$(SolutionDir)logo.png')" />
+  </ItemGroup>
   <ItemGroup Label="Roslyn-version builds packed into this package">
     <!-- ReferenceOutputAssembly=false: this project has no code of its own, it only needs each of these
          to build, so that their output exists for _PackGenerator below. -->

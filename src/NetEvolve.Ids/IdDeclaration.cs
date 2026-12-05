@@ -1,0 +1,32 @@
+namespace NetEvolve.Ids;
+
+using Microsoft.CodeAnalysis;
+
+/// <summary>
+/// Value-equatable description of one <c>[Id&lt;T&gt;]</c> declaration. It holds no symbol, syntax node or
+/// compilation reference, so the incremental pipeline can compare it between runs.
+/// </summary>
+/// <param name="Namespace">Containing namespace, <see langword="null"/> for the global namespace.</param>
+/// <param name="ContainingTypes">Enclosing types, outermost first.</param>
+/// <param name="Name">Name of the declared type.</param>
+/// <param name="Accessibility">Declared accessibility of the type.</param>
+/// <param name="Keyword">Declaration keyword, for example <see langword="struct"/>, <see langword="record struct"/> or <see langword="class"/>.</param>
+/// <param name="IsPartial">Whether any part of the declaration carries the <see langword="partial"/> modifier.</param>
+/// <param name="IsRefLike">Whether the type is a <c>ref struct</c>.</param>
+/// <param name="TypeParameterCount">Number of type parameters, zero for a non-generic type.</param>
+/// <param name="BackingType">Fully qualified display string of the attribute's type argument.</param>
+/// <param name="DeclaredMembers">Names of the members the user declared explicitly, without compiler-generated ones.</param>
+/// <param name="Location">Location of the type identifier.</param>
+internal sealed record IdDeclaration(
+    string? Namespace,
+    EquatableArray<ContainingType> ContainingTypes,
+    string Name,
+    Accessibility Accessibility,
+    string Keyword,
+    bool IsPartial,
+    bool IsRefLike,
+    int TypeParameterCount,
+    string BackingType,
+    EquatableArray<string> DeclaredMembers,
+    SourceLocation Location
+);
