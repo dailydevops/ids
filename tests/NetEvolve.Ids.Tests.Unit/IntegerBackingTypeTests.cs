@@ -44,8 +44,10 @@ public class IntegerBackingTypeTests
         _ = await Assert.That(a.ToString()).IsEqualTo(one.ToString());
 
         var isEmpty = id.GetProperty("IsEmpty")!;
-        _ = await Assert.That(isEmpty.GetValue(Activator.CreateInstance(id))).IsEqualTo(true);
-        _ = await Assert.That(isEmpty.GetValue(a)).IsEqualTo(false);
+        _ = await Assert
+            .That(Convert.ToBoolean(isEmpty.GetValue(Activator.CreateInstance(id)), CultureInfo.InvariantCulture))
+            .IsTrue();
+        _ = await Assert.That(Convert.ToBoolean(isEmpty.GetValue(a), CultureInfo.InvariantCulture)).IsFalse();
 
         var compareTo = id.GetMethod("CompareTo", [id])!;
         _ = await Assert.That(compareTo.Invoke(a, [b])).IsEqualTo(-1);
@@ -88,6 +90,7 @@ public class IntegerBackingTypeTests
 
     private static string Generate(string backing, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var compilation = GeneratorHarness.CreateCompilation(
             "Consumer",
             $"using NetEvolve.Ids;\n[Id<{backing}>] public partial struct OrderId;",
