@@ -15,7 +15,7 @@ internal readonly partial struct OrderId : global::System.IEquatable<OrderId>,
 
     public static OrderId Empty => default;
 
-    public bool IsEmpty => global::System.Collections.Generic.EqualityComparer<int>.Default.Equals(_value, default);
+    public bool IsEmpty => _value == default;
 
     public int CompareTo(OrderId other) => _value.CompareTo(other._value);
 
@@ -26,7 +26,7 @@ internal readonly partial struct OrderId : global::System.IEquatable<OrderId>,
 
     public override bool Equals(object? obj) => obj is OrderId other && Equals(other);
 
-    public override int GetHashCode() => global::System.Collections.Generic.EqualityComparer<int>.Default.GetHashCode(_value);
+    public override int GetHashCode() => _value.GetHashCode();
 
     public string ToString(string? format, global::System.IFormatProvider? provider) =>
         _value.ToString(format, provider);
