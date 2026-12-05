@@ -11,6 +11,9 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(_RoslynApiVersion)" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn$(_RoslynVariant).csproj" />
   </ItemGroup>
 </Project>
