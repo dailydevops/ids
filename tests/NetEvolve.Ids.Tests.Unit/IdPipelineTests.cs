@@ -167,10 +167,11 @@ public class IdPipelineTests
 
         var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
 
-        _ = await Assert.That(result.TrackedSteps.ContainsKey(TrackingNames.Declarations)).IsTrue();
+        // Roslyn's own input steps (Compilation, the attribute lookup grouping) change with every edit by design;
+        // every step this generator defines, including its outputs, must be reused.
         var reasons = result
-            .TrackedSteps.Concat(result.TrackedOutputSteps)
-            .SelectMany(step => step.Value)
+            .TrackedSteps[TrackingNames.Declarations]
+            .Concat(result.TrackedOutputSteps.SelectMany(step => step.Value))
             .SelectMany(step => step.Outputs)
             .Select(output => output.Reason)
             .ToList();
