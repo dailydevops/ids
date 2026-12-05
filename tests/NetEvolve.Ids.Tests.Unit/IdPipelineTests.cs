@@ -68,7 +68,9 @@ public class IdPipelineTests
         _ = await Assert.That(model.BackingType).IsEqualTo("global::System.Guid");
         _ = await Assert.That(model.Keyword).IsEqualTo("struct");
         _ = await Assert.That(model.IsPartial).IsTrue();
-        _ = await Assert.That(model.DeclaredMembers.AsImmutableArray()).IsEquivalentTo(["_extra", "Label", "Touch"]);
+        _ = await Assert
+            .That(model.DeclaredMembers.AsImmutableArray())
+            .IsEquivalentTo(["N:_extra", "N:Label", "M:Touch()"]);
         var outer = model.ContainingTypes.AsImmutableArray().Single();
         _ = await Assert.That(outer.Name).IsEqualTo("Outer");
         _ = await Assert.That(outer.Keyword).IsEqualTo("class");
