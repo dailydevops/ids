@@ -52,9 +52,13 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "The Roslyn versions define the shipped generator variants (5.0 and 5.6) and change only by a deliberate manual decision.",
+      "description": "The Roslyn compiler versions define the shipped generator variants (5.0 and 5.6) and change only by a deliberate manual decision. Analyzer packages keep receiving updates.",
       "matchManagers": ["nuget"],
-      "matchPackageNames": ["Microsoft.CodeAnalysis.*"],
+      "matchPackageNames": [
+        "Microsoft.CodeAnalysis.CSharp",
+        "Microsoft.CodeAnalysis.Common",
+        "Microsoft.CodeAnalysis.CSharp.Workspaces"
+      ],
       "enabled": false
     },
     {
