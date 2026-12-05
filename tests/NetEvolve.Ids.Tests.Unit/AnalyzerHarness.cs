@@ -26,6 +26,10 @@ internal static class AnalyzerHarness
 
         return analyzers.IsEmpty
             ? []
-            : await updated.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync(cancellationToken);
+            : await updated
+                // The shared compilation escalates warnings to errors; the analyzer severity must stay visible.
+                .WithOptions(updated.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default))
+                .WithAnalyzers(analyzers)
+                .GetAnalyzerDiagnosticsAsync(cancellationToken);
     }
 }

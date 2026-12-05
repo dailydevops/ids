@@ -10,3 +10,4 @@ NEID0002 | Usage | Error | ID type must be a plain struct
 NEID0003 | Usage | Error | ID type must not be generic
 NEID0004 | Usage | Error | Containing type of an ID must be partial
 NEID0005 | Usage | Error | ID attribute must be applied once
+NEID0006 | Usage | Warning | ID must not be created without a value
