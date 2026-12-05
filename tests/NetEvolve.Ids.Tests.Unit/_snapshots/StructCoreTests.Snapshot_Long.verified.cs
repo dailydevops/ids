@@ -4,7 +4,10 @@
 namespace Shop
 {
     public readonly partial struct OrderId : global::System.IEquatable<OrderId>,
-        global::System.IComparable<OrderId>, global::System.IComparable
+        global::System.IComparable<OrderId>, global::System.IComparable,
+        global::System.IParsable<OrderId>, global::System.ISpanParsable<OrderId>,
+        global::System.IUtf8SpanParsable<OrderId>, global::System.IFormattable,
+        global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
     {
         private readonly long _value;
 
@@ -30,6 +33,97 @@ namespace Shop
         public override int GetHashCode() => global::System.Collections.Generic.EqualityComparer<long>.Default.GetHashCode(_value);
 
         public override string ToString() => _value.ToString();
+
+        public string ToString(string? format, global::System.IFormatProvider? provider) =>
+            _value.ToString(format, provider);
+
+        public bool TryFormat(
+            global::System.Span<char> destination,
+            out int charsWritten,
+            global::System.ReadOnlySpan<char> format,
+            global::System.IFormatProvider? provider
+        ) => TryFormatCore(_value, destination, out charsWritten, format, provider);
+
+        public bool TryFormat(
+            global::System.Span<byte> utf8Destination,
+            out int bytesWritten,
+            global::System.ReadOnlySpan<char> format,
+            global::System.IFormatProvider? provider
+        ) => TryFormatCore(_value, utf8Destination, out bytesWritten, format, provider);
+
+        // Constrained calls reach interface-only TryFormat overloads (e.g. Guid) without boxing.
+        private static bool TryFormatCore<T>(
+            T value,
+            global::System.Span<char> destination,
+            out int charsWritten,
+            global::System.ReadOnlySpan<char> format,
+            global::System.IFormatProvider? provider
+        ) where T : global::System.ISpanFormattable => value.TryFormat(destination, out charsWritten, format, provider);
+
+        private static bool TryFormatCore<T>(
+            T value,
+            global::System.Span<byte> utf8Destination,
+            out int bytesWritten,
+            global::System.ReadOnlySpan<char> format,
+            global::System.IFormatProvider? provider
+        ) where T : global::System.IUtf8SpanFormattable => value.TryFormat(utf8Destination, out bytesWritten, format, provider);
+
+        public static OrderId Parse(string s, global::System.IFormatProvider? provider) =>
+            new OrderId(long.Parse(s, provider));
+
+        public static OrderId Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>
+            new OrderId(long.Parse(s, provider));
+
+        public static OrderId Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
+            new OrderId(long.Parse(utf8Text, provider));
+
+        public static bool TryParse(
+            [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s,
+            global::System.IFormatProvider? provider,
+            out OrderId result
+        )
+        {
+            if (long.TryParse(s, provider, out var value))
+            {
+                result = new OrderId(value);
+                return true;
+            }
+
+            result = default;
+            return false;
+        }
+
+        public static bool TryParse(
+            global::System.ReadOnlySpan<char> s,
+            global::System.IFormatProvider? provider,
+            out OrderId result
+        )
+        {
+            if (long.TryParse(s, provider, out var value))
+            {
+                result = new OrderId(value);
+                return true;
+            }
+
+            result = default;
+            return false;
+        }
+
+        public static bool TryParse(
+            global::System.ReadOnlySpan<byte> utf8Text,
+            global::System.IFormatProvider? provider,
+            out OrderId result
+        )
+        {
+            if (long.TryParse(utf8Text, provider, out var value))
+            {
+                result = new OrderId(value);
+                return true;
+            }
+
+            result = default;
+            return false;
+        }
 
         public static bool operator ==(OrderId left, OrderId right) => left.Equals(right);
 

@@ -1,0 +1,13 @@
+namespace NetEvolve.Ids;
+
+/// <summary>Integrations the generator can emit code for.</summary>
+[Flags]
+internal enum Integrations
+{
+    None = 0,
+    EntityFramework = 1,
+    SystemTextJson = 2,
+    TypeConverter = 4,
+    OpenApi = 8,
+    All = EntityFramework | SystemTextJson | TypeConverter | OpenApi,
+}

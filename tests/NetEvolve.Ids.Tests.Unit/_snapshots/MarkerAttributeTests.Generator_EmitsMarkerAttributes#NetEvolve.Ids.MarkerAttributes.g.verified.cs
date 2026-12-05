@@ -5,7 +5,7 @@
 namespace Microsoft.CodeAnalysis
 {
     [global::Microsoft.CodeAnalysis.Embedded]
-    internal sealed class EmbeddedAttribute : global::System.Attribute { }
+    internal sealed partial class EmbeddedAttribute : global::System.Attribute { }
 }
 
 namespace NetEvolve.Ids

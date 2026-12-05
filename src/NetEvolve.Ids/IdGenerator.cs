@@ -29,6 +29,16 @@ internal sealed class IdGenerator : IIncrementalGenerator
             .Select(static (declaration, _) => declaration!)
             .WithTrackingName(TrackingNames.Declarations);
 
+        var integrations = context
+            .CompilationProvider.Select(
+                static (compilation, cancellationToken) => IntegrationDetector.Detect(compilation, cancellationToken)
+            )
+            .WithTrackingName(TrackingNames.Integrations);
+
+        // The emitters for the individual integrations consume this step as they are added; registering it keeps the
+        // step part of the pipeline in the meantime.
+        context.RegisterSourceOutput(integrations, static (_, _) => { });
+
         context.RegisterSourceOutput(declarations, static (output, declaration) =>
         {
             if (!DeclarationDiagnostics.Report(output, declaration))
