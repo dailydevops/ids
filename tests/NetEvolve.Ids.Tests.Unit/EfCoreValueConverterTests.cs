@@ -1,0 +1,222 @@
+namespace NetEvolve.Ids.Tests.Unit;
+
+using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.EntityFrameworkCore;
+
+public class EfCoreValueConverterTests
+{
+    private const string HintSuffix = ".EfCore.g.cs";
+
+    [Test]
+    public Task Snapshot_Int(CancellationToken cancellationToken) =>
+        Snapshot("namespace Shop { [Id<int>] public partial struct OrderId; }", cancellationToken);
+
+    [Test]
+    public Task Snapshot_Guid(CancellationToken cancellationToken) =>
+        Snapshot("namespace Shop { [Id<System.Guid>] internal partial struct OrderId; }", cancellationToken);
+
+    [Test]
+    public Task Snapshot_Nested(CancellationToken cancellationToken) =>
+        Snapshot(
+            "namespace Shop { public partial class Outer { [Id<long>] private partial struct OrderId; } }",
+            cancellationToken
+        );
+
+    [Test]
+    public async Task Converter_EfCoreNotReferenced_IsNotGenerated(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate("[Id<int>] partial struct OrderId;", withEfCore: false, cancellationToken);
+
+        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert.That(sources).HasSingleItem();
+    }
+
+    [Test]
+    public async Task Converter_AutoGenerationDisabled_IsNotGenerated(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(
+            "[assembly: IdAutoGeneration(false)]\n[Id<int>] partial struct OrderId;",
+            withEfCore: true,
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert.That(sources).HasSingleItem();
+    }
+
+    [Test]
+    public async Task Converter_InvalidDeclaration_IsNotGenerated(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate("[Id<int>] partial class OrderId;", withEfCore: true, cancellationToken);
+
+        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("int", "INTEGER", typeof(int))]
+    [Arguments("long", "INTEGER", typeof(long))]
+    [Arguments("System.Guid", "TEXT", typeof(Guid))]
+    public async Task Model_WithConverter_MapsColumnToRawType(
+        string backing,
+        string expectedColumnType,
+        Type expectedProviderType,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using Microsoft.EntityFrameworkCore;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<{{backing}}>] public partial struct OrderId;
+                public class Order { public OrderId Id { get; set; } public OrderId? Parent { get; set; } }
+                public class Ctx : DbContext
+                {
+                    protected override void OnConfiguring(DbContextOptionsBuilder options) =>
+                        options.UseSqlite("Data Source=:memory:");
+                    protected override void OnModelCreating(ModelBuilder builder)
+                    {
+                        builder.Entity<Order>().Property(o => o.Id).HasConversion(new OrderId.EfCoreValueConverter());
+                        builder.Entity<Order>().Property(o => o.Parent).HasConversion(new OrderId.EfCoreValueConverter());
+                    }
+                }
+            }
+            """,
+            cancellationToken
+        );
+        var order = assembly.GetType("Shop.Order", throwOnError: true)!;
+        using var context = (DbContext)Activator.CreateInstance(assembly.GetType("Shop.Ctx", throwOnError: true)!)!;
+
+        var property = context.Model.FindEntityType(order)!.FindProperty("Id")!;
+
+        _ = await Assert.That(property.GetValueConverter()!.ProviderClrType).IsEqualTo(expectedProviderType);
+        _ = await Assert.That(property.GetColumnType()).IsEqualTo(expectedColumnType);
+    }
+
+    [Test]
+    public async Task Converter_InQueries_TranslatesLikeTheRawValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            """
+            using System.Linq;
+            using Microsoft.EntityFrameworkCore;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<int>] public partial struct OrderId;
+                public class Order { public OrderId Id { get; set; } }
+                public class Ctx : DbContext
+                {
+                    public DbSet<Order> Orders => Set<Order>();
+                    protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseSqlite("Data Source=:memory:");
+                    protected override void OnModelCreating(ModelBuilder builder) =>
+                        builder.Entity<Order>().Property(o => o.Id).ValueGeneratedNever()
+                            .HasConversion(new OrderId.EfCoreValueConverter());
+                }
+                public static class Probe
+                {
+                    public static string Run()
+                    {
+                        using var context = new Ctx();
+                        context.Database.OpenConnection();
+                        context.Database.EnsureCreated();
+                        context.Orders.AddRange(new Order { Id = (OrderId)3 }, new Order { Id = (OrderId)1 }, new Order { Id = (OrderId)2 });
+                        context.SaveChanges();
+                        var one = (OrderId)1;
+                        var ids = new[] { (OrderId)1, (OrderId)3 };
+                        var equal = context.Orders.Where(o => o.Id == one).Count();
+                        var contains = context.Orders.Where(o => ids.Contains(o.Id)).Count();
+                        var ordered = string.Join(",", context.Orders.OrderBy(o => o.Id).AsEnumerable().Select(o => (int)o.Id));
+                        return $"{equal}|{contains}|{ordered}";
+                    }
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("1|2|1,2,3");
+    }
+
+    private static async Task Snapshot(string declaration, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(declaration, withEfCore: true, cancellationToken);
+
+        // Verify does not fail on missing content when the generator emits nothing, so guard explicitly.
+        var generated = sources.Single(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal));
+        _ = await Assert.That(generated.SourceText.ToString()).IsNotEmpty();
+        _ = await Verify(generated.SourceText.ToString(), "cs");
+    }
+
+    private static List<GeneratedSourceResult> Generate(
+        string source,
+        bool withEfCore,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            "using NetEvolve.Ids;\n" + source,
+            withEfCore ? EfCoreReferences() : [],
+            cancellationToken
+        );
+        var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+        return
+        [
+            .. driver
+                .GetRunResult()
+                .Results.Single()
+                .GeneratedSources.Where(s => s.HintName != MarkerAttributes.HintName),
+        ];
+    }
+
+    private static Assembly Load(string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer" + Guid.NewGuid().ToString("N"),
+            source,
+            EfCoreReferences(),
+            cancellationToken
+        );
+        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
+        return GeneratorHarness.Load(updated);
+    }
+
+    private static IEnumerable<MetadataReference> EfCoreReferences() =>
+        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(path =>
+            {
+                var name = Path.GetFileName(path);
+                return name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
+                    || name.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal)
+                    || name
+                        is "System.Linq.Expressions.dll"
+                            or "System.Linq.dll"
+                            or "System.Collections.dll"
+                            or "System.ComponentModel.dll"
+                            or "System.ComponentModel.Primitives.dll"
+                            or "System.ComponentModel.TypeConverter.dll"
+                            or "System.ObjectModel.dll"
+                            or "System.Data.Common.dll"
+                            or "System.Console.dll"
+                            or "System.Threading.Tasks.dll";
+            })
+            .Select(path => MetadataReference.CreateFromFile(path));
+}
