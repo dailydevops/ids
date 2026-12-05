@@ -1,0 +1,27 @@
+<Project>
+  <PropertyGroup>
+    <!-- Oldest supported Roslyn API version: 5.0 ships with the first .NET 10 SDK, the oldest SDK that
+         builds a consumer. -->
+    <RoslynApiVersion>5.0.0</RoslynApiVersion>
+  </PropertyGroup>
+
+  <!-- BaseIntermediateOutputPath/BaseOutputPath must be set before Sdk.props is imported (MSB3539),
+       so this project can't use the <Project Sdk="Microsoft.NET.Sdk"> shorthand. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin\$(MSBuildProjectName)\</BaseOutputPath>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <Import Project="NetEvolve.Ids.Build.props" />
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <!-- NetEvolve.Defaults sets IsPackable=true for every non-test project in its targets (imported above,
+       via Sdk.targets), so it must be overridden after that import to win. Never packed on its own; only
+       NetEvolve.Ids.csproj produces a package, referencing this project's build output by path. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

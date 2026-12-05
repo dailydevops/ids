@@ -23,6 +23,8 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/NetEvolve.Ids/NetEvolve.Ids.csproj" />
+    <Project Path="src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" />
+    <Project Path="src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_6.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests/Directory.Build.props" />

@@ -1,23 +1,38 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- Pure packing project: no source of its own, it only orchestrates and packs the Roslyn-version
+         builds below (NetEvolve.Ids.Roslyn5_0/5_6.csproj). -->
     <TargetFramework>netstandard2.0</TargetFramework>
-    <IsRoslynComponent>true</IsRoslynComponent>
-    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="**/*.cs" />
+  </ItemGroup>
   <PropertyGroup Label="Analyzer packaging">
     <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- Pure generator package: no lib/, no dependencies; the assemblies are placed under
+         analyzers/dotnet/roslynX.Y/cs by the _PackGenerator target below. -->
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-    <!-- The assembly ships as an analyzer asset, so there is no lib/ folder to describe. -->
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_PackGenerator</TargetsForTfmSpecificContentInPackage>
+    <!-- The assemblies ship as analyzer assets, so there is no lib/ folder to describe. -->
     <NoWarn>$(NoWarn);NU5128</NoWarn>
     <!-- A separate symbol package would be empty. -->
     <IncludeSymbols>false</IncludeSymbols>
   </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+  <ItemGroup Label="Roslyn-version builds packed into this package">
+    <!-- ReferenceOutputAssembly=false: this project has no code of its own, it only needs each of these
+         to build, so that their output exists for _PackGenerator below. -->
+    <ProjectReference Include="NetEvolve.Ids.Roslyn5_0.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="NetEvolve.Ids.Roslyn5_6.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
-  <ItemGroup>
-    <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
-  </ItemGroup>
+  <!-- Place every Roslyn-version build at analyzers/dotnet/roslynX.Y/cs. The SDK loads the highest one its
+       compiler supports. There is deliberately no unversioned analyzers/dotnet/cs fallback: NuGet does not
+       treat it as mutually exclusive with the versioned folders, so an SDK would load both at once. -->
+  <Target Name="_PackGenerator">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn5_0\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn5.0/cs/%(Filename)%(Extension)" />
+      <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn5_6\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn5.6/cs/%(Filename)%(Extension)" />
+    </ItemGroup>
+  </Target>
 </Project>

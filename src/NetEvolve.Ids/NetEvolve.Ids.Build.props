@@ -1,0 +1,26 @@
+<Project>
+  <!--
+    Shared settings for every Roslyn-version-specific project in this folder (the NetEvolve.Ids.Roslyn*.csproj
+    siblings). Each of them sets RoslynApiVersion and imports this file; they all compile the same *.cs files
+    (default SDK globbing) into a separate obj/bin subfolder keyed by the project name, so they don't collide
+    with one another.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <AssemblyName>NetEvolve.Ids</AssemblyName>
+    <RootNamespace>NetEvolve.Ids</RootNamespace>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+  </PropertyGroup>
+  <ItemGroup Label="Exclude sibling variants' obj/bin folders">
+    <!-- Default item excludes only strip this project's own obj/bin subfolder; the other variants' generated
+         files live in this same directory. -->
+    <Compile Remove="obj\**;bin\**" />
+  </ItemGroup>
+  <ItemGroup Label="Roslyn">
+    <!-- RoslynApiVersion is the minimum compiler that loads this variant. It is a plain MSBuild property on
+         purpose: automated dependency updates must not raise it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(RoslynApiVersion)" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

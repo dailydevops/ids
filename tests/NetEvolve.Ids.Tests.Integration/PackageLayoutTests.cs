@@ -3,11 +3,18 @@ namespace NetEvolve.Ids.Tests.Integration;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Text.Json;
 
 public class PackageLayoutTests
 {
+    private const string PackageId = "NetEvolve.Ids";
+
     private static string[] _entries = [];
     private static string _nuspec = string.Empty;
+    private static Dictionary<string, string> _roslynReferences = [];
+    private static string[] _consumerAnalyzers = [];
 
     [Before(Class)]
     public static async Task PackAsync(CancellationToken cancellationToken)
@@ -17,38 +24,22 @@ public class PackageLayoutTests
         try
         {
             // Every target framework of this project packs at the same time: the nuspec must not land in the shared obj folder.
-            using var process = Process.Start(
-                new ProcessStartInfo(
-                    "dotnet",
-                    [
-                        "pack",
-                        Metadata("GeneratorProject"),
-                        "--configuration",
-                        Metadata("Configuration"),
-                        "--no-build",
-                        "--output",
-                        output,
-                        $"-p:NuspecOutputPath={output}/",
-                    ]
-                )
-                {
-                    RedirectStandardOutput = true,
-                    UseShellExecute = false,
-                }
-            )!;
-            var log = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-            if (process.ExitCode != 0)
-            {
-                throw new InvalidOperationException(
-                    $"dotnet pack failed with exit code {process.ExitCode}:{Environment.NewLine}{log}"
-                );
-            }
-
-            var package = await ZipFile.OpenReadAsync(
-                Directory.GetFiles(output, "*.nupkg").Single(),
+            _ = await RunDotnetAsync(
+                [
+                    "pack",
+                    Metadata("GeneratorProject"),
+                    "--configuration",
+                    Metadata("Configuration"),
+                    "--no-build",
+                    "--output",
+                    output,
+                    $"-p:NuspecOutputPath={output}/",
+                ],
                 cancellationToken
             );
+
+            var packagePath = Directory.GetFiles(output, "*.nupkg").Single();
+            var package = await ZipFile.OpenReadAsync(packagePath, cancellationToken);
             await using (package)
             {
                 _entries = [.. package.Entries.Select(entry => entry.FullName)];
@@ -57,7 +48,25 @@ public class PackageLayoutTests
                 );
                 using var reader = new StreamReader(await nuspec.OpenAsync(cancellationToken));
                 _nuspec = await reader.ReadToEndAsync(cancellationToken);
+
+                var roslynReferences = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (
+                    var assembly in package.Entries.Where(entry =>
+                        entry.FullName.EndsWith(".dll", StringComparison.Ordinal)
+                    )
+                )
+                {
+                    roslynReferences[assembly.FullName] = await ReadRoslynReferenceAsync(assembly, cancellationToken);
+                }
+
+                _roslynReferences = roslynReferences;
             }
+
+            _consumerAnalyzers = await BuildConsumerAsync(
+                output,
+                Path.GetFileNameWithoutExtension(packagePath)[(PackageId.Length + 1)..],
+                cancellationToken
+            );
         }
         finally
         {
@@ -66,8 +75,26 @@ public class PackageLayoutTests
     }
 
     [Test]
-    public async Task Package_ContainsGeneratorAssembly_AsAnalyzer() =>
-        await Assert.That(_entries).Contains("analyzers/dotnet/cs/NetEvolve.Ids.dll");
+    [Arguments("5.0")]
+    [Arguments("5.6")]
+    public async Task Package_ContainsGeneratorAssembly_BuiltAgainstRoslynVersionOfItsFolder(string roslynVersion)
+    {
+        var found = _roslynReferences.TryGetValue(
+            $"analyzers/dotnet/roslyn{roslynVersion}/cs/{PackageId}.dll",
+            out var reference
+        );
+
+        _ = await Assert.That(found).IsTrue();
+        _ = await Assert.That(reference).IsEqualTo(roslynVersion);
+    }
+
+    [Test]
+    public async Task Package_ContainsOnlyRoslynVersionedGeneratorAssemblies() =>
+        await Assert.That(_roslynReferences).Count().IsEqualTo(2);
+
+    [Test]
+    public async Task Consumer_BuiltWithCurrentSdk_LoadsExactlyOneRoslynVersionedGenerator() =>
+        await Assert.That(_consumerAnalyzers).Count().IsEqualTo(1);
 
     [Test]
     public async Task Package_ContainsNoLibFolder() =>
@@ -75,6 +102,117 @@ public class PackageLayoutTests
 
     [Test]
     public async Task Package_DeclaresNoDependencies() => await Assert.That(_nuspec).DoesNotContain("<dependenc");
+
+    // Major.Minor of the Microsoft.CodeAnalysis assembly the packed generator was compiled against.
+    private static async Task<string> ReadRoslynReferenceAsync(
+        ZipArchiveEntry assembly,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var buffer = new MemoryStream();
+        var stream = await assembly.OpenAsync(cancellationToken);
+        await using (stream)
+        {
+            await stream.CopyToAsync(buffer, cancellationToken);
+        }
+
+        buffer.Position = 0;
+        using var portableExecutable = new PEReader(buffer);
+        var metadata = portableExecutable.GetMetadataReader();
+        return metadata
+            .AssemblyReferences.Select(metadata.GetAssemblyReference)
+            .Single(reference => metadata.GetString(reference.Name) == "Microsoft.CodeAnalysis")
+            .Version.ToString(2);
+    }
+
+    // Builds a synthetic consumer of the packed package with the SDK that runs the tests, warnings as errors,
+    // and returns the generator assemblies the SDK handed to the compiler from a Roslyn versioned folder.
+    private static async Task<string[]> BuildConsumerAsync(
+        string feed,
+        string packageVersion,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var consumer = Directory.CreateDirectory(Path.Combine(feed, "consumer")).FullName;
+        await File.WriteAllTextAsync(
+            Path.Combine(consumer, "nuget.config"),
+            $"""
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="local" value="{feed}" />
+                <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+              </packageSources>
+            </configuration>
+            """,
+            cancellationToken
+        );
+        await File.WriteAllTextAsync(
+            Path.Combine(consumer, "Consumer.csproj"),
+            $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net{Environment.Version.Major}.0</TargetFramework>
+                <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="{PackageId}" Version="{packageVersion}" />
+              </ItemGroup>
+            </Project>
+            """,
+            cancellationToken
+        );
+        await File.WriteAllTextAsync(
+            Path.Combine(consumer, "OrderId.cs"),
+            "public partial struct OrderId;",
+            cancellationToken
+        );
+
+        // A private packages folder keeps the freshly packed version out of the global package cache.
+        // Without an explicit target, -getItem only evaluates the project instead of building it.
+        var result = await RunDotnetAsync(
+            [
+                "build",
+                Path.Combine(consumer, "Consumer.csproj"),
+                "--packages",
+                Path.Combine(feed, "packages"),
+                "-t:Build",
+                "-getItem:Analyzer",
+            ],
+            cancellationToken
+        );
+
+        using var items = JsonDocument.Parse(result);
+        return
+        [
+            .. items
+                .RootElement.GetProperty("Items")
+                .GetProperty("Analyzer")
+                .EnumerateArray()
+                .Select(analyzer => analyzer.GetProperty("FullPath").GetString()!.Replace('\\', '/'))
+                .Where(path =>
+                    path.Contains("/analyzers/dotnet/roslyn", StringComparison.Ordinal)
+                    && path.EndsWith($"/cs/{PackageId}.dll", StringComparison.Ordinal)
+                ),
+        ];
+    }
+
+    private static async Task<string> RunDotnetAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var process = Process.Start(
+            new ProcessStartInfo("dotnet", arguments) { RedirectStandardOutput = true, UseShellExecute = false }
+        )!;
+        var log = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        return process.ExitCode == 0
+            ? log
+            : throw new InvalidOperationException(
+                $"dotnet {arguments[0]} failed with exit code {process.ExitCode}:{Environment.NewLine}{log}"
+            );
+    }
 
     private static string Metadata(string key) =>
         typeof(PackageLayoutTests)
