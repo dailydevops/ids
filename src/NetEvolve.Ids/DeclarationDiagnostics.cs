@@ -1,0 +1,94 @@
+namespace NetEvolve.Ids;
+
+using Microsoft.CodeAnalysis;
+
+/// <summary>
+/// Diagnostics for invalid <c>[Id&lt;T&gt;]</c> declarations. The IDs form one continuous sequence, tracked in
+/// <c>AnalyzerReleases.Unshipped.md</c>.
+/// </summary>
+internal static class DeclarationDiagnostics
+{
+    private const string Category = "Usage";
+
+    internal static readonly DiagnosticDescriptor NotPartial = Create(
+        "NEID0001",
+        "ID type must be partial",
+        "The type '{0}' must be declared partial to receive generated members"
+    );
+
+    internal static readonly DiagnosticDescriptor NotPlainStruct = Create(
+        "NEID0002",
+        "ID type must be a plain struct",
+        "The type '{0}' is declared as '{1}', but an ID must be a plain struct"
+    );
+
+    internal static readonly DiagnosticDescriptor GenericType = Create(
+        "NEID0003",
+        "ID type must not be generic",
+        "The type '{0}' must not be generic, nor be nested in a generic type"
+    );
+
+    internal static readonly DiagnosticDescriptor ContainingTypeNotPartial = Create(
+        "NEID0004",
+        "Containing type of an ID must be partial",
+        "The type '{0}' is nested in '{1}', which must be declared partial"
+    );
+
+    internal static readonly DiagnosticDescriptor DuplicateAttribute = Create(
+        "NEID0005",
+        "ID attribute must be applied once",
+        "The type '{0}' has more than one Id attribute, only one is allowed"
+    );
+
+    /// <summary>Reports every diagnostic of the declaration.</summary>
+    /// <returns><see langword="true"/> when at least one diagnostic was reported, so no source must be generated.</returns>
+    internal static bool Report(SourceProductionContext context, IdDeclaration declaration)
+    {
+        var reported = false;
+        var location = ToLocation(declaration.Location);
+
+        void Report(DiagnosticDescriptor descriptor, Location where, params object[] args)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(descriptor, where, args));
+            reported = true;
+        }
+
+        if (declaration.Keyword != "struct" || declaration.IsRefLike)
+        {
+            Report(
+                NotPlainStruct,
+                location,
+                declaration.Name,
+                declaration.IsRefLike ? "ref " + declaration.Keyword : declaration.Keyword
+            );
+        }
+        else if (!declaration.IsPartial)
+        {
+            Report(NotPartial, location, declaration.Name);
+        }
+
+        var containingTypes = declaration.ContainingTypes.AsImmutableArray();
+        if (declaration.TypeParameterCount > 0 || containingTypes.Any(static t => t.TypeParameterCount > 0))
+        {
+            Report(GenericType, location, declaration.Name);
+        }
+
+        foreach (var containingType in containingTypes.Where(static t => !t.IsPartial))
+        {
+            Report(ContainingTypeNotPartial, location, declaration.Name, containingType.Name);
+        }
+
+        foreach (var duplicate in declaration.DuplicateAttributeLocations.AsImmutableArray())
+        {
+            Report(DuplicateAttribute, ToLocation(duplicate), declaration.Name);
+        }
+
+        return reported;
+    }
+
+    private static Location ToLocation(SourceLocation location) =>
+        Location.Create(location.FilePath, location.Span, location.LineSpan);
+
+    private static DiagnosticDescriptor Create(string id, string title, string messageFormat) =>
+        new(id, title, messageFormat, Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
+}

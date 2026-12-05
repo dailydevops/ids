@@ -17,6 +17,7 @@ using Microsoft.CodeAnalysis;
 /// <param name="BackingType">Fully qualified display string of the attribute's type argument.</param>
 /// <param name="DeclaredMembers">Names of the members the user declared explicitly, without compiler-generated ones.</param>
 /// <param name="Location">Location of the type identifier.</param>
+/// <param name="DuplicateAttributeLocations">Locations of every further <c>[Id&lt;T&gt;]</c> after the first on the same type.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -28,5 +29,6 @@ internal sealed record IdDeclaration(
     int TypeParameterCount,
     string BackingType,
     EquatableArray<string> DeclaredMembers,
-    SourceLocation Location
+    SourceLocation Location,
+    EquatableArray<SourceLocation> DuplicateAttributeLocations
 );
