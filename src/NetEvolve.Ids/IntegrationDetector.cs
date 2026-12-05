@@ -12,8 +12,8 @@ internal static class IntegrationDetector
         (Integrations.EntityFramework, ["Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter"]),
         (Integrations.SystemTextJson, ["System.Text.Json.Serialization.JsonConverter`1"]),
         (Integrations.TypeConverter, ["System.ComponentModel.TypeConverter"]),
-        // Microsoft.OpenApi 2.x moved the schema type out of the Models namespace.
-        (Integrations.OpenApi, ["Microsoft.OpenApi.OpenApiSchema", "Microsoft.OpenApi.Models.OpenApiSchema"]),
+        // Only Microsoft.AspNetCore.OpenApi is supported; the Microsoft.OpenApi library alone also ships with other stacks.
+        (Integrations.OpenApi, ["Microsoft.AspNetCore.OpenApi.OpenApiOptions"]),
     ];
 
     internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)
