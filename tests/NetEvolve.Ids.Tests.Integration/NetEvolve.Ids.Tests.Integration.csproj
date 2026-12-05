@@ -7,5 +7,6 @@
     <!-- The packaging tests pack the generator project as it was built for this configuration. -->
     <AssemblyMetadata Include="GeneratorProject" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../src/NetEvolve.Ids/NetEvolve.Ids.csproj'))" />
     <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
+    <AssemblyMetadata Include="RenovateConfig" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../renovate.json'))" />
   </ItemGroup>
 </Project>
