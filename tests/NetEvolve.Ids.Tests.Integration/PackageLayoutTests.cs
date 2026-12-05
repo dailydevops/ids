@@ -171,12 +171,14 @@ public class PackageLayoutTests
         );
 
         // A private packages folder keeps the freshly packed version out of the global package cache.
+        // Without an explicit target, -getItem only evaluates the project instead of building it.
         var result = await RunDotnetAsync(
             [
                 "build",
                 Path.Combine(consumer, "Consumer.csproj"),
                 "--packages",
                 Path.Combine(feed, "packages"),
+                "-t:Build",
                 "-getItem:Analyzer",
             ],
             cancellationToken
