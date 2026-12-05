@@ -9,5 +9,8 @@ using Microsoft.CodeAnalysis;
 internal sealed class IdGenerator : IIncrementalGenerator
 {
     /// <inheritdoc />
-    public void Initialize(IncrementalGeneratorInitializationContext context) { }
+    public void Initialize(IncrementalGeneratorInitializationContext context) =>
+        context.RegisterPostInitializationOutput(static output =>
+            output.AddSource(MarkerAttributes.HintName, MarkerAttributes.Source)
+        );
 }
