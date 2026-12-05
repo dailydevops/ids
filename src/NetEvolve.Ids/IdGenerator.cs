@@ -54,5 +54,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
                 }
             }
         });
+
+        EfCoreConventionSourceBuilder.Register(context, declarations, integrations);
     }
 }
