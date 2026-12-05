@@ -1,0 +1,235 @@
+namespace NetEvolve.Ids.Tests.Unit;
+
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+public class IdPipelineTests
+{
+    [Test]
+    [Arguments("[Id<int>] partial struct OrderId;", null, "", "OrderId")]
+    [Arguments("namespace Shop { [Id<int>] partial struct OrderId; }", "Shop", "", "OrderId")]
+    [Arguments("namespace Shop.Orders; [Id<int>] partial struct OrderId;", "Shop.Orders", "", "OrderId")]
+    [Arguments("partial class Outer { [Id<int>] partial struct OrderId; }", null, "Outer", "OrderId")]
+    [Arguments(
+        "namespace Shop; partial class Outer { partial struct Middle { [Id<int>] partial struct OrderId; } }",
+        "Shop",
+        "Outer.Middle",
+        "OrderId"
+    )]
+    public async Task Pipeline_Declaration_IsDiscovered(
+        string declaration,
+        string? expectedNamespace,
+        string expectedContainingTypes,
+        string expectedName,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var model = Discover("using NetEvolve.Ids;\n" + declaration, cancellationToken).Single();
+
+        _ = await Assert.That(model.Namespace).IsEqualTo(expectedNamespace);
+        _ = await Assert
+            .That(string.Join(".", model.ContainingTypes.AsImmutableArray().Select(t => t.Name)))
+            .IsEqualTo(expectedContainingTypes);
+        _ = await Assert.That(model.Name).IsEqualTo(expectedName);
+    }
+
+    [Test]
+    public async Task Pipeline_Declaration_CarriesAccessibilityBackingTypeAndDeclaredMembers(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var model = Discover(
+                """
+                using NetEvolve.Ids;
+
+                namespace Shop;
+
+                public partial class Outer
+                {
+                    [Id<System.Guid>]
+                    internal partial struct OrderId
+                    {
+                        private int _extra;
+
+                        public string Label => "x";
+
+                        public void Touch() { }
+                    }
+                }
+                """,
+                cancellationToken
+            )
+            .Single();
+
+        _ = await Assert.That(model.Accessibility).IsEqualTo(Accessibility.Internal);
+        _ = await Assert.That(model.BackingType).IsEqualTo("global::System.Guid");
+        _ = await Assert.That(model.Keyword).IsEqualTo("struct");
+        _ = await Assert.That(model.IsPartial).IsTrue();
+        _ = await Assert.That(model.DeclaredMembers.AsImmutableArray()).IsEquivalentTo(["_extra", "Label", "Touch"]);
+        var outer = model.ContainingTypes.AsImmutableArray().Single();
+        _ = await Assert.That(outer.Name).IsEqualTo("Outer");
+        _ = await Assert.That(outer.Keyword).IsEqualTo("class");
+        _ = await Assert.That(outer.Accessibility).IsEqualTo(Accessibility.Public);
+        _ = await Assert.That(outer.IsPartial).IsTrue();
+    }
+
+    [Test]
+    [Arguments("int", "int")]
+    [Arguments("string", "string")]
+    [Arguments("System.Guid", "global::System.Guid")]
+    public async Task Pipeline_BackingType_IsFullyQualified(
+        string argument,
+        string expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var model = Discover($"using NetEvolve.Ids;\n[Id<{argument}>] partial struct OrderId;", cancellationToken)
+            .Single();
+
+        _ = await Assert.That(model.BackingType).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task Model_FromEqualSources_IsEqualByValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        const string Source =
+            "using NetEvolve.Ids;\nnamespace Shop { partial class Outer { [Id<int>] partial struct OrderId { int _a; } } }";
+
+        var first = Discover(Source, cancellationToken).Single();
+        var second = Discover(Source, cancellationToken).Single();
+
+        _ = await Assert.That(ReferenceEquals(first, second)).IsFalse();
+        _ = await Assert.That(first).IsEqualTo(second);
+        _ = await Assert.That(first.GetHashCode()).IsEqualTo(second.GetHashCode());
+    }
+
+    [Test]
+    public async Task Model_WithDifferentMembers_IsNotEqual(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var first = Discover("using NetEvolve.Ids;\n[Id<int>] partial struct OrderId { int _a; }", cancellationToken)
+            .Single();
+        var second = Discover("using NetEvolve.Ids;\n[Id<int>] partial struct OrderId { int _b; }", cancellationToken)
+            .Single();
+
+        _ = await Assert.That(first).IsNotEqualTo(second);
+    }
+
+    [Test]
+    public async Task EquatableArray_ComparesElementsByValue()
+    {
+        var first = new EquatableArray<string>(["a", "b"]);
+        var second = new EquatableArray<string>(ImmutableArray.Create("a", "b"));
+
+        _ = await Assert.That(first).IsEqualTo(second);
+        _ = await Assert.That(first.GetHashCode()).IsEqualTo(second.GetHashCode());
+        _ = await Assert.That(first).IsNotEqualTo(new EquatableArray<string>(["a", "c"]));
+        _ = await Assert.That(first).IsNotEqualTo(new EquatableArray<string>(["a"]));
+        _ = await Assert.That(default(EquatableArray<string>)).IsEqualTo(new EquatableArray<string>([]));
+    }
+
+    [Test]
+    [Arguments(typeof(IdDeclaration))]
+    [Arguments(typeof(ContainingType))]
+    [Arguments(typeof(SourceLocation))]
+    public async Task Model_HoldsNoRoslynReferences(Type modelType)
+    {
+        ArgumentNullException.ThrowIfNull(modelType);
+        var offending = modelType
+            .GetProperties()
+            .Select(p => p.PropertyType)
+            .Where(t =>
+                typeof(ISymbol).IsAssignableFrom(t)
+                || typeof(SyntaxNode).IsAssignableFrom(t)
+                || typeof(Compilation).IsAssignableFrom(t)
+                || typeof(Location).IsAssignableFrom(t)
+                || (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(ImmutableArray<>))
+            )
+            .ToList();
+
+        _ = await Assert.That(offending).IsEmpty();
+    }
+
+    [Test]
+    public async Task Pipeline_UnrelatedEdit_LeavesAllStepsCachedOrUnchanged(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (driver, compilation) = Start(cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.Last(),
+            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        _ = await Assert.That(result.TrackedSteps.ContainsKey(TrackingNames.Declarations)).IsTrue();
+        var reasons = result
+            .TrackedSteps.Concat(result.TrackedOutputSteps)
+            .SelectMany(step => step.Value)
+            .SelectMany(step => step.Outputs)
+            .Select(output => output.Reason)
+            .ToList();
+        _ = await Assert.That(reasons).IsNotEmpty();
+        _ = await Assert
+            .That(reasons.Where(r => r is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged)))
+            .IsEmpty();
+    }
+
+    [Test]
+    public async Task Pipeline_EditOfDeclaration_ProducesModifiedModel(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (driver, compilation) = Start(cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.First(),
+            CSharpSyntaxTree.ParseText(
+                "using NetEvolve.Ids;\n[Id<long>] partial struct OrderId;",
+                cancellationToken: cancellationToken
+            )
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        var (value, reason) = result.TrackedSteps[TrackingNames.Declarations].Single().Outputs.Single();
+        _ = await Assert.That(reason).IsEqualTo(IncrementalStepRunReason.Modified);
+        _ = await Assert.That(((IdDeclaration)value).BackingType).IsEqualTo("long");
+    }
+
+    private static (GeneratorDriver Driver, CSharpCompilation Compilation) Start(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness
+            .CreateCompilation(
+                "Synthetic",
+                "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
+                cancellationToken: cancellationToken
+            )
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
+        return (driver, compilation);
+    }
+
+    private static List<IdDeclaration> Discover(string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation("Synthetic", source, cancellationToken: cancellationToken);
+        var result = GeneratorHarness
+            .CreateTrackingDriver()
+            .RunGenerators(compilation, cancellationToken)
+            .GetRunResult()
+            .Results.Single();
+
+        return
+        [
+            .. result
+                .TrackedSteps[TrackingNames.Declarations]
+                .SelectMany(step => step.Outputs)
+                .Select(output => (IdDeclaration)output.Value),
+        ];
+    }
+}
