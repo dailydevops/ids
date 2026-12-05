@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
+using System.Xml.Linq;
 
 public class PackageLayoutTests
 {
@@ -118,6 +119,45 @@ public class PackageLayoutTests
 
     [Test]
     public async Task Package_DeclaresNoDependencies() => await Assert.That(_nuspec).DoesNotContain("<dependenc");
+
+    [Test]
+    public async Task Package_IsMarkedAsDevelopmentDependency() =>
+        await Assert.That(NuspecValue("developmentDependency")).IsEqualTo("true");
+
+    [Test]
+    [Arguments("authors")]
+    [Arguments("description")]
+    [Arguments("projectUrl")]
+    [Arguments("releaseNotes")]
+    [Arguments("copyright")]
+    [Arguments("tags")]
+    [Arguments("license")]
+    [Arguments("readme")]
+    [Arguments("icon")]
+    public async Task Package_DeclaresMetadataField(string field) =>
+        await Assert.That(NuspecValue(field)).IsNotNullOrWhiteSpace();
+
+    [Test]
+    public async Task Package_DeclaresRepositoryUrl() =>
+        await Assert
+            .That(
+                XDocument
+                    .Parse(_nuspec)
+                    .Descendants()
+                    .Single(element => element.Name.LocalName == "repository")
+                    .Attribute("url")
+                    ?.Value
+            )
+            .IsEqualTo("https://github.com/dailydevops/ids.git");
+
+    [Test]
+    [Arguments("readme")]
+    [Arguments("icon")]
+    public async Task Package_ContainsFileDeclaredInNuspec(string field) =>
+        await Assert.That(_entries).Contains(NuspecValue(field)!);
+
+    private static string? NuspecValue(string name) =>
+        XDocument.Parse(_nuspec).Descendants().SingleOrDefault(element => element.Name.LocalName == name)?.Value;
 
     // Major.Minor of the Microsoft.CodeAnalysis assembly the packed generator was compiled against.
     private static async Task<string> ReadRoslynReferenceAsync(
