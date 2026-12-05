@@ -23,13 +23,13 @@ public class IntegrationDetectionTests
     ];
 
     [Test]
-    [Arguments(Integrations.EntityFramework, EntityFrameworkReference)]
-    [Arguments(Integrations.SystemTextJson, SystemTextJsonReference)]
-    [Arguments(Integrations.TypeConverter, TypeConverterReference)]
-    [Arguments(Integrations.OpenApi, OpenApiReference)]
-    [Arguments(Integrations.OpenApi, LegacyOpenApiReference)]
+    [Arguments((int)Integrations.EntityFramework, EntityFrameworkReference)]
+    [Arguments((int)Integrations.SystemTextJson, SystemTextJsonReference)]
+    [Arguments((int)Integrations.TypeConverter, TypeConverterReference)]
+    [Arguments((int)Integrations.OpenApi, OpenApiReference)]
+    [Arguments((int)Integrations.OpenApi, LegacyOpenApiReference)]
     public async Task Detection_ReferencedLibrary_EnablesIntegration(
-        Integrations expected,
+        int expectedValue,
         string referenceSource,
         CancellationToken cancellationToken
     )
@@ -38,7 +38,7 @@ public class IntegrationDetectionTests
 
         var settings = Detect("", [Reference(referenceSource)], cancellationToken);
 
-        _ = await Assert.That(settings.Enabled).IsEqualTo(expected);
+        _ = await Assert.That(settings.Enabled).IsEqualTo((Integrations)expectedValue);
     }
 
     [Test]
@@ -53,41 +53,42 @@ public class IntegrationDetectionTests
     }
 
     [Test]
-    [Arguments(Integrations.EntityFramework)]
-    [Arguments(Integrations.SystemTextJson)]
-    [Arguments(Integrations.TypeConverter)]
-    [Arguments(Integrations.OpenApi)]
+    [Arguments((int)Integrations.EntityFramework)]
+    [Arguments((int)Integrations.SystemTextJson)]
+    [Arguments((int)Integrations.TypeConverter)]
+    [Arguments((int)Integrations.OpenApi)]
     public async Task Detection_OtherLibrariesReferenced_LeavesIntegrationOff(
-        Integrations notReferenced,
+        int notReferencedValue,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var references = _all.Where(entry => entry.Flag != notReferenced).Select(entry => Reference(entry.Source));
+        var references = _all.Where(entry => entry.Flag != (Integrations)notReferencedValue)
+            .Select(entry => Reference(entry.Source));
 
         var settings = Detect("", [.. references], cancellationToken);
 
-        _ = await Assert.That(settings.Enabled.HasFlag(notReferenced)).IsFalse();
-        _ = await Assert.That(settings.Enabled).IsEqualTo(Integrations.All & ~notReferenced);
+        _ = await Assert.That(settings.Enabled.HasFlag((Integrations)notReferencedValue)).IsFalse();
+        _ = await Assert.That(settings.Enabled).IsEqualTo(Integrations.All & ~(Integrations)notReferencedValue);
     }
 
     [Test]
-    [Arguments(Integrations.EntityFramework)]
-    [Arguments(Integrations.SystemTextJson)]
-    [Arguments(Integrations.TypeConverter)]
-    [Arguments(Integrations.OpenApi)]
+    [Arguments((int)Integrations.EntityFramework)]
+    [Arguments((int)Integrations.SystemTextJson)]
+    [Arguments((int)Integrations.TypeConverter)]
+    [Arguments((int)Integrations.OpenApi)]
     public async Task Detection_AutoGenerationDisabled_EnablesNoIntegration(
-        Integrations referenced,
+        int referencedValue,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var reference = Reference(_all.Single(entry => entry.Flag == referenced).Source);
+        var reference = Reference(_all.Single(entry => entry.Flag == (Integrations)referencedValue).Source);
 
         var settings = Detect("[assembly: IdAutoGeneration(false)]", [reference], cancellationToken);
 
         _ = await Assert.That(settings.AutoGeneration).IsFalse();
-        _ = await Assert.That(settings.Detected).IsEqualTo(referenced);
+        _ = await Assert.That(settings.Detected).IsEqualTo((Integrations)referencedValue);
         _ = await Assert.That(settings.Enabled).IsEqualTo(Integrations.None);
     }
 
@@ -147,7 +148,7 @@ public class IntegrationDetectionTests
         _ = await Assert.That(offending).IsEmpty();
     }
 
-    private static MetadataReference Reference(string source) =>
+    private static CompilationReference Reference(string source) =>
         GeneratorHarness.CreateCompilation(Guid.NewGuid().ToString("N"), source).ToMetadataReference();
 
     private static CSharpCompilation Create(
