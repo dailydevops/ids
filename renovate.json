@@ -52,6 +52,12 @@
       "minimumReleaseAge": null
     },
     {
+      "description": "The Roslyn versions define the shipped generator variants (5.0 and 5.6) and change only by a deliberate manual decision.",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["Microsoft.CodeAnalysis.*"],
+      "enabled": false
+    },
+    {
       "matchManagers": ["github-actions"],
       "prPriority": 10,
       "labels": ["dependency:actions"],
