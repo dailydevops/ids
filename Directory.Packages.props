@@ -19,8 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" />
-    <!-- Minimum compiler that loads the generator: 5.0.0 ships with the .NET 10 SDK. Raising it drops support for that SDK. -->
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <PackageVersion Include="TUnit" Version="1.90.6" />
     <PackageVersion Include="TUnit.Mocks" Version="1.90.6" />
     <PackageVersion Include="Verify.SourceGenerators" Version="2.5.0" />

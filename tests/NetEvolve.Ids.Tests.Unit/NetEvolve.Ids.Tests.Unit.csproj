@@ -1,8 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Label="Roslyn variant tested per target framework">
+    <_RoslynVariant>5_0</_RoslynVariant>
+    <_RoslynApiVersion>5.0.*</_RoslynApiVersion>
+    <_RoslynVariant Condition=" '$(TargetFramework)' == 'net11.0' ">5_6</_RoslynVariant>
+    <_RoslynApiVersion Condition=" '$(TargetFramework)' == 'net11.0' ">5.6.*</_RoslynApiVersion>
+  </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <!-- Matches the Roslyn API version of the generator variant referenced below, so the generator driver
+         runs on the same Roslyn build the generator itself compiled against. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(_RoslynApiVersion)" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.csproj" />
+    <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn$(_RoslynVariant).csproj" />
   </ItemGroup>
 </Project>
