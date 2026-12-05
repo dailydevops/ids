@@ -10,8 +10,11 @@ public class IntegrationDetectionTests
     private const string SystemTextJsonReference =
         "namespace System.Text.Json.Serialization { public abstract class JsonConverter<T> { } }";
     private const string TypeConverterReference = "namespace System.ComponentModel { public class TypeConverter { } }";
-    private const string OpenApiReference = "namespace Microsoft.OpenApi { public class OpenApiSchema { } }";
-    private const string LegacyOpenApiReference =
+    private const string OpenApiReference =
+        "namespace Microsoft.AspNetCore.OpenApi { public class OpenApiOptions { } }";
+    private const string MicrosoftOpenApiLibraryReference =
+        "namespace Microsoft.OpenApi { public class OpenApiSchema { } }";
+    private const string LegacyMicrosoftOpenApiLibraryReference =
         "namespace Microsoft.OpenApi.Models { public class OpenApiSchema { } }";
 
     private static readonly (Integrations Flag, string Source)[] _all =
@@ -27,7 +30,6 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.SystemTextJson, SystemTextJsonReference)]
     [Arguments((int)Integrations.TypeConverter, TypeConverterReference)]
     [Arguments((int)Integrations.OpenApi, OpenApiReference)]
-    [Arguments((int)Integrations.OpenApi, LegacyOpenApiReference)]
     public async Task Detection_ReferencedLibrary_EnablesIntegration(
         int expectedValue,
         string referenceSource,
@@ -39,6 +41,21 @@ public class IntegrationDetectionTests
         var settings = Detect("", [Reference(referenceSource)], cancellationToken);
 
         _ = await Assert.That(settings.Enabled).IsEqualTo((Integrations)expectedValue);
+    }
+
+    [Test]
+    [Arguments(MicrosoftOpenApiLibraryReference)]
+    [Arguments(LegacyMicrosoftOpenApiLibraryReference)]
+    public async Task Detection_OnlyMicrosoftOpenApiLibrary_DoesNotEnableOpenApi(
+        string referenceSource,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var settings = Detect("", [Reference(referenceSource)], cancellationToken);
+
+        _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.None);
     }
 
     [Test]
