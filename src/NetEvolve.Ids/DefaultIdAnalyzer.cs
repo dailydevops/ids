@@ -78,11 +78,23 @@ internal sealed class DefaultIdAnalyzer : DiagnosticAnalyzer
     }
 
     // `id == default`, `default != id` and `id is [not] default` ask whether an ID is empty; they create nothing.
-    private static bool IsComparisonOperand(IOperation operation) =>
-        operation.Kind == OperationKind.DefaultValue
-        && operation.Parent
+    private static bool IsComparisonOperand(IOperation operation)
+    {
+        if (operation.Kind != OperationKind.DefaultValue)
+        {
+            return false;
+        }
+
+        var parent = operation.Parent;
+        while (parent is IConversionOperation { IsImplicit: true })
+        {
+            parent = parent.Parent;
+        }
+
+        return parent
             is IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals }
                 or IConstantPatternOperation;
+    }
 
     private static bool IsParameterless(IObjectCreationOperation creation) =>
         creation.Arguments.IsEmpty && (creation.Constructor is null || creation.Constructor.Parameters.IsEmpty);
