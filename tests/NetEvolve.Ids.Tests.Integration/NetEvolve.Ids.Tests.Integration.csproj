@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- Build order only: the packaging tests pack with no-build. -->
+    <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The packaging tests pack the generator project as it was built for this configuration. -->
     <AssemblyMetadata Include="GeneratorProject" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../src/NetEvolve.Ids/NetEvolve.Ids.csproj'))" />
     <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />

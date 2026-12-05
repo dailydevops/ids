@@ -21,6 +21,9 @@
     <File Path="renovate.json" />
     <File Path="testEnvironments.json" />
   </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/NetEvolve.Ids/NetEvolve.Ids.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <File Path="tests/Directory.Build.props" />
     <Project Path="tests/NetEvolve.Ids.Tests.Integration/NetEvolve.Ids.Tests.Integration.csproj" />
