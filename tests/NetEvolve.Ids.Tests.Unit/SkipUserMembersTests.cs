@@ -25,7 +25,7 @@ public class SkipUserMembersTests
 
             public bool IsEmpty => false;
 
-            public OrderId(int value) => throw new NotSupportedException();
+            public OrderId(int value) => _value = value + 1;
 
             public static bool operator ==(OrderId left, OrderId right) => true;
 
@@ -64,12 +64,12 @@ public class SkipUserMembersTests
 
         var id = GeneratorHarness.Load(updated).GetType("Shop.OrderId", throwOnError: true)!;
 
-        // The user constructor throws, so the instance comes from default.
-        var instance = Activator.CreateInstance(id)!;
+        // The user constructor adds one to the raw value.
+        var instance = Activator.CreateInstance(id, [5])!;
         _ = await Assert.That(instance.ToString()).IsEqualTo("custom");
         _ = await Assert.That(instance.GetHashCode()).IsEqualTo(7);
         _ = await Assert.That(id.GetProperty("Value")!.GetValue(instance)).IsEqualTo(99);
-        _ = await Assert.That(id.GetProperty("IsEmpty")!.GetValue(instance)).IsEqualTo(false);
+        _ = await Assert.That((bool)id.GetProperty("IsEmpty")!.GetValue(instance)!).IsFalse();
         _ = await Assert.That(((IComparable)instance).CompareTo(null)).IsEqualTo(42);
         var explicitToInt = id.GetMethods(BindingFlags.Static | BindingFlags.Public)
             .Single(m => m.Name == "op_Explicit" && m.ReturnType == typeof(int));
@@ -80,6 +80,7 @@ public class SkipUserMembersTests
         var buffer = new char[8];
         _ = await Assert.That(((ISpanFormattable)instance).TryFormat(buffer, out var written, default, null)).IsTrue();
         _ = await Assert.That(written).IsEqualTo(1);
+        _ = await Assert.That(buffer[0]).IsEqualTo('6'); // 5 through the user constructor, which adds one
     }
 
     [Test]
@@ -110,9 +111,55 @@ public class SkipUserMembersTests
         var id = GeneratorHarness.Load(updated).GetType("Shop.OrderId", throwOnError: true)!;
         var one = Activator.CreateInstance(id, [1])!;
         var two = Activator.CreateInstance(id, [2])!;
-        _ = await Assert.That(id.GetMethod("Equals", [id])!.Invoke(one, [two])).IsEqualTo(true); // user Equals(OrderId)
+        _ = await Assert.That((bool)id.GetMethod("Equals", [id])!.Invoke(one, [two])!).IsTrue(); // user Equals(OrderId)
         _ = await Assert.That(one.Equals(two)).IsTrue(); // generated Equals(object) delegates to it
         _ = await Assert.That(Activator.CreateInstance(id, ["5"])).IsNotNull();
+    }
+
+    [Test]
+    [Arguments("int")]
+    [Arguments("System.Guid")]
+    public async Task Id_AllGeneratedMembersDeclaredByUser_GeneratesNoMember(
+        string backing,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (_, firstDriver) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation(
+                "Consumer",
+                $"using NetEvolve.Ids;\n[Id<{backing}>] partial struct OrderId;",
+                cancellationToken: cancellationToken
+            ),
+            cancellationToken
+        );
+        var generated = firstDriver
+            .GetRunResult()
+            .Results.Single()
+            .GeneratedSources.Single(source => source.HintName != MarkerAttributes.HintName)
+            .SourceText.ToString();
+
+        // Feeding the generated struct back as user code declares every member by signature: nothing may be generated twice.
+        var asUserCode =
+            "using NetEvolve.Ids;\n"
+            + generated.Replace(
+                "internal readonly partial",
+                $"[Id<{backing}>] internal readonly partial",
+                StringComparison.Ordinal
+            );
+        var (updated, driver) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation("Consumer", asUserCode, cancellationToken: cancellationToken),
+            cancellationToken
+        );
+
+        _ = await Assert.That(updated.GetDiagnostics(cancellationToken)).IsEmpty();
+        var regenerated = driver
+            .GetRunResult()
+            .Results.Single()
+            .GeneratedSources.Single(source => source.HintName != MarkerAttributes.HintName)
+            .SourceText.ToString();
+        _ = await Assert.That(regenerated).DoesNotContain("public ");
+        _ = await Assert.That(regenerated).DoesNotContain("private ");
     }
 
     [Test]

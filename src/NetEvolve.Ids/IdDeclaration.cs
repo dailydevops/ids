@@ -15,7 +15,7 @@ using Microsoft.CodeAnalysis;
 /// <param name="IsRefLike">Whether the type is a <c>ref struct</c>.</param>
 /// <param name="TypeParameterCount">Number of type parameters, zero for a non-generic type.</param>
 /// <param name="BackingType">Fully qualified display string of the attribute's type argument.</param>
-/// <param name="DeclaredMembers">Names of the members the user declared explicitly, without compiler-generated ones.</param>
+/// <param name="DeclaredMembers">Signature keys of the members the user declared explicitly, without compiler-generated ones: <c>M:name(parameter types)</c> for methods, constructors and operators, <c>N:name</c> for everything else.</param>
 /// <param name="Location">Location of the type identifier.</param>
 /// <param name="DuplicateAttributeLocations">Locations of every further <c>[Id&lt;T&gt;]</c> after the first on the same type.</param>
 internal sealed record IdDeclaration(

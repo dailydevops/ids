@@ -124,7 +124,9 @@ internal static class IdDeclarationFactory
         return false;
     }
 
-    // Names only: accessors and compiler-generated members are skipped, overloads collapse into one entry.
+    // Accessors and compiler-generated members are skipped. Methods (including constructors and operators) are keyed
+    // by name and parameter types, everything else (fields, properties, events, nested types) by name, because a
+    // name can only be declared once across those kinds. The declaring type itself is written as "@self".
     private static ImmutableArray<string> GetDeclaredMembers(INamedTypeSymbol symbol) =>
         [
             .. symbol
@@ -132,7 +134,40 @@ internal static class IdDeclarationFactory
                 .Where(static member =>
                     !member.IsImplicitlyDeclared && member is not IMethodSymbol { AssociatedSymbol: not null }
                 )
-                .Select(static member => member.Name)
+                .Select(member => member is IMethodSymbol method ? GetMethodKey(symbol, method) : "N:" + member.Name)
                 .Distinct(),
         ];
+
+    private static string GetMethodKey(INamedTypeSymbol self, IMethodSymbol method)
+    {
+        var arity = method.Arity == 0 ? string.Empty : "`" + method.Arity;
+        var parameters = string.Join(
+            ",",
+            method.Parameters.Select(parameter => GetRefPrefix(parameter.RefKind) + GetTypeKey(self, parameter.Type))
+        );
+        var returns =
+            method.MethodKind == MethodKind.Conversion ? ":" + GetTypeKey(self, method.ReturnType) : string.Empty;
+
+        // The name of an explicit implementation depends on how the interface was written, so build it from the symbol.
+        var name = method.ExplicitInterfaceImplementations.FirstOrDefault() is { } implemented
+            ? implemented.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                + "."
+                + implemented.Name
+            : method.Name;
+        return $"M:{name}{arity}({parameters}){returns}";
+    }
+
+    private static string GetRefPrefix(RefKind kind) =>
+        kind switch
+        {
+            RefKind.None => string.Empty,
+            RefKind.Out => "out ",
+            RefKind.In => "in ",
+            _ => "ref ",
+        };
+
+    private static string GetTypeKey(INamedTypeSymbol self, ITypeSymbol type) =>
+        SymbolEqualityComparer.Default.Equals(type, self)
+            ? "@self"
+            : type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 }

@@ -81,155 +81,238 @@ internal static class IdSourceBuilder
         var name = declaration.Name;
         var type = declaration.BackingType;
         var comparer = $"global::System.Collections.Generic.EqualityComparer<{type}>.Default";
-        var members = $$"""
-            {{GetAccessibility(
-                declaration.Accessibility
-            )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>,
-                global::System.IComparable<{{name}}>, global::System.IComparable,
-                global::System.IParsable<{{name}}>, global::System.ISpanParsable<{{name}}>,
-                global::System.IUtf8SpanParsable<{{name}}>, global::System.IFormattable,
-                global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
+        var declared = new HashSet<string>(declaration.DeclaredMembers.AsImmutableArray());
+        var members = new List<string>();
+
+        // Only members the user did not declare are generated; the user's version is the one that runs.
+        bool Add(string key, string text)
+        {
+            if (declared.Contains(key))
             {
-                private readonly {{type}} _value;
+                return false;
+            }
 
-                public {{name}}({{type}} value) => _value = value;
+            members.Add(text);
+            return true;
+        }
 
-                public {{type}} Value => _value;
+        // A private helper must not collide with, or silently reuse, a user member of the same name.
+        var helper = "TryFormatCore";
+        while (
+            declared.Any(key =>
+                key.StartsWith($"M:{helper}(", StringComparison.Ordinal)
+                || key.StartsWith($"M:{helper}`", StringComparison.Ordinal)
+            )
+        )
+        {
+            helper += "_";
+        }
 
-                public static {{name}} Empty => default;
+        const string Provider = "global::System.IFormatProvider";
+        const string Chars = "global::System.Span<char>";
+        const string Bytes = "global::System.Span<byte>";
+        const string CharsIn = "global::System.ReadOnlySpan<char>";
+        const string BytesIn = "global::System.ReadOnlySpan<byte>";
 
-                public bool IsEmpty => {{comparer}}.Equals(_value, default);
+        _ = Add("N:_value", $"private readonly {type} _value;");
+        _ = Add(Key(".ctor", type), $"public {name}({type} value) => _value = value;");
+        _ = Add("N:Value", $"public {type} Value => _value;");
+        _ = Add("N:Empty", $"public static {name} Empty => default;");
+        _ = Add("N:IsEmpty", $"public bool IsEmpty => {comparer}.Equals(_value, default);");
+        _ = Add(
+            Key("Equals", "@self"),
+            $"public bool Equals({name} other) => {comparer}.Equals(_value, other._value);"
+        );
+        _ = Add(Key("CompareTo", "@self"), $"public int CompareTo({name} other) => _value.CompareTo(other._value);");
+        _ = Add(
+            Key("global::System.IComparable.CompareTo", "object"),
+            $$"""
+            int global::System.IComparable.CompareTo(object? obj) =>
+                obj is null ? 1
+                : obj is {{name}} other ? CompareTo(other)
+                : throw new global::System.ArgumentException("Object must be of type {{name}}.", nameof(obj));
+            """
+        );
+        _ = Add(
+            Key("Equals", "object"),
+            $"public override bool Equals(object? obj) => obj is {name} other && Equals(other);"
+        );
+        _ = Add(Key("GetHashCode"), $"public override int GetHashCode() => {comparer}.GetHashCode(_value);");
+        _ = Add(Key("ToString"), "public override string ToString() => _value.ToString();");
+        _ = Add(
+            Key("ToString", "string", Provider),
+            $$"""
+            public string ToString(string? format, global::System.IFormatProvider? provider) =>
+                _value.ToString(format, provider);
+            """
+        );
 
-                public bool Equals({{name}} other) => {{comparer}}.Equals(_value, other._value);
-
-                public int CompareTo({{name}} other) => _value.CompareTo(other._value);
-
-                int global::System.IComparable.CompareTo(object? obj) =>
-                    obj is null ? 1
-                    : obj is {{name}} other ? CompareTo(other)
-                    : throw new global::System.ArgumentException("Object must be of type {{name}}.", nameof(obj));
-
-                public override bool Equals(object? obj) => obj is {{name}} other && Equals(other);
-
-                public override int GetHashCode() => {{comparer}}.GetHashCode(_value);
-
-                public override string ToString() => _value.ToString();
-
-                public string ToString(string? format, global::System.IFormatProvider? provider) =>
-                    _value.ToString(format, provider);
-
-                public bool TryFormat(
-                    global::System.Span<char> destination,
-                    out int charsWritten,
-                    global::System.ReadOnlySpan<char> format,
-                    global::System.IFormatProvider? provider
-                ) => TryFormatCore(_value, destination, out charsWritten, format, provider);
-
-                public bool TryFormat(
-                    global::System.Span<byte> utf8Destination,
-                    out int bytesWritten,
-                    global::System.ReadOnlySpan<char> format,
-                    global::System.IFormatProvider? provider
-                ) => TryFormatCore(_value, utf8Destination, out bytesWritten, format, provider);
-
+        var needsChars = Add(
+            Key("TryFormat", Chars, "out int", CharsIn, Provider),
+            $$"""
+            public bool TryFormat(
+                global::System.Span<char> destination,
+                out int charsWritten,
+                global::System.ReadOnlySpan<char> format,
+                global::System.IFormatProvider? provider
+            ) => {{helper}}(_value, destination, out charsWritten, format, provider);
+            """
+        );
+        var needsBytes = Add(
+            Key("TryFormat", Bytes, "out int", CharsIn, Provider),
+            $$"""
+            public bool TryFormat(
+                global::System.Span<byte> utf8Destination,
+                out int bytesWritten,
+                global::System.ReadOnlySpan<char> format,
+                global::System.IFormatProvider? provider
+            ) => {{helper}}(_value, utf8Destination, out bytesWritten, format, provider);
+            """
+        );
+        if (needsChars)
+        {
+            members.Add(
+                $$"""
                 // Constrained calls reach interface-only TryFormat overloads (e.g. Guid) without boxing.
-                private static bool TryFormatCore<T>(
+                private static bool {{helper}}<T>(
                     T value,
                     global::System.Span<char> destination,
                     out int charsWritten,
                     global::System.ReadOnlySpan<char> format,
                     global::System.IFormatProvider? provider
                 ) where T : global::System.ISpanFormattable => value.TryFormat(destination, out charsWritten, format, provider);
+                """
+            );
+        }
 
-                private static bool TryFormatCore<T>(
+        if (needsBytes)
+        {
+            members.Add(
+                $$"""
+                private static bool {{helper}}<T>(
                     T value,
                     global::System.Span<byte> utf8Destination,
                     out int bytesWritten,
                     global::System.ReadOnlySpan<char> format,
                     global::System.IFormatProvider? provider
                 ) where T : global::System.IUtf8SpanFormattable => value.TryFormat(utf8Destination, out bytesWritten, format, provider);
+                """
+            );
+        }
 
-                public static {{name}} Parse(string s, global::System.IFormatProvider? provider) =>
-                    new {{name}}({{type}}.Parse(s, provider));
+        _ = Add(
+            Key("Parse", "string", Provider),
+            $"public static {name} Parse(string s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
+        );
+        _ = Add(
+            Key("Parse", CharsIn, Provider),
+            $"public static {name} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
+        );
+        _ = Add(
+            Key("Parse", BytesIn, Provider),
+            $"public static {name} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(utf8Text, provider));"
+        );
+        _ = Add(
+            Key("TryParse", "string", Provider, "out @self"),
+            TryParse(name, type, "[global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s", "s")
+        );
+        _ = Add(
+            Key("TryParse", CharsIn, Provider, "out @self"),
+            TryParse(name, type, "global::System.ReadOnlySpan<char> s", "s")
+        );
+        _ = Add(
+            Key("TryParse", BytesIn, Provider, "out @self"),
+            TryParse(name, type, "global::System.ReadOnlySpan<byte> utf8Text", "utf8Text")
+        );
+        _ = Add(
+            Key("op_Equality", "@self", "@self"),
+            $"public static bool operator ==({name} left, {name} right) => left.Equals(right);"
+        );
+        _ = Add(
+            Key("op_Inequality", "@self", "@self"),
+            $"public static bool operator !=({name} left, {name} right) => !left.Equals(right);"
+        );
+        _ = Add(
+            Key("op_LessThan", "@self", "@self"),
+            $"public static bool operator <({name} left, {name} right) => left.CompareTo(right) < 0;"
+        );
+        _ = Add(
+            Key("op_LessThanOrEqual", "@self", "@self"),
+            $"public static bool operator <=({name} left, {name} right) => left.CompareTo(right) <= 0;"
+        );
+        _ = Add(
+            Key("op_GreaterThan", "@self", "@self"),
+            $"public static bool operator >({name} left, {name} right) => left.CompareTo(right) > 0;"
+        );
+        _ = Add(
+            Key("op_GreaterThanOrEqual", "@self", "@self"),
+            $"public static bool operator >=({name} left, {name} right) => left.CompareTo(right) >= 0;"
+        );
+        _ = Add(
+            Key("op_Explicit", type) + ":@self",
+            $"public static explicit operator {name}({type} value) => new {name}(value);"
+        );
+        _ = Add(
+            Key("op_Explicit", "@self") + ":" + type,
+            $"public static explicit operator {type}({name} id) => id._value;"
+        );
 
-                public static {{name}} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>
-                    new {{name}}({{type}}.Parse(s, provider));
-
-                public static {{name}} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
-                    new {{name}}({{type}}.Parse(utf8Text, provider));
-
-                public static bool TryParse(
-                    [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s,
-                    global::System.IFormatProvider? provider,
-                    out {{name}} result
-                )
+        var text = new StringBuilder();
+        _ = text.Append(
+                $$"""
+                {{GetAccessibility(
+                    declaration.Accessibility
+                )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>,
+                    global::System.IComparable<{{name}}>, global::System.IComparable,
+                    global::System.IParsable<{{name}}>, global::System.ISpanParsable<{{name}}>,
+                    global::System.IUtf8SpanParsable<{{name}}>, global::System.IFormattable,
+                    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
                 {
-                    if ({{type}}.TryParse(s, provider, out var value))
-                    {
-                        result = new {{name}}(value);
-                        return true;
-                    }
-
-                    result = default;
-                    return false;
-                }
-
-                public static bool TryParse(
-                    global::System.ReadOnlySpan<char> s,
-                    global::System.IFormatProvider? provider,
-                    out {{name}} result
-                )
-                {
-                    if ({{type}}.TryParse(s, provider, out var value))
-                    {
-                        result = new {{name}}(value);
-                        return true;
-                    }
-
-                    result = default;
-                    return false;
-                }
-
-                public static bool TryParse(
-                    global::System.ReadOnlySpan<byte> utf8Text,
-                    global::System.IFormatProvider? provider,
-                    out {{name}} result
-                )
-                {
-                    if ({{type}}.TryParse(utf8Text, provider, out var value))
-                    {
-                        result = new {{name}}(value);
-                        return true;
-                    }
-
-                    result = default;
-                    return false;
-                }
-
-                public static bool operator ==({{name}} left, {{name}} right) => left.Equals(right);
-
-                public static bool operator !=({{name}} left, {{name}} right) => !left.Equals(right);
-
-                public static bool operator <({{name}} left, {{name}} right) => left.CompareTo(right) < 0;
-
-                public static bool operator <=({{name}} left, {{name}} right) => left.CompareTo(right) <= 0;
-
-                public static bool operator >({{name}} left, {{name}} right) => left.CompareTo(right) > 0;
-
-                public static bool operator >=({{name}} left, {{name}} right) => left.CompareTo(right) >= 0;
-
-                public static explicit operator {{name}}({{type}} value) => new {{name}}(value);
-
-                public static explicit operator {{type}}({{name}} id) => id._value;
+                """
+            )
+            .Append('\n');
+        for (var i = 0; i < members.Count; i++)
+        {
+            if (i > 0)
+            {
+                _ = text.Append('\n');
             }
-            """;
+
+            foreach (var line in members[i].Split('\n'))
+            {
+                _ = text.Append(line.Length == 0 ? line : "    " + line).Append('\n');
+            }
+        }
+
+        _ = text.Append('}');
 
         var prefix = new string(' ', indent * 4);
-        foreach (var line in members.Split('\n'))
+        foreach (var line in text.ToString().Split('\n'))
         {
             _ = source.Append(line.Length == 0 ? line : prefix + line).Append('\n');
         }
     }
+
+    // Matches the signature keys of IdDeclarationFactory: "@self" stands for the declaring type.
+    private static string Key(string name, params string[] parameters) => $"M:{name}({string.Join(",", parameters)})";
+
+    private static string TryParse(string name, string type, string input, string argument) => $$"""
+        public static bool TryParse(
+            {{input}},
+            global::System.IFormatProvider? provider,
+            out {{name}} result
+        )
+        {
+            if ({{type}}.TryParse({{argument}}, provider, out var value))
+            {
+                result = new {{name}}(value);
+                return true;
+            }
+
+            result = default;
+            return false;
+        }
+        """;
 
     private static string GetAccessibility(Accessibility accessibility) =>
         accessibility switch
