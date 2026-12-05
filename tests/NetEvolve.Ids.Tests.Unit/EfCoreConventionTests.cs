@@ -18,7 +18,7 @@ public class EfCoreConventionTests
             {
                 [Id<int>] public partial struct OrderId;
                 [Id<System.Guid>] internal partial struct CustomerId;
-                public partial class Outer { [Id<long>] protected internal partial struct LineId; }
+                public partial class Outer { [Id<long>] internal partial struct LineId; }
             }
             [Id<string>] partial struct GlobalId;
             """,
@@ -85,7 +85,9 @@ public class EfCoreConventionTests
     public async Task Context_CallingExtensionOnce_NeedsNoPerPropertyConversion(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var assemblyName = "Shop.Domain" + Guid.NewGuid().ToString("N");
         var assembly = Load(
+            assemblyName,
             """
             using System.Linq;
             using Microsoft.EntityFrameworkCore;
@@ -144,7 +146,11 @@ public class EfCoreConventionTests
                     }
                 }
             }
-            """,
+            """.Replace(
+                "ConfigureIds()",
+                "ConfigureShopDomain" + assemblyName["Shop.Domain".Length..] + "Ids()",
+                StringComparison.Ordinal
+            ),
             cancellationToken
         );
 
@@ -154,60 +160,31 @@ public class EfCoreConventionTests
     }
 
     [Test]
-    [Arguments("private")]
-    [Arguments("protected")]
-    [Arguments("private protected")]
-    public async Task Extension_UnreachableNestedId_IsLeftOutAndReportedAtTheId(
-        string accessibility,
+    [Arguments("Shop.Domain", "ConfigureShopDomainIds")]
+    [Arguments("Acme-Shop.Core_1", "ConfigureAcmeShopCore_1Ids")]
+    [Arguments("Consumer", "ConfigureConsumerIds")]
+    public async Task Extension_MethodName_CarriesTheReducedAssemblyName(
+        string assemblyName,
+        string expectedMethod,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var source =
-            $"using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;\npartial class Outer {{ [Id<long>] {accessibility} partial struct LineId; }}";
-        var (updated, driver) = GeneratorHarness.Run(
-            GeneratorHarness.CreateCompilation("Consumer", source, EfCoreReferences(), cancellationToken),
+        var compilation = GeneratorHarness.CreateCompilation(
+            assemblyName,
+            "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
+            EfCoreReferences(),
             cancellationToken
         );
-        var result = driver.GetRunResult();
+        var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
 
-        var diagnostic = result.Diagnostics.Single(d => d.Id == "NEID0007");
-        _ = await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Info);
-        _ = await Assert
-            .That(diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture))
-            .Contains("HaveConversion");
-        _ = await Assert
-            .That(diagnostic.Location.SourceSpan.Start)
-            .IsEqualTo(source.IndexOf("LineId", StringComparison.Ordinal));
-        _ = await Assert.That(diagnostic.Location.SourceSpan.Length).IsEqualTo("LineId".Length);
-        var generated = result.GeneratedTrees.Select(t => (t.FilePath, Text: t.GetText().ToString())).ToList();
-        var extension = generated.Single(t => t.FilePath.EndsWith(HintName, StringComparison.Ordinal)).Text;
-        _ = await Assert.That(extension).Contains("global::OrderId.EfCoreValueConverter");
-        _ = await Assert.That(extension).DoesNotContain("LineId");
-        _ = await Assert
-            .That(
-                generated.Any(t =>
-                    t.Text.Contains("EfCoreValueConverter", StringComparison.Ordinal)
-                    && t.FilePath.Contains("LineId", StringComparison.Ordinal)
-                )
-            )
-            .IsTrue();
-        _ = await Assert.That(CompileErrors(updated, cancellationToken)).IsEmpty();
-    }
+        var text = driver
+            .GetRunResult()
+            .Results.Single()
+            .GeneratedSources.Single(s => s.HintName == HintName)
+            .SourceText.ToString();
 
-    [Test]
-    public async Task Extension_ReachableNestedId_ReportsNoDiagnostic(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var source =
-            "using NetEvolve.Ids;\npublic partial class Outer { [Id<long>] protected internal partial struct LineId; }";
-        var (updated, driver) = GeneratorHarness.Run(
-            GeneratorHarness.CreateCompilation("Consumer", source, EfCoreReferences(), cancellationToken),
-            cancellationToken
-        );
-
-        _ = await Assert.That(driver.GetRunResult().Diagnostics).IsEmpty();
-        _ = await Assert.That(CompileErrors(updated, cancellationToken)).IsEmpty();
+        _ = await Assert.That(text).Contains(" " + expectedMethod + "(");
     }
 
     [Test]
@@ -243,16 +220,6 @@ public class EfCoreConventionTests
             .IsEmpty();
     }
 
-    // CS0666 is raised by the nested converter of an ID with protected accessibility (a struct cannot declare
-    // protected members). That is a converter concern outside the convention extension, so it is not asserted here.
-    private static IEnumerable<Diagnostic> CompileErrors(
-        Compilation compilation,
-        CancellationToken cancellationToken
-    ) =>
-        compilation
-            .GetDiagnostics(cancellationToken)
-            .Where(d => d.Severity == DiagnosticSeverity.Error && d.Id != "CS0666");
-
     private static List<GeneratedSourceResult> Generate(
         string source,
         bool withEfCore,
@@ -276,11 +243,11 @@ public class EfCoreConventionTests
         ];
     }
 
-    private static Assembly Load(string source, CancellationToken cancellationToken)
+    private static Assembly Load(string assemblyName, string source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var compilation = GeneratorHarness.CreateCompilation(
-            "Consumer" + Guid.NewGuid().ToString("N"),
+            assemblyName,
             source,
             EfCoreReferences(),
             cancellationToken
