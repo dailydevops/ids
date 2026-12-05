@@ -3,7 +3,8 @@
 
 namespace Shop
 {
-    public readonly partial struct OrderId : global::System.IEquatable<OrderId>
+    public readonly partial struct OrderId : global::System.IEquatable<OrderId>,
+        global::System.IComparable<OrderId>, global::System.IComparable
     {
         private readonly long _value;
 
@@ -17,6 +18,13 @@ namespace Shop
 
         public bool Equals(OrderId other) => global::System.Collections.Generic.EqualityComparer<long>.Default.Equals(_value, other._value);
 
+        public int CompareTo(OrderId other) => _value.CompareTo(other._value);
+
+        int global::System.IComparable.CompareTo(object? obj) =>
+            obj is null ? 1
+            : obj is OrderId other ? CompareTo(other)
+            : throw new global::System.ArgumentException("Object must be of type OrderId.", nameof(obj));
+
         public override bool Equals(object? obj) => obj is OrderId other && Equals(other);
 
         public override int GetHashCode() => global::System.Collections.Generic.EqualityComparer<long>.Default.GetHashCode(_value);
@@ -26,6 +34,14 @@ namespace Shop
         public static bool operator ==(OrderId left, OrderId right) => left.Equals(right);
 
         public static bool operator !=(OrderId left, OrderId right) => !left.Equals(right);
+
+        public static bool operator <(OrderId left, OrderId right) => left.CompareTo(right) < 0;
+
+        public static bool operator <=(OrderId left, OrderId right) => left.CompareTo(right) <= 0;
+
+        public static bool operator >(OrderId left, OrderId right) => left.CompareTo(right) > 0;
+
+        public static bool operator >=(OrderId left, OrderId right) => left.CompareTo(right) >= 0;
 
         public static explicit operator OrderId(long value) => new OrderId(value);
 
