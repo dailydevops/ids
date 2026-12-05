@@ -97,6 +97,10 @@ public class PackageLayoutTests
         await Assert.That(_consumerAnalyzers).Count().IsEqualTo(1);
 
     [Test]
+    public async Task Consumer_BuiltWithCompilerOlderThanRoslyn5_6_LoadsRoslyn5_0Generator() =>
+        await Assert.That(_consumerAnalyzers.Single()).Contains("/analyzers/dotnet/roslyn5.0/cs/");
+
+    [Test]
     public async Task Package_ContainsNoLibFolder() =>
         await Assert.That(_entries.Where(entry => entry.StartsWith("lib/", StringComparison.Ordinal))).IsEmpty();
 
