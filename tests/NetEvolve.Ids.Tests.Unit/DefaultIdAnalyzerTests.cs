@@ -53,6 +53,14 @@ public class DefaultIdAnalyzerTests
     [Arguments("partial struct OrderId { static OrderId F() => new(); }")]
     [Arguments("partial struct OrderId { class Nested { OrderId F() => default; } }")]
     [Arguments("partial struct OrderId { OrderId F() { OrderId Local() => default; return Local(); } }")]
+    [Arguments("class C { bool F(OrderId id) => id == default; }")]
+    [Arguments("class C { bool F(OrderId id) => default == id; }")]
+    [Arguments("class C { bool F(OrderId id) => id != default; }")]
+    [Arguments("class C { bool F(OrderId id) => default != id; }")]
+    [Arguments("class C { bool F(OrderId id) => id == default(OrderId); }")]
+    [Arguments("class C { bool F(OrderId id) => default(OrderId) != id; }")]
+    [Arguments("class C { bool F(OrderId id) => id is default; }")]
+    [Arguments("class C { bool F(OrderId id) => id is not default; }")]
     public async Task IdAllowed_ReportsNothing(string code, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -60,5 +68,20 @@ public class DefaultIdAnalyzerTests
         var diagnostics = await AnalyzerHarness.RunAsync(Header + code, cancellationToken);
 
         _ = await Assert.That(diagnostics.Where(d => d.Id == Id)).IsEmpty();
+    }
+
+    [Test]
+    public async Task ComparisonInSameStatement_NonComparisonDefaultStillReports(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        const string code = "class C { OrderId F(OrderId id, bool b) => id == default && b ? default : id; }";
+        var source = Header + code;
+
+        var diagnostics = await AnalyzerHarness.RunAsync(source, cancellationToken);
+
+        var diagnostic = diagnostics.Single(d => d.Id == Id);
+        _ = await Assert
+            .That(diagnostic.Location.SourceSpan.Start)
+            .IsEqualTo(source.LastIndexOf("default", StringComparison.Ordinal));
     }
 }
