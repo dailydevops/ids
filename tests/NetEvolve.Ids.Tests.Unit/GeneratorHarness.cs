@@ -37,6 +37,15 @@ internal static class GeneratorHarness
         return (updated, driver);
     }
 
+    public static Assembly Load(Compilation compilation)
+    {
+        using var stream = new MemoryStream();
+        var result = compilation.Emit(stream);
+        return result.Success
+            ? Assembly.Load(stream.ToArray())
+            : throw new InvalidOperationException(string.Join(Environment.NewLine, result.Diagnostics));
+    }
+
     public static GeneratorDriver CreateTrackingDriver() =>
         CSharpGeneratorDriver.Create(
             CreateGenerators(),

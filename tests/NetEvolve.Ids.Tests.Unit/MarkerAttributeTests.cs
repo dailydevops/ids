@@ -65,7 +65,7 @@ public class MarkerAttributeTests
             [assembly: IdAutoGeneration(true)]
 
             [Id<int>]
-            public partial struct OrderId;
+            public partial struct CustomerId;
             """,
             cancellationToken: cancellationToken
         );
