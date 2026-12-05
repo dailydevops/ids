@@ -25,9 +25,17 @@ internal sealed class IdGenerator : IIncrementalGenerator
                 static (attributeContext, cancellationToken) =>
                     IdDeclarationFactory.Create(attributeContext, cancellationToken)
             )
+            .Where(static declaration => declaration is not null)
+            .Select(static (declaration, _) => declaration!)
             .WithTrackingName(TrackingNames.Declarations);
 
-        // The observable end of the pipeline; ID members are generated from the model in a later step.
-        context.RegisterSourceOutput(declarations, static (_, _) => { });
+        context.RegisterSourceOutput(declarations, static (output, declaration) =>
+        {
+            // Diagnostics for invalid declarations are reported by a later step; until then they are skipped.
+            if (IdSourceBuilder.IsValid(declaration))
+            {
+                output.AddSource(IdSourceBuilder.GetHintName(declaration), IdSourceBuilder.Build(declaration));
+            }
+        });
     }
 }

@@ -7,10 +7,31 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <summary>Turns a discovered <c>[Id&lt;T&gt;]</c> declaration into its symbol-free model.</summary>
 internal static class IdDeclarationFactory
 {
-    internal static IdDeclaration Create(GeneratorAttributeSyntaxContext context, CancellationToken cancellationToken)
+    /// <summary>
+    /// Creates the model, or <see langword="null"/> when the attribute is not the first <c>[Id&lt;T&gt;]</c> of the type.
+    /// Every attributed part is discovered separately, but a type must be generated only once.
+    /// </summary>
+    internal static IdDeclaration? Create(GeneratorAttributeSyntaxContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var symbol = (INamedTypeSymbol)context.TargetSymbol;
+        var attribute = context.Attributes[0];
+        var first = symbol
+            .GetAttributes()
+            .First(candidate =>
+                SymbolEqualityComparer.Default.Equals(
+                    candidate.AttributeClass?.OriginalDefinition,
+                    attribute.AttributeClass!.OriginalDefinition
+                )
+            );
+        if (
+            first.ApplicationSyntaxReference?.SyntaxTree != attribute.ApplicationSyntaxReference?.SyntaxTree
+            || first.ApplicationSyntaxReference?.Span != attribute.ApplicationSyntaxReference?.Span
+        )
+        {
+            return null;
+        }
+
         var identifier = ((TypeDeclarationSyntax)context.TargetNode).Identifier.GetLocation();
         var lineSpan = identifier.GetLineSpan();
 
