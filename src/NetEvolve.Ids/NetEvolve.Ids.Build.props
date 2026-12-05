@@ -17,6 +17,9 @@
          files live in this same directory. -->
     <Compile Remove="obj\**;bin\**" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetEvolve.Ids.Tests.Unit" />
+  </ItemGroup>
   <ItemGroup Label="Roslyn">
     <!-- RoslynApiVersion is the minimum compiler that loads this variant. It is a plain MSBuild property on
          purpose: automated dependency updates must not raise it. -->

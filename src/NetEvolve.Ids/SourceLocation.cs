@@ -1,0 +1,6 @@
+namespace NetEvolve.Ids;
+
+using Microsoft.CodeAnalysis.Text;
+
+/// <summary>Value-equatable stand-in for <see cref="Microsoft.CodeAnalysis.Location"/>.</summary>
+internal sealed record SourceLocation(string FilePath, TextSpan Span, LinePositionSpan LineSpan);
