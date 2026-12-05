@@ -116,6 +116,45 @@ public class SystemTextJsonConverterTests
         _ = await Assert.That(bytes[2]).IsLessThanOrEqualTo(bytes[3]);
     }
 
+    [Test]
+    public async Task Converter_UserDeclaredNestedType_Wins(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            """
+            using System;
+            using System.Text.Json;
+            using System.Text.Json.Serialization;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<int>]
+                public partial struct OrderId
+                {
+                    public sealed class SystemTextJsonConverter : JsonConverter<OrderId>
+                    {
+                        public override OrderId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+                            new OrderId(reader.GetInt32() - 1000);
+
+                        public override void Write(Utf8JsonWriter writer, OrderId value, JsonSerializerOptions options) =>
+                            writer.WriteNumberValue(value.Value + 1000);
+                    }
+                }
+                public static class Probe
+                {
+                    public static string Run() =>
+                        JsonSerializer.Serialize(new OrderId(5)) + "|" + JsonSerializer.Deserialize<OrderId>("1007").Value;
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("1005|7");
+    }
+
     private static Type LoadProbe(string backing, string value, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
