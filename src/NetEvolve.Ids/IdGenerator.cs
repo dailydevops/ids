@@ -35,15 +35,23 @@ internal sealed class IdGenerator : IIncrementalGenerator
             )
             .WithTrackingName(TrackingNames.Integrations);
 
-        // The emitters for the individual integrations consume this step as they are added; registering it keeps the
-        // step part of the pipeline in the meantime.
+        // The emitters consume this step per ID. The step also runs on its own, so the detection result is
+        // available when the assembly declares no ID.
         context.RegisterSourceOutput(integrations, static (_, _) => { });
 
-        context.RegisterSourceOutput(declarations, static (output, declaration) =>
+        context.RegisterSourceOutput(declarations.Combine(integrations), static (output, pair) =>
         {
+            var (declaration, settings) = pair;
             if (!DeclarationDiagnostics.Report(output, declaration))
             {
                 output.AddSource(IdSourceBuilder.GetHintName(declaration), IdSourceBuilder.Build(declaration));
+                if (settings.Enabled.HasFlag(Integrations.EntityFramework))
+                {
+                    output.AddSource(
+                        EfCoreSourceBuilder.GetHintName(declaration),
+                        EfCoreSourceBuilder.Build(declaration)
+                    );
+                }
             }
         });
     }
