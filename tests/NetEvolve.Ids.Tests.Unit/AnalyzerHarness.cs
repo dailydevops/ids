@@ -1,0 +1,31 @@
+namespace NetEvolve.Ids.Tests.Unit;
+
+using System.Collections.Immutable;
+using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+internal static class AnalyzerHarness
+{
+    /// <summary>Runs the generator, then every analyzer of the generator assembly on the resulting compilation.</summary>
+    public static async Task<ImmutableArray<Diagnostic>> RunAsync(string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (updated, _) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation("AnalyzerTests", source, cancellationToken: cancellationToken),
+            cancellationToken
+        );
+
+        var analyzers = ImmutableArray.CreateRange(
+            Assembly
+                .Load("NetEvolve.Ids")
+                .GetTypes()
+                .Where(type => typeof(DiagnosticAnalyzer).IsAssignableFrom(type) && !type.IsAbstract)
+                .Select(type => (DiagnosticAnalyzer)Activator.CreateInstance(type, nonPublic: true)!)
+        );
+
+        return analyzers.IsEmpty
+            ? []
+            : await updated.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync(cancellationToken);
+    }
+}
