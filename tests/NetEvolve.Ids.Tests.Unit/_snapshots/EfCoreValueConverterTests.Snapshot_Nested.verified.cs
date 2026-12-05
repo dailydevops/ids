@@ -5,10 +5,10 @@ namespace Shop
 {
     public partial class Outer
     {
-        private readonly partial struct OrderId
+        internal readonly partial struct OrderId
         {
             /// <summary>Maps <see cref="OrderId"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
-            private sealed class EfCoreValueConverter
+            internal sealed class EfCoreValueConverter
                 : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<OrderId, long>
             {
                 public EfCoreValueConverter()
