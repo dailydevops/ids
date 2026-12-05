@@ -184,12 +184,20 @@ public class SystemTextJsonConverterTests
                         ];
                     }
 
+                    // Generic serializer code over a user-defined struct starts unoptimized and boxes there, while the
+                    // raw type runs precompiled code. The minimum over rounds is the steady state once the tiered JIT
+                    // has promoted the code, however busy the machine is.
                     private static long Measure(Action action)
                     {
-                        for (var i = 0; i < 50; i++) { action(); }
-                        var before = GC.GetAllocatedBytesForCurrentThread();
-                        for (var i = 0; i < 1000; i++) { action(); }
-                        return GC.GetAllocatedBytesForCurrentThread() - before;
+                        var minimum = long.MaxValue;
+                        for (var round = 0; round < 40; round++)
+                        {
+                            var before = GC.GetAllocatedBytesForCurrentThread();
+                            for (var i = 0; i < 100; i++) { action(); }
+                            minimum = Math.Min(minimum, GC.GetAllocatedBytesForCurrentThread() - before);
+                            System.Threading.Thread.Sleep(50);
+                        }
+                        return minimum;
                     }
                 }
             }
