@@ -49,7 +49,7 @@ internal static class DeclarationDiagnostics
     internal static readonly DiagnosticDescriptor UnsupportedBackingType = Create(
         "NEID0010",
         "Backing type is not supported",
-        "The backing type '{0}' of '{1}' is not supported: {2}"
+        "The backing type '{0}' is not supported, use one of: string, byte, sbyte, short, ushort, int, uint, long, ulong, System.Guid, ByteAether.Ulid.Ulid"
     );
 
     internal static readonly DiagnosticDescriptor RedundantIntegrationAttribute = new(
@@ -162,16 +162,10 @@ internal static class DeclarationDiagnostics
 
         if (declaration.HasUnsupportedBackingType)
         {
-            // A reference type cannot be fixed by implementing interfaces, so only the value type rule is named.
-            var reason = declaration.BackingIsReferenceType
-                ? "only value types can back an ID"
-                : "it must implement " + string.Join(", ", declaration.MissingBackingInterfaces.AsImmutableArray());
             Report(
                 UnsupportedBackingType,
                 ToLocation(declaration.BackingTypeLocation),
-                declaration.BackingType.Replace("global::", string.Empty),
-                declaration.Name,
-                reason
+                declaration.BackingType.Replace("global::", string.Empty)
             );
         }
 

@@ -204,26 +204,10 @@ public class IdPipelineTests
     }
 
     [Test]
-    public async Task Pipeline_CustomBackingType_CarriesTheMissingInterfaces(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var model = Discover(
-                "using NetEvolve.Ids;\nstruct Bare { }\n[Id<Bare>] partial struct OrderId;",
-                cancellationToken
-            )
-            .Single();
-
-        _ = await Assert.That(model.BackingIsReferenceType).IsFalse();
-        _ = await Assert
-            .That(model.MissingBackingInterfaces.AsImmutableArray())
-            .IsEquivalentTo(["IEquatable<Bare>", "IComparable<Bare>", "ISpanParsable<Bare>", "ISpanFormattable"]);
-    }
-
-    [Test]
     [Arguments("int")]
     [Arguments("System.Guid")]
     [Arguments("string")]
-    public async Task Pipeline_BuiltInBackingType_HasNoMissingInterfaces(
+    public async Task Pipeline_SupportedBackingType_IsFlaggedAsSupported(
         string argument,
         CancellationToken cancellationToken
     )
@@ -232,67 +216,27 @@ public class IdPipelineTests
         var model = Discover($"using NetEvolve.Ids;\n[Id<{argument}>] partial struct OrderId;", cancellationToken)
             .Single();
 
-        _ = await Assert.That(model.BackingIsReferenceType).IsFalse();
-        _ = await Assert.That(model.MissingBackingInterfaces.AsImmutableArray()).IsEmpty();
+        _ = await Assert.That(model.BackingIsSupported).IsTrue();
     }
 
     [Test]
-    public async Task Pipeline_CustomBackingType_ReferenceType_IsFlagged(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var model = Discover(
-                "using NetEvolve.Ids;\nclass Holder { }\n[Id<Holder>] partial struct OrderId;",
-                cancellationToken
-            )
-            .Single();
-
-        _ = await Assert.That(model.BackingIsReferenceType).IsTrue();
-    }
-
-    [Test]
-    public async Task Pipeline_CustomBackingType_FromEqualSources_IsEqualByValue(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        const string Source = "using NetEvolve.Ids;\nstruct Bare { }\n[Id<Bare>] partial struct OrderId;";
-
-        var first = Discover(Source, cancellationToken).Single();
-        var second = Discover(Source, cancellationToken).Single();
-
-        _ = await Assert.That(first).IsEqualTo(second);
-        _ = await Assert.That(first.GetHashCode()).IsEqualTo(second.GetHashCode());
-    }
-
-    [Test]
-    public async Task Pipeline_CustomBackingType_UnrelatedEdit_LeavesAllStepsCachedOrUnchanged(
+    [Arguments("decimal")]
+    [Arguments("Bare")]
+    [Arguments("Holder")]
+    public async Task Pipeline_UnsupportedBackingType_IsFlaggedAsUnsupported(
+        string argument,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var compilation = GeneratorHarness
-            .CreateCompilation(
-                "Synthetic",
-                "using NetEvolve.Ids;\nreadonly struct Tag : System.IEquatable<Tag>, System.IComparable<Tag> { public bool Equals(Tag other) => true; public int CompareTo(Tag other) => 0; }\n[Id<Tag>] partial struct OrderId;",
-                cancellationToken: cancellationToken
+        var model = Discover(
+                $"using NetEvolve.Ids;\nstruct Bare {{ }}\nclass Holder {{ }}\n[Id<{argument}>] partial struct OrderId;",
+                cancellationToken
             )
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
-        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
-        var edited = compilation.ReplaceSyntaxTree(
-            compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
-        );
+            .Single();
 
-        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
-
-        var reasons = result
-            .TrackedSteps[TrackingNames.Declarations]
-            .Concat(result.TrackedOutputSteps.SelectMany(step => step.Value))
-            .SelectMany(step => step.Outputs)
-            .Select(output => output.Reason)
-            .ToList();
-        _ = await Assert.That(reasons).IsNotEmpty();
-        _ = await Assert
-            .That(reasons.Where(r => r is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged)))
-            .IsEmpty();
+        _ = await Assert.That(model.BackingIsSupported).IsFalse();
+        _ = await Assert.That(model.HasUnsupportedBackingType).IsTrue();
     }
 
     [Test]

@@ -44,7 +44,7 @@ internal static class IdDeclarationFactory
         containingTypes.Reverse();
 
         var backingType = attribute.AttributeClass!.TypeArguments[0];
-        var backingProblem = CheckBackingType(backingType);
+        var isUlid = IsUlid(backingType);
 
         return new IdDeclaration(
             symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
@@ -56,11 +56,8 @@ internal static class IdDeclarationFactory
             symbol.IsRefLikeType,
             symbol.TypeParameters.Length,
             backingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-            backingProblem.IsReferenceType,
-            new EquatableArray<string>(backingProblem.MissingInterfaces),
-            backingProblem.SupportsUtf8,
-            backingType is { ContainingAssembly.Name: "ByteAether.Ulid" }
-                && backingType.ToDisplayString() == "ByteAether.Ulid.Ulid",
+            isUlid || IsBuiltIn(backingType),
+            isUlid,
             GetBackingTypeLocation(
                 attribute,
                 new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),
@@ -79,72 +76,23 @@ internal static class IdDeclarationFactory
         );
     }
 
-    private readonly record struct BackingCheck(
-        bool IsReferenceType,
-        ImmutableArray<string> MissingInterfaces,
-        bool SupportsUtf8
-    );
+    private static bool IsUlid(ITypeSymbol type) =>
+        type is { ContainingAssembly.Name: "ByteAether.Ulid" } && type.ToDisplayString() == "ByteAether.Ulid.Ulid";
 
-    // Integer types, Guid and string are built in and never checked. Any other type must be a value type that
-    // implements the interfaces the generated members rely on.
-    private static BackingCheck CheckBackingType(ITypeSymbol type)
-    {
-        if (
-            type.TypeKind == TypeKind.Error
-            || type.SpecialType
-                is SpecialType.System_Byte
-                    or SpecialType.System_SByte
-                    or SpecialType.System_Int16
-                    or SpecialType.System_UInt16
-                    or SpecialType.System_Int32
-                    or SpecialType.System_UInt32
-                    or SpecialType.System_Int64
-                    or SpecialType.System_UInt64
-                    or SpecialType.System_String
-            || type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::System.Guid"
-        )
-        {
-            return new BackingCheck(false, [], true);
-        }
-
-        if (!type.IsValueType)
-        {
-            return new BackingCheck(true, [], false);
-        }
-
-        var name = type.ToDisplayString();
-        var interfaces = type.AllInterfaces;
-        bool Implements(string definition, bool generic) =>
-            interfaces.Any(candidate =>
-                candidate.OriginalDefinition.ToDisplayString() == definition
-                && (!generic || SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], type))
-            );
-
-        var missing = ImmutableArray.CreateBuilder<string>();
-        if (!Implements("System.IEquatable<T>", true))
-        {
-            missing.Add($"IEquatable<{name}>");
-        }
-
-        if (!Implements("System.IComparable<T>", true))
-        {
-            missing.Add($"IComparable<{name}>");
-        }
-
-        if (!Implements("System.ISpanParsable<TSelf>", true))
-        {
-            missing.Add($"ISpanParsable<{name}>");
-        }
-
-        if (!Implements("System.ISpanFormattable", false))
-        {
-            missing.Add("ISpanFormattable");
-        }
-
-        var utf8 =
-            Implements("System.IUtf8SpanParsable<TSelf>", true) && Implements("System.IUtf8SpanFormattable", false);
-        return new BackingCheck(false, missing.ToImmutable(), utf8);
-    }
+    // An unresolved type is left to the compiler, which reports it.
+    private static bool IsBuiltIn(ITypeSymbol type) =>
+        type.TypeKind == TypeKind.Error
+        || type.SpecialType
+            is SpecialType.System_Byte
+                or SpecialType.System_SByte
+                or SpecialType.System_Int16
+                or SpecialType.System_UInt16
+                or SpecialType.System_Int32
+                or SpecialType.System_UInt32
+                or SpecialType.System_Int64
+                or SpecialType.System_UInt64
+                or SpecialType.System_String
+        || type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::System.Guid";
 
     // The type argument of the attribute, falling back to the declaration when the attribute has no readable syntax.
     private static SourceLocation GetBackingTypeLocation(

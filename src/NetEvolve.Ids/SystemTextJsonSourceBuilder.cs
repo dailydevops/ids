@@ -62,13 +62,11 @@ internal static class SystemTextJsonSourceBuilder
     }
 
     // The built-in converters of the framework are reachable without reflection, which keeps the generated code free of
-    // trim and AOT warnings. Any other backing type falls back to the options lookup, which the framework annotates.
+    // trim and AOT warnings. Ulid has none and falls back to the options lookup, which the framework annotates.
     private static readonly Dictionary<string, string> BuiltInConverters = new(StringComparer.Ordinal)
     {
-        ["bool"] = "BooleanConverter",
         ["byte"] = "ByteConverter",
         ["sbyte"] = "SByteConverter",
-        ["char"] = "CharConverter",
         ["string"] = "StringConverter",
         ["short"] = "Int16Converter",
         ["ushort"] = "UInt16Converter",
@@ -76,15 +74,7 @@ internal static class SystemTextJsonSourceBuilder
         ["uint"] = "UInt32Converter",
         ["long"] = "Int64Converter",
         ["ulong"] = "UInt64Converter",
-        ["float"] = "SingleConverter",
-        ["double"] = "DoubleConverter",
-        ["decimal"] = "DecimalConverter",
         ["global::System.Guid"] = "GuidConverter",
-        ["global::System.DateTime"] = "DateTimeConverter",
-        ["global::System.DateTimeOffset"] = "DateTimeOffsetConverter",
-        ["global::System.TimeSpan"] = "TimeSpanConverter",
-        ["global::System.DateOnly"] = "DateOnlyConverter",
-        ["global::System.TimeOnly"] = "TimeOnlyConverter",
     };
 
     private static void AppendStruct(StringBuilder source, IdDeclaration declaration, int indent)
