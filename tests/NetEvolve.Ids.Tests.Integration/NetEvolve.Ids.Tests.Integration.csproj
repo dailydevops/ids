@@ -12,10 +12,14 @@
     <!-- Runs the generator on this project, so the binding tests use generated IDs. -->
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <PropertyGroup>
+    <VariantOutput>../../src/NetEvolve.Ids/bin/NetEvolve.Ids.Roslyn5_0/$(Configuration)/netstandard2.0</VariantOutput>
+  </PropertyGroup>
   <ItemGroup>
     <!-- The packaging tests pack the generator project as it was built for this configuration. -->
     <AssemblyMetadata Include="GeneratorProject" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../src/NetEvolve.Ids/NetEvolve.Ids.csproj'))" />
-    <AssemblyMetadata Include="GeneratorVariantProject" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj'))" />
+    <!-- The generated consumers load this build of the generator. A project reference would restore and build the shared project again from every consumer, in parallel. -->
+    <AssemblyMetadata Include="GeneratorVariantAssembly" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '$(VariantOutput)/NetEvolve.Ids.dll'))" />
     <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
     <AssemblyMetadata Include="RenovateConfig" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../renovate.json'))" />
   </ItemGroup>

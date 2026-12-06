@@ -90,9 +90,7 @@ public partial class EfCoreCompiledModelTests
                     <EnableAotAnalyzer>true</EnableAotAnalyzer>
                   </PropertyGroup>
                   <ItemGroup>
-                    <ProjectReference Include="{NativeAotTests.Metadata(
-                    "GeneratorVariantProject"
-                )}" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssembly")}" />
                     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="{efVersion}" />
                     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="{efVersion}" PrivateAssets="all" />
                   </ItemGroup>
@@ -117,11 +115,22 @@ public partial class EfCoreCompiledModelTests
             );
             _ = await Assert.That(restoreExitCode).IsEqualTo(0).Because(restoreLog);
 
+            // The tool would build the project itself and only print "Build failed". Building here keeps the errors.
+            var (prepareExitCode, prepareLog) = await NativeAotTests.RunAsync(
+                "dotnet",
+                ["build", consumer, "--no-restore", "--configuration", NativeAotTests.Metadata("Configuration")],
+                cancellationToken
+            );
+            _ = await Assert.That(prepareExitCode).IsEqualTo(0).Because(prepareLog);
+
             var (optimizeExitCode, optimizeLog) = await NativeAotTests.RunAsync(
                 Path.Combine(tools, "dotnet-ef"),
                 [
                     "dbcontext",
                     "optimize",
+                    "--no-build",
+                    "--configuration",
+                    NativeAotTests.Metadata("Configuration"),
                     "--project",
                     consumer,
                     "--output-dir",
@@ -135,7 +144,7 @@ public partial class EfCoreCompiledModelTests
 
             var (buildExitCode, buildLog) = await NativeAotTests.RunAsync(
                 "dotnet",
-                ["build", consumer, "--configuration", NativeAotTests.Metadata("Configuration")],
+                ["build", consumer, "--no-restore", "--configuration", NativeAotTests.Metadata("Configuration")],
                 cancellationToken
             );
             _ = await Assert.That(buildExitCode).IsEqualTo(0).Because(buildLog);
