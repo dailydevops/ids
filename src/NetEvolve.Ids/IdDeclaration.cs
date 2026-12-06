@@ -59,7 +59,10 @@ internal sealed record IdDeclaration(
             BackingTypeLocation = SourceLocation.None,
             Location = SourceLocation.None,
             DuplicateAttributeLocations = new EquatableArray<SourceLocation>(
-                DuplicateAttributeLocations.AsImmutableArray().Select(static _ => SourceLocation.None).ToImmutableArray()
+                DuplicateAttributeLocations
+                    .AsImmutableArray()
+                    .Select(static _ => SourceLocation.None)
+                    .ToImmutableArray()
             ),
             ExplicitIntegrations = new EquatableArray<ExplicitIntegration>(
                 ExplicitIntegrations
