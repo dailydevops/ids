@@ -135,7 +135,7 @@ public partial class NativeAotTests
     [GeneratedRegex(@"\bIL[23]\d{3}\b")]
     private static partial Regex TrimOrAotWarning();
 
-    private static async Task<(int ExitCode, string Log)> RunAsync(
+    internal static async Task<(int ExitCode, string Log)> RunAsync(
         string fileName,
         string[] arguments,
         CancellationToken cancellationToken
@@ -150,7 +150,7 @@ public partial class NativeAotTests
         return (process.ExitCode, log);
     }
 
-    private static string Metadata(string key) =>
+    internal static string Metadata(string key) =>
         typeof(NativeAotTests)
             .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == key)
