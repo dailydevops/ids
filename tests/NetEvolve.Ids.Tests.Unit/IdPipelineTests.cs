@@ -330,6 +330,34 @@ public class IdPipelineTests
             .IsEmpty();
     }
 
+    [Test]
+    public async Task Pipeline_ChangedIntegrations_KeepConventionsStepUnchangedWhenNoNameChanges(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (driver, compilation) = Start(cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.Last(),
+            CSharpSyntaxTree.ParseText(
+                "[assembly: NetEvolve.Ids.IdSupportTypeConverter]\nclass Unrelated { }",
+                cancellationToken: cancellationToken
+            )
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        var reasons = result
+            .TrackedSteps[TrackingNames.Conventions]
+            .SelectMany(step => step.Outputs)
+            .Select(output => output.Reason)
+            .ToList();
+        _ = await Assert.That(reasons).IsNotEmpty();
+        _ = await Assert
+            .That(reasons.Where(r => r is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged)))
+            .IsEmpty();
+    }
+
     private static (GeneratorDriver Driver, CSharpCompilation Compilation) Start(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
