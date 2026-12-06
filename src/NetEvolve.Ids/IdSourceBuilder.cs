@@ -6,6 +6,18 @@ using Microsoft.CodeAnalysis;
 /// <summary>Renders the generated part of an ID struct from its model.</summary>
 internal static class IdSourceBuilder
 {
+    private static readonly HashSet<string> IntegerTypes =
+    [
+        "byte",
+        "sbyte",
+        "short",
+        "ushort",
+        "int",
+        "uint",
+        "long",
+        "ulong",
+    ];
+
     /// <summary>
     /// Whether the declaration is a shape the generator can complete: a non-generic <c>partial struct</c> that is
     /// not a <c>ref struct</c> and sits in non-generic <see langword="partial"/> types only.
@@ -83,7 +95,7 @@ internal static class IdSourceBuilder
         var comparer = $"global::System.Collections.Generic.EqualityComparer<{type}>.Default";
 
         // Integer backing types compare and hash directly; everything else goes through the default comparer.
-        var isInteger = type is "byte" or "sbyte" or "short" or "ushort" or "int" or "uint" or "long" or "ulong";
+        var isInteger = IntegerTypes.Contains(type);
         var isEmpty = isInteger ? "_value == default" : $"{comparer}.Equals(_value, default)";
         var equals = isInteger ? "_value == other._value" : $"{comparer}.Equals(_value, other._value)";
         var hashCode = isInteger ? "_value.GetHashCode()" : $"{comparer}.GetHashCode(_value)";
