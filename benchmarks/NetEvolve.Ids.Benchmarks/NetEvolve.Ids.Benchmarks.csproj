@@ -4,6 +4,10 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="BenchmarkDotNet.Attributes" />
+    <Using Include="BenchmarkDotNet.Configs" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Runs the generator on this project, so the benchmarks use generated IDs. -->
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
