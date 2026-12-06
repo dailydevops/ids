@@ -89,6 +89,43 @@ public class OpenApiSchemaTests
         _ = await Assert.That((string)reference!).IsEqualTo("#/components/schemas/Payload");
     }
 
+    [Test]
+    [Arguments("v1")]
+    [Arguments("v2")]
+    public async Task Documents_WithOneRegistrationEach_InlineAllIds(
+        string documentName,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var builder = WebApplication.CreateSlimBuilder();
+        _ = builder.WebHost.UseUrls("http://127.0.0.1:0");
+        _ = builder.Services.AddOpenApi("v1", ConfigureIds);
+        _ = builder.Services.AddOpenApi("v2", ConfigureIds);
+        await using var app = builder.Build();
+        _ = app.MapOpenApi();
+        _ = app.MapGet("/route/{intId}/{rawInt}", (IntBoundId intId, int rawInt) => Payload.Empty);
+        await app.StartAsync(cancellationToken);
+        try
+        {
+            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            var json = await client.GetStringAsync(
+                new Uri($"/openapi/{documentName}.json", UriKind.Relative),
+                cancellationToken
+            );
+            var document = JsonNode.Parse(json)!;
+
+            var properties = document["components"]!["schemas"]!["Payload"]!["properties"]!;
+            var names = document["components"]!["schemas"]!.AsObject().Select(p => p.Key).ToList();
+            _ = await Assert.That(properties["int"]!.ToJsonString()).IsEqualTo(properties["rawInt"]!.ToJsonString());
+            _ = await Assert.That(names.Where(n => n.Contains("BoundId", StringComparison.Ordinal))).IsEmpty();
+        }
+        finally
+        {
+            await app.StopAsync(cancellationToken);
+        }
+    }
+
     private static JsonNode Resolve(JsonNode document, JsonNode schema) =>
         schema["$ref"] is { } reference
             ? document["components"]!["schemas"]![((string)reference!).Split('/')[^1]]!
