@@ -13,7 +13,10 @@ namespace Shop
                 ref global::System.Text.Json.Utf8JsonReader reader,
                 global::System.Type typeToConvert,
                 global::System.Text.Json.JsonSerializerOptions options
-            ) => new OrderId(Raw(options).Read(ref reader, typeof(int), options)!);
+            ) =>
+                reader.TokenType == global::System.Text.Json.JsonTokenType.Null
+                    ? throw new global::System.Text.Json.JsonException("A JSON null cannot be converted to a non-nullable OrderId.")
+                    : new OrderId(Raw(options).Read(ref reader, typeof(int), options)!);
 
             public override void Write(
                 global::System.Text.Json.Utf8JsonWriter writer,

@@ -132,10 +132,7 @@ public class SystemTextJsonConverterTests
         var exceptions = (string[])probe.GetMethod("NullExceptions")!.Invoke(null, null)!;
 
         // [top level, property, collection element]
-        foreach (var exception in exceptions)
-        {
-            _ = await Assert.That(string.Join(",", exceptions)).IsEqualTo("JsonException,JsonException,JsonException");
-        }
+        _ = await Assert.That(string.Join(",", exceptions)).IsEqualTo("JsonException,JsonException,JsonException");
 
         // A nullable ID keeps mapping null to null.
         _ = await Assert.That((bool)probe.GetMethod("RoundTrip")!.Invoke(null, null)!).IsTrue();
