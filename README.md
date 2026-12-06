@@ -50,3 +50,5 @@ Parsing a `Guid`-backed ID takes about 36 ns against about 25.5 ns for `Guid.Par
 nothing on either side. That remainder comes from tiered PGO in the JIT, not from the generated code: with
 `DOTNET_TieredPGO=0` the ratio is 0.98x, with `DOTNET_TieredCompilation=0` it is 1.03x. The overhead is accepted.
 Forcing the difference away with `[MethodImpl(MethodImplOptions.NoInlining)]` was measured (1.03x) and is not adopted.
+
+Benchmark results for every operation, ID versus raw type, are in [docs/benchmarks.md](docs/benchmarks.md).
