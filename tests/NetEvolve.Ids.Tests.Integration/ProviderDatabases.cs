@@ -9,14 +9,18 @@ internal static class ProviderDatabases
 {
     private static readonly AsyncOnce<string> SqlServerConnection = new(async ct =>
     {
-        var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        var container = new MsSqlBuilder( /* dockerimage */
+            "mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04"
+        ).Build();
         await container.StartAsync(ct);
         return container.GetConnectionString();
     });
 
     private static readonly AsyncOnce<string> PostgreSqlConnection = new(async ct =>
     {
-        var container = new PostgreSqlBuilder("postgres:17").Build();
+        var container = new PostgreSqlBuilder( /* dockerimage */
+            "postgres:17.12"
+        ).Build();
         await container.StartAsync(ct);
         return container.GetConnectionString();
     });
