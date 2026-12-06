@@ -59,6 +59,8 @@ internal static class IdDeclarationFactory
             backingProblem.IsReferenceType,
             new EquatableArray<string>(backingProblem.MissingInterfaces),
             backingProblem.SupportsUtf8,
+            backingType is { ContainingAssembly.Name: "ByteAether.Ulid" }
+                && backingType.ToDisplayString() == "ByteAether.Ulid.Ulid",
             GetBackingTypeLocation(
                 attribute,
                 new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),

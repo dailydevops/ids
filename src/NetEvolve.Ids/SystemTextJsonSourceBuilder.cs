@@ -118,7 +118,10 @@ internal static class SystemTextJsonSourceBuilder
                             ref {{json}}.Utf8JsonReader reader,
                             global::System.Type typeToConvert,
                             {{json}}.JsonSerializerOptions options
-                        ) => new {{name}}(Raw(options).Read(ref reader, typeof({{type}}), options)!);
+                        ) =>
+                            reader.TokenType == {{json}}.JsonTokenType.Null
+                                ? throw new {{json}}.JsonException("A JSON null cannot be converted to a non-nullable {{name}}.")
+                                : new {{name}}(Raw(options).Read(ref reader, typeof({{type}}), options)!);
 
                         public override void Write(
                             {{json}}.Utf8JsonWriter writer,
