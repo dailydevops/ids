@@ -15,9 +15,10 @@ public partial class ReadmeTests
     [
         "docs/rules/usage/neid0010.md",
         "docs/benchmarks.md",
-        "#query-performance-ef-core",
-        "#serialization-performance-systemtextjson",
-        "#parse-performance-guid",
+        // docs/benchmarks.md links to these headings.
+        "## Query performance (EF Core)",
+        "## Serialization performance (System.Text.Json)",
+        "## Parse performance (Guid)",
         "`string`",
         "`byte`",
         "`sbyte`",
@@ -90,7 +91,8 @@ public partial class ReadmeTests
             .. updated
                 .GetDiagnostics(cancellationToken)
                 .Concat(driver.GetRunResult().Diagnostics)
-                .Where(d => d.Severity >= DiagnosticSeverity.Warning)
+                // CS5001: a block without top-level statements has no entry point, which does not matter here.
+                .Where(d => d.Severity >= DiagnosticSeverity.Warning && d.Id != "CS5001")
                 .Select(d => d.Id),
         ];
     }
