@@ -17,26 +17,6 @@ internal static class IdSourceBuilder
         "ulong",
     ];
 
-    /// <summary>
-    /// Hint name that is unique per ID: a dotted path can only name one entity (namespace or type), and the suffix
-    /// keeps it apart from other generated files.
-    /// </summary>
-    internal static string GetHintName(IdDeclaration declaration)
-    {
-        var builder = new StringBuilder();
-        if (declaration.Namespace is not null)
-        {
-            _ = builder.Append(declaration.Namespace).Append('.');
-        }
-
-        foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
-        {
-            _ = builder.Append(containingType.Name).Append('.');
-        }
-
-        return builder.Append(declaration.Name).Append(".Id.g.cs").ToString();
-    }
-
     internal static string Build(IdDeclaration declaration) =>
         GeneratedSource.Wrap(declaration, BuildStruct(declaration));
 

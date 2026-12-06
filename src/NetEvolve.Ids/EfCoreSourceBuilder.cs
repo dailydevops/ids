@@ -1,26 +1,8 @@
 namespace NetEvolve.Ids;
 
-using System.Text;
-
 /// <summary>Renders the nested Entity Framework Core <c>ValueConverter</c> of an ID from its model.</summary>
 internal static class EfCoreSourceBuilder
 {
-    internal static string GetHintName(IdDeclaration declaration)
-    {
-        var builder = new StringBuilder();
-        if (declaration.Namespace is not null)
-        {
-            _ = builder.Append(declaration.Namespace).Append('.');
-        }
-
-        foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
-        {
-            _ = builder.Append(containingType.Name).Append('.');
-        }
-
-        return builder.Append(declaration.Name).Append(".EfCore.g.cs").ToString();
-    }
-
     internal static string Build(IdDeclaration declaration) =>
         GeneratedSource.Wrap(declaration, BuildStruct(declaration));
 

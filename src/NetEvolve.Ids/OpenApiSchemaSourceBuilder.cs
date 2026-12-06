@@ -25,8 +25,7 @@ internal static class OpenApiSchemaSourceBuilder
                 && pair.Right.Resolve(pair.Left).HasFlag(Integrations.OpenApi)
             )
             .Select(
-                static (pair, _) =>
-                    new IdSchemaEntry(EfCoreConventionSourceBuilder.GetTypeName(pair.Left), pair.Left.BackingType)
+                static (pair, _) => new IdSchemaEntry(GeneratedSource.GetTypeName(pair.Left), pair.Left.BackingType)
             )
             .Collect();
 

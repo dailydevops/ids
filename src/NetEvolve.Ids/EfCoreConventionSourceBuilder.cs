@@ -23,7 +23,7 @@ internal static class EfCoreConventionSourceBuilder
             .Where(static pair =>
                 IsValid(pair.Left) && pair.Right.Resolve(pair.Left).HasFlag(Integrations.EntityFramework)
             )
-            .Select(static (pair, _) => GetTypeName(pair.Left))
+            .Select(static (pair, _) => GeneratedSource.GetTypeName(pair.Left))
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(
@@ -111,22 +111,6 @@ internal static class EfCoreConventionSourceBuilder
             && DeclarationDiagnostics.GetEffectiveAccessibility(declaration)
                 is Accessibility.Public
                     or Accessibility.Internal;
-    }
-
-    internal static string GetTypeName(IdDeclaration declaration)
-    {
-        var name = new StringBuilder("global::");
-        if (declaration.Namespace is not null)
-        {
-            _ = name.Append(declaration.Namespace).Append('.');
-        }
-
-        foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
-        {
-            _ = name.Append(containingType.Name).Append('.');
-        }
-
-        return name.Append(declaration.Name).ToString();
     }
 
     /// <summary>Keeps letters, digits and underscores of the assembly name, which drops dots and every other character.</summary>
