@@ -162,19 +162,26 @@ internal static class IdDeclarationFactory
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // The generic name is the rightmost part of the attribute name, so the name is read directly instead of
+        // searching every descendant of the attribute.
         if (
             attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken) is AttributeSyntax syntax
-            && syntax.DescendantNodes().OfType<TypeArgumentListSyntax>().FirstOrDefault()
-                is { Arguments.Count: > 0 } list
+            && GetRightmostName(syntax.Name) is GenericNameSyntax { TypeArgumentList.Arguments.Count: > 0 } generic
         )
         {
-            var location = list.Arguments[0].GetLocation();
-            var lineSpan = location.GetLineSpan();
-            return new SourceLocation(lineSpan.Path, location.SourceSpan, lineSpan.Span);
+            return ToSourceLocation(generic.TypeArgumentList.Arguments[0]);
         }
 
         return fallback;
     }
+
+    private static SimpleNameSyntax GetRightmostName(NameSyntax name) =>
+        name switch
+        {
+            QualifiedNameSyntax qualified => qualified.Right,
+            AliasQualifiedNameSyntax aliasQualified => aliasQualified.Name,
+            _ => (SimpleNameSyntax)name,
+        };
 
     // Only the assembly-level requests; the declarations are collected in the single pass of Create.
     internal static ImmutableArray<ExplicitIntegration> GetExplicitIntegrations(
