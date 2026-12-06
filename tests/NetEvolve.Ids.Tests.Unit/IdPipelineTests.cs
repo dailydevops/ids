@@ -184,6 +184,31 @@ public class IdPipelineTests
     }
 
     [Test]
+    public async Task Pipeline_EditShiftingDeclaration_KeepsGenerationModelUnchanged(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (driver, compilation) = Start(cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.First(),
+            CSharpSyntaxTree.ParseText(
+                "using NetEvolve.Ids;\n// shifts every span below\n[Id<int>] partial struct OrderId;",
+                cancellationToken: cancellationToken
+            )
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        _ = await Assert
+            .That(result.TrackedSteps[TrackingNames.Declarations].Single().Outputs.Single().Reason)
+            .IsEqualTo(IncrementalStepRunReason.Modified);
+        _ = await Assert
+            .That(result.TrackedSteps[TrackingNames.GenerationModels].Single().Outputs.Single().Reason)
+            .IsEqualTo(IncrementalStepRunReason.Unchanged);
+    }
+
+    [Test]
     public async Task Pipeline_EditOfDeclaration_ProducesModifiedModel(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

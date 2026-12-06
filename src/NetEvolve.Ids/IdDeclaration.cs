@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids;
 
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 
 /// <summary>
@@ -47,4 +48,24 @@ internal sealed record IdDeclaration(
 {
     /// <summary>Whether the backing type is not supported, so no ID can be generated.</summary>
     internal bool HasUnsupportedBackingType => !BackingIsSupported;
+
+    /// <summary>
+    /// Copy that carries a placeholder for every source location, so two declarations that differ only in position
+    /// compare equal. The count of duplicate attributes and explicit integrations is kept.
+    /// </summary>
+    internal IdDeclaration WithoutLocations() =>
+        this with
+        {
+            BackingTypeLocation = SourceLocation.None,
+            Location = SourceLocation.None,
+            DuplicateAttributeLocations = new EquatableArray<SourceLocation>(
+                DuplicateAttributeLocations.AsImmutableArray().Select(static _ => SourceLocation.None).ToImmutableArray()
+            ),
+            ExplicitIntegrations = new EquatableArray<ExplicitIntegration>(
+                ExplicitIntegrations
+                    .AsImmutableArray()
+                    .Select(static i => i with { Location = SourceLocation.None })
+                    .ToImmutableArray()
+            ),
+        };
 }
