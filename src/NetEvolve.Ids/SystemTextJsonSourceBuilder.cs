@@ -69,6 +69,7 @@ internal static class SystemTextJsonSourceBuilder
         ["byte"] = "ByteConverter",
         ["sbyte"] = "SByteConverter",
         ["char"] = "CharConverter",
+        ["string"] = "StringConverter",
         ["short"] = "Int16Converter",
         ["ushort"] = "UInt16Converter",
         ["int"] = "Int32Converter",
@@ -137,7 +138,9 @@ internal static class SystemTextJsonSourceBuilder
                             {{json}}.JsonSerializerOptions options
                         ) => Raw(options).WriteAsPropertyName(writer, value.Value, options);
 
-                        private static {{json}}.Serialization.JsonConverter<{{type}}> Raw({{json}}.JsonSerializerOptions options) =>
+                        private static {{json}}.Serialization.JsonConverter<{{type}}{{(
+                    type == "string" ? "?" : ""
+                )}}> Raw({{json}}.JsonSerializerOptions options) =>
                             {{rawConverter}};
                     }
                 """;
