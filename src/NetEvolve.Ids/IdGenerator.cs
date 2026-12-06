@@ -59,6 +59,13 @@ internal sealed class IdGenerator : IIncrementalGenerator
                         SystemTextJsonSourceBuilder.Build(declaration)
                     );
                 }
+                if (settings.Enabled.HasFlag(Integrations.TypeConverter))
+                {
+                    output.AddSource(
+                        TypeConverterSourceBuilder.GetHintName(declaration),
+                        TypeConverterSourceBuilder.Build(declaration)
+                    );
+                }
             }
         });
 

@@ -35,11 +35,8 @@ internal static class EfCoreConventionSourceBuilder
         context.RegisterSourceOutput(conventions, static (output, pair) =>
         {
             var ((names, identifier), settings) = pair;
-            if (
-                names.IsDefaultOrEmpty
-                || identifier.Length == 0
-                || !settings.Enabled.HasFlag(Integrations.EntityFramework)
-            )
+            // An empty identifier yields ConfigureIds.
+            if (names.IsDefaultOrEmpty || !settings.Enabled.HasFlag(Integrations.EntityFramework))
             {
                 return;
             }
