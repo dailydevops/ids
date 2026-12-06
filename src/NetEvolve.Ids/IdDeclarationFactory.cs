@@ -16,16 +16,58 @@ internal static class IdDeclarationFactory
         cancellationToken.ThrowIfCancellationRequested();
         var symbol = (INamedTypeSymbol)context.TargetSymbol;
         var attribute = context.Attributes[0];
-        var first = symbol
-            .GetAttributes()
-            .First(candidate =>
-                SymbolEqualityComparer.Default.Equals(
-                    candidate.AttributeClass?.OriginalDefinition,
-                    attribute.AttributeClass!.OriginalDefinition
-                )
-            );
+        var idAttributeClass = attribute.AttributeClass!.OriginalDefinition;
+
+        // One pass over the attributes: the Id attributes (first and duplicates), the user-applied converters and
+        // the IdSupport requests. Attributes are recognized by name and namespace of their already resolved class,
+        // so aliases and the short attribute name are covered and no further type lookup is needed.
+        AttributeData? first = null;
+        var duplicates = ImmutableArray.CreateBuilder<SourceLocation>();
+        var explicitIntegrations = ImmutableArray.CreateBuilder<ExplicitIntegration>();
+        var hasJsonConverter = false;
+        var hasTypeConverter = false;
+        foreach (var candidate in symbol.GetAttributes())
+        {
+            var candidateClass = candidate.AttributeClass;
+            if (candidateClass is null)
+            {
+                continue;
+            }
+
+            if (SymbolEqualityComparer.Default.Equals(candidateClass.OriginalDefinition, idAttributeClass))
+            {
+                if (first is null)
+                {
+                    first = candidate;
+                }
+                else
+                {
+                    duplicates.Add(
+                        ToSourceLocation(candidate.ApplicationSyntaxReference!.GetSyntax(cancellationToken))
+                    );
+                }
+            }
+            else if (IsNamed(candidateClass, "System.Text.Json.Serialization", "JsonConverterAttribute"))
+            {
+                hasJsonConverter = true;
+            }
+            else if (IsNamed(candidateClass, "System.ComponentModel", "TypeConverterAttribute"))
+            {
+                hasTypeConverter = true;
+            }
+            else if (
+                TryGetIntegration(candidateClass, out var integration)
+                && candidate.ApplicationSyntaxReference is { } reference
+            )
+            {
+                explicitIntegrations.Add(
+                    new ExplicitIntegration(integration, ToSourceLocation(reference.GetSyntax(cancellationToken)))
+                );
+            }
+        }
+
         if (
-            first.ApplicationSyntaxReference?.SyntaxTree != attribute.ApplicationSyntaxReference?.SyntaxTree
+            first!.ApplicationSyntaxReference?.SyntaxTree != attribute.ApplicationSyntaxReference?.SyntaxTree
             || first.ApplicationSyntaxReference?.Span != attribute.ApplicationSyntaxReference?.Span
         )
         {
@@ -34,6 +76,7 @@ internal static class IdDeclarationFactory
 
         var identifier = ((TypeDeclarationSyntax)context.TargetNode).Identifier.GetLocation();
         var lineSpan = identifier.GetLineSpan();
+        var identifierLocation = new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span);
 
         var containingTypes = ImmutableArray.CreateBuilder<ContainingType>();
         for (var parent = symbol.ContainingType; parent is not null; parent = parent.ContainingType)
@@ -44,6 +87,7 @@ internal static class IdDeclarationFactory
         containingTypes.Reverse();
 
         var backingType = attribute.AttributeClass!.TypeArguments[0];
+        var backingTypeName = backingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         var isUlid = IsUlid(backingType);
 
         return new IdDeclaration(
@@ -55,32 +99,48 @@ internal static class IdDeclarationFactory
             IsPartial(symbol, cancellationToken),
             symbol.IsRefLikeType,
             symbol.TypeParameters.Length,
-            backingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-            isUlid || IsBuiltIn(backingType),
+            backingTypeName,
+            isUlid || IsBuiltIn(backingType, backingTypeName),
             isUlid,
-            GetBackingTypeLocation(
-                attribute,
-                new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),
-                cancellationToken
-            ),
+            GetBackingTypeLocation(attribute, identifierLocation, cancellationToken),
             new EquatableArray<string>(GetDeclaredMembers(symbol)),
-            HasAttribute(
-                symbol,
-                context.SemanticModel.Compilation,
-                "System.Text.Json.Serialization.JsonConverterAttribute"
-            ),
-            HasAttribute(symbol, context.SemanticModel.Compilation, "System.ComponentModel.TypeConverterAttribute"),
-            new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),
-            new EquatableArray<SourceLocation>(GetDuplicateAttributeLocations(symbol, attribute, cancellationToken)),
-            new EquatableArray<ExplicitIntegration>(GetExplicitIntegrations(symbol, cancellationToken))
+            hasJsonConverter,
+            hasTypeConverter,
+            identifierLocation,
+            new EquatableArray<SourceLocation>(duplicates.ToImmutable()),
+            new EquatableArray<ExplicitIntegration>(explicitIntegrations.ToImmutable())
         );
+    }
+
+    private static SourceLocation ToSourceLocation(SyntaxNode node)
+    {
+        var location = node.GetLocation();
+        var lineSpan = location.GetLineSpan();
+        return new SourceLocation(lineSpan.Path, location.SourceSpan, lineSpan.Span);
+    }
+
+    // The cheap name check comes first; the namespace is only rendered for a class with the expected name.
+    private static bool IsNamed(INamedTypeSymbol type, string @namespace, string name) =>
+        type.Name == name && type.ContainingNamespace?.ToDisplayString() == @namespace;
+
+    private static bool TryGetIntegration(INamedTypeSymbol type, out Integrations integration)
+    {
+        integration = type.Name switch
+        {
+            "IdSupportEntityFrameworkAttribute" => Integrations.EntityFramework,
+            "IdSupportSystemTextJsonAttribute" => Integrations.SystemTextJson,
+            "IdSupportTypeConverterAttribute" => Integrations.TypeConverter,
+            "IdSupportOpenApiAttribute" => Integrations.OpenApi,
+            _ => Integrations.None,
+        };
+        return integration != Integrations.None && type.ContainingNamespace?.ToDisplayString() == "NetEvolve.Ids";
     }
 
     private static bool IsUlid(ITypeSymbol type) =>
         type is { ContainingAssembly.Name: "ByteAether.Ulid" } && type.ToDisplayString() == "ByteAether.Ulid.Ulid";
 
     // An unresolved type is left to the compiler, which reports it.
-    private static bool IsBuiltIn(ITypeSymbol type) =>
+    private static bool IsBuiltIn(ITypeSymbol type, string fullyQualifiedName) =>
         type.TypeKind == TypeKind.Error
         || type.SpecialType
             is SpecialType.System_Byte
@@ -92,7 +152,7 @@ internal static class IdDeclarationFactory
                 or SpecialType.System_Int64
                 or SpecialType.System_UInt64
                 or SpecialType.System_String
-        || type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::System.Guid";
+        || fullyQualifiedName == "global::System.Guid";
 
     // The type argument of the attribute, falling back to the declaration when the attribute has no readable syntax.
     private static SourceLocation GetBackingTypeLocation(
@@ -116,21 +176,7 @@ internal static class IdDeclarationFactory
         return fallback;
     }
 
-    // Recognized by symbol, so aliases and the short attribute name are covered; every partial part is included.
-    private static bool HasAttribute(INamedTypeSymbol symbol, Compilation compilation, string metadataName) =>
-        compilation.GetTypeByMetadataName(metadataName) is { } type
-        && symbol
-            .GetAttributes()
-            .Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, type));
-
-    private static readonly (string AttributeName, Integrations Integration)[] _supportAttributes =
-    [
-        ("NetEvolve.Ids.IdSupportEntityFrameworkAttribute", Integrations.EntityFramework),
-        ("NetEvolve.Ids.IdSupportSystemTextJsonAttribute", Integrations.SystemTextJson),
-        ("NetEvolve.Ids.IdSupportTypeConverterAttribute", Integrations.TypeConverter),
-        ("NetEvolve.Ids.IdSupportOpenApiAttribute", Integrations.OpenApi),
-    ];
-
+    // Only the assembly-level requests; the declarations are collected in the single pass of Create.
     internal static ImmutableArray<ExplicitIntegration> GetExplicitIntegrations(
         ISymbol symbol,
         CancellationToken cancellationToken
@@ -140,48 +186,20 @@ internal static class IdDeclarationFactory
         var result = ImmutableArray.CreateBuilder<ExplicitIntegration>();
         foreach (var attribute in symbol.GetAttributes())
         {
-            var name = attribute.AttributeClass?.ToDisplayString();
-            foreach (var (attributeName, integration) in _supportAttributes)
+            if (
+                attribute.AttributeClass is { } attributeClass
+                && TryGetIntegration(attributeClass, out var integration)
+                && attribute.ApplicationSyntaxReference is { } reference
+            )
             {
-                if (name == attributeName && attribute.ApplicationSyntaxReference is { } reference)
-                {
-                    var location = reference.GetSyntax(cancellationToken).GetLocation();
-                    var lineSpan = location.GetLineSpan();
-                    result.Add(
-                        new ExplicitIntegration(
-                            integration,
-                            new SourceLocation(lineSpan.Path, location.SourceSpan, lineSpan.Span)
-                        )
-                    );
-                }
+                result.Add(
+                    new ExplicitIntegration(integration, ToSourceLocation(reference.GetSyntax(cancellationToken)))
+                );
             }
         }
 
         return result.ToImmutable();
     }
-
-    private static ImmutableArray<SourceLocation> GetDuplicateAttributeLocations(
-        INamedTypeSymbol symbol,
-        AttributeData attribute,
-        CancellationToken cancellationToken
-    ) =>
-        [
-            .. symbol
-                .GetAttributes()
-                .Where(candidate =>
-                    SymbolEqualityComparer.Default.Equals(
-                        candidate.AttributeClass?.OriginalDefinition,
-                        attribute.AttributeClass!.OriginalDefinition
-                    )
-                )
-                .Skip(1)
-                .Select(duplicate =>
-                {
-                    var location = duplicate.ApplicationSyntaxReference!.GetSyntax(cancellationToken).GetLocation();
-                    var lineSpan = location.GetLineSpan();
-                    return new SourceLocation(lineSpan.Path, location.SourceSpan, lineSpan.Span);
-                }),
-        ];
 
     private static ContainingType CreateContainingType(INamedTypeSymbol symbol, CancellationToken cancellationToken) =>
         new(

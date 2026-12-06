@@ -31,14 +31,11 @@ internal static class EfCoreConventionSourceBuilder
             static (compilation, _) => ToIdentifier(compilation.AssemblyName)
         );
 
-        var conventions = typeNames
-            .Combine(assemblyName)
-            .Combine(integrations)
-            .WithTrackingName(TrackingNames.Conventions);
+        var conventions = typeNames.Combine(assemblyName).WithTrackingName(TrackingNames.Conventions);
 
         context.RegisterSourceOutput(conventions, static (output, pair) =>
         {
-            var ((names, identifier), _) = pair;
+            var (names, identifier) = pair;
             // An empty identifier yields ConfigureIds. Only IDs with EF Core resolved are in names.
             if (names.IsDefaultOrEmpty)
             {
