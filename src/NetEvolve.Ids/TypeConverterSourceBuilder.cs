@@ -77,6 +77,12 @@ internal static class TypeConverterSourceBuilder
             {
             """;
 
+        // A string needs no parsing, and a second string pattern would be unreachable (CS8510).
+        var conversions =
+            type == "string"
+                ? $"string text => new {name}(text),"
+                : $"string text => new {name}({type}.Parse(text, culture ?? {culture}.CurrentCulture)),\n                {type} raw => new {name}(raw),";
+
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
         var converter = declaration.DeclaredMembers.AsImmutableArray().Contains("N:TypeConverter")
             ? string.Empty
@@ -97,8 +103,7 @@ internal static class TypeConverterSourceBuilder
                         ) =>
                             value switch
                             {
-                                string text => new {{name}}({{type}}.Parse(text, culture ?? {{culture}}.CurrentCulture)),
-                                {{type}} raw => new {{name}}(raw),
+                                {{conversions}}
                                 _ => base.ConvertFrom(context, culture, value),
                             };
 

@@ -99,6 +99,22 @@ internal static class IdSourceBuilder
         var isEmpty = isInteger ? "_value == default" : $"{comparer}.Equals(_value, default)";
         var equals = isInteger ? "_value == other._value" : $"{comparer}.Equals(_value, other._value)";
         var hashCode = isInteger ? "_value.GetHashCode()" : $"{comparer}.GetHashCode(_value)";
+
+        // A string is a reference type with no span or parse support: null is rejected, comparison is ordinal and
+        // only default(TId) holds a null value.
+        var isString = type == "string";
+        var compareTo = "_value.CompareTo(other._value)";
+        var toText = "_value.ToString()";
+        if (isString)
+        {
+            const string Ordinal = "global::System.StringComparison.Ordinal";
+            isEmpty = "_value is null";
+            equals = $"string.Equals(_value, other._value, {Ordinal})";
+            hashCode = $"_value?.GetHashCode({Ordinal}) ?? 0";
+            compareTo = "string.CompareOrdinal(_value, other._value)";
+            toText = "_value ?? string.Empty";
+        }
+
         var declared = new HashSet<string>(declaration.DeclaredMembers.AsImmutableArray());
         var members = new List<string>();
 
@@ -133,8 +149,18 @@ internal static class IdSourceBuilder
         const string BytesIn = "global::System.ReadOnlySpan<byte>";
 
         _ = Add("N:_value", $"private readonly {type} _value;");
-        _ = Add(Key(".ctor", type), $"public {name}({type} value) => _value = value;");
-        _ = Add("N:Value", $"public {type} Value => _value;");
+        _ = Add(
+            Key(".ctor", type),
+            isString
+                ? $"public {name}(string value) => _value = value ?? throw new global::System.ArgumentNullException(nameof(value));"
+                : $"public {name}({type} value) => _value = value;"
+        );
+        _ = Add(
+            "N:Value",
+            isString
+                ? "/// <summary>The raw value; <see langword=\"null\"/> only for <c>default</c> (see <c>Empty</c>).</summary>\npublic string Value => _value;"
+                : $"public {type} Value => _value;"
+        );
         _ = Add("N:Empty", $"public static {name} Empty => default;");
         _ = Add("N:IsEmpty", $"public bool IsEmpty => {isEmpty};");
         if (type == "global::System.Guid")
@@ -142,7 +168,7 @@ internal static class IdSourceBuilder
             _ = Add(Key("New"), $"public static {name} New() => new {name}(global::System.Guid.CreateVersion7());");
         }
         _ = Add(Key("Equals", "@self"), $"public bool Equals({name} other) => {equals};");
-        _ = Add(Key("CompareTo", "@self"), $"public int CompareTo({name} other) => _value.CompareTo(other._value);");
+        _ = Add(Key("CompareTo", "@self"), $"public int CompareTo({name} other) => {compareTo};");
         _ = Add(
             Key("global::System.IComparable.CompareTo", "object"),
             $$"""
@@ -157,37 +183,43 @@ internal static class IdSourceBuilder
             $"public override bool Equals(object? obj) => obj is {name} other && Equals(other);"
         );
         _ = Add(Key("GetHashCode"), $"public override int GetHashCode() => {hashCode};");
-        _ = Add(Key("ToString"), "public override string ToString() => _value.ToString();");
+        _ = Add(Key("ToString"), $"public override string ToString() => {toText};");
         _ = Add(
             Key("ToString", "string", Provider),
-            $$"""
-            public string ToString(string? format, global::System.IFormatProvider? provider) =>
-                _value.ToString(format, provider);
-            """
+            isString
+                ? "public string ToString(string? format, global::System.IFormatProvider? provider) => ToString();"
+                : """
+                public string ToString(string? format, global::System.IFormatProvider? provider) =>
+                    _value.ToString(format, provider);
+                """
         );
 
-        var needsChars = Add(
-            Key("TryFormat", Chars, "out int", CharsIn, Provider),
-            $$"""
-            public bool TryFormat(
-                global::System.Span<char> destination,
-                out int charsWritten,
-                global::System.ReadOnlySpan<char> format,
-                global::System.IFormatProvider? provider
-            ) => {{helper}}(_value, destination, out charsWritten, format, provider);
-            """
-        );
-        var needsBytes = Add(
-            Key("TryFormat", Bytes, "out int", CharsIn, Provider),
-            $$"""
-            public bool TryFormat(
-                global::System.Span<byte> utf8Destination,
-                out int bytesWritten,
-                global::System.ReadOnlySpan<char> format,
-                global::System.IFormatProvider? provider
-            ) => {{helper}}(_value, utf8Destination, out bytesWritten, format, provider);
-            """
-        );
+        var needsChars =
+            !isString
+            && Add(
+                Key("TryFormat", Chars, "out int", CharsIn, Provider),
+                $$"""
+                public bool TryFormat(
+                    global::System.Span<char> destination,
+                    out int charsWritten,
+                    global::System.ReadOnlySpan<char> format,
+                    global::System.IFormatProvider? provider
+                ) => {{helper}}(_value, destination, out charsWritten, format, provider);
+                """
+            );
+        var needsBytes =
+            !isString
+            && Add(
+                Key("TryFormat", Bytes, "out int", CharsIn, Provider),
+                $$"""
+                public bool TryFormat(
+                    global::System.Span<byte> utf8Destination,
+                    out int bytesWritten,
+                    global::System.ReadOnlySpan<char> format,
+                    global::System.IFormatProvider? provider
+                ) => {{helper}}(_value, utf8Destination, out bytesWritten, format, provider);
+                """
+            );
         if (needsChars)
         {
             members.Add(
@@ -221,28 +253,51 @@ internal static class IdSourceBuilder
 
         _ = Add(
             Key("Parse", "string", Provider),
-            $"public static {name} Parse(string s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
+            isString
+                ? $"public static {name} Parse(string s, global::System.IFormatProvider? provider) => new {name}(s);"
+                : $"public static {name} Parse(string s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
         );
-        _ = Add(
-            Key("Parse", CharsIn, Provider),
-            $"public static {name} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
-        );
-        _ = Add(
-            Key("Parse", BytesIn, Provider),
-            $"public static {name} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(utf8Text, provider));"
-        );
+        _ =
+            !isString
+            && Add(
+                Key("Parse", CharsIn, Provider),
+                $"public static {name} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
+            );
+        _ =
+            !isString
+            && Add(
+                Key("Parse", BytesIn, Provider),
+                $"public static {name} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(utf8Text, provider));"
+            );
         _ = Add(
             Key("TryParse", "string", Provider, "out @self"),
-            TryParse(name, type, "[global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s", "s")
+            isString
+                ? """
+                public static bool TryParse(
+                    [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s,
+                    global::System.IFormatProvider? provider,
+                    out %s result
+                )
+                {
+                    result = s is null ? default : new %s(s);
+                    return s is not null;
+                }
+                """.Replace("%s", name)
+                : TryParse(name, type, "[global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s", "s")
         );
-        _ = Add(
-            Key("TryParse", CharsIn, Provider, "out @self"),
-            TryParse(name, type, "global::System.ReadOnlySpan<char> s", "s")
-        );
-        _ = Add(
-            Key("TryParse", BytesIn, Provider, "out @self"),
-            TryParse(name, type, "global::System.ReadOnlySpan<byte> utf8Text", "utf8Text")
-        );
+        _ =
+            !isString
+            && Add(
+                Key("TryParse", CharsIn, Provider, "out @self"),
+                TryParse(name, type, "global::System.ReadOnlySpan<char> s", "s")
+            );
+        _ =
+            !isString
+            && Add(
+                Key("TryParse", BytesIn, Provider, "out @self"),
+                TryParse(name, type, "global::System.ReadOnlySpan<byte> utf8Text", "utf8Text")
+            );
+
         _ = Add(
             Key("op_Equality", "@self", "@self"),
             $"public static bool operator ==({name} left, {name} right) => left.Equals(right);"
@@ -283,9 +338,11 @@ internal static class IdSourceBuilder
                     declaration.Accessibility
                 )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>,
                     global::System.IComparable<{{name}}>, global::System.IComparable,
-                    global::System.IParsable<{{name}}>, global::System.ISpanParsable<{{name}}>,
-                    global::System.IUtf8SpanParsable<{{name}}>, global::System.IFormattable,
-                    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
+                    global::System.IParsable<{{name}}>, {{(
+                    isString
+                        ? "global::System.IFormattable"
+                        : $"global::System.ISpanParsable<{name}>,\n    global::System.IUtf8SpanParsable<{name}>, global::System.IFormattable,\n    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable"
+                )}}
                 {
                 """
             )
