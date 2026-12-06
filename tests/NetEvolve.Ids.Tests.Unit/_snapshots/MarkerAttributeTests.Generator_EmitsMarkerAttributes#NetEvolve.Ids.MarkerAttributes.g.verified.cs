@@ -24,18 +24,18 @@ namespace NetEvolve.Ids
     }
 
     [global::Microsoft.CodeAnalysis.Embedded]
-    [global::System.AttributeUsage(global::System.AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+    [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     internal sealed class IdSupportEntityFrameworkAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
-    [global::System.AttributeUsage(global::System.AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+    [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     internal sealed class IdSupportSystemTextJsonAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
-    [global::System.AttributeUsage(global::System.AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+    [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     internal sealed class IdSupportTypeConverterAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
-    [global::System.AttributeUsage(global::System.AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+    [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     internal sealed class IdSupportOpenApiAttribute : global::System.Attribute { }
 }

@@ -116,10 +116,10 @@ public class MarkerAttributeTests
     [Test]
     [Arguments("NetEvolve.Ids.IdAttribute`1", AttributeTargets.Struct)]
     [Arguments("NetEvolve.Ids.IdAutoGenerationAttribute", AttributeTargets.Assembly)]
-    [Arguments("NetEvolve.Ids.IdSupportEntityFrameworkAttribute", AttributeTargets.Struct)]
-    [Arguments("NetEvolve.Ids.IdSupportSystemTextJsonAttribute", AttributeTargets.Struct)]
-    [Arguments("NetEvolve.Ids.IdSupportTypeConverterAttribute", AttributeTargets.Struct)]
-    [Arguments("NetEvolve.Ids.IdSupportOpenApiAttribute", AttributeTargets.Struct)]
+    [Arguments("NetEvolve.Ids.IdSupportEntityFrameworkAttribute", AttributeTargets.Struct | AttributeTargets.Assembly)]
+    [Arguments("NetEvolve.Ids.IdSupportSystemTextJsonAttribute", AttributeTargets.Struct | AttributeTargets.Assembly)]
+    [Arguments("NetEvolve.Ids.IdSupportTypeConverterAttribute", AttributeTargets.Struct | AttributeTargets.Assembly)]
+    [Arguments("NetEvolve.Ids.IdSupportOpenApiAttribute", AttributeTargets.Struct | AttributeTargets.Assembly)]
     public async Task Generator_MarkerAttribute_IsInternalEmbeddedAndRestrictedToTarget(
         string metadataName,
         AttributeTargets expectedTarget,

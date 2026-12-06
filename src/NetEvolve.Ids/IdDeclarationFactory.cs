@@ -84,8 +84,8 @@ internal static class IdDeclarationFactory
         ("NetEvolve.Ids.IdSupportOpenApiAttribute", Integrations.OpenApi),
     ];
 
-    private static ImmutableArray<ExplicitIntegration> GetExplicitIntegrations(
-        INamedTypeSymbol symbol,
+    internal static ImmutableArray<ExplicitIntegration> GetExplicitIntegrations(
+        ISymbol symbol,
         CancellationToken cancellationToken
     )
     {
