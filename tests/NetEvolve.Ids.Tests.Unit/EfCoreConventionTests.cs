@@ -313,6 +313,65 @@ public class EfCoreConventionTests
     }
 
     [Test]
+    public async Task Context_GuidKeyWithDatabaseDefault_KeepsTheDatabaseValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assemblyName = "Shop.Domain" + Guid.NewGuid().ToString("N");
+        var assembly = Load(
+            assemblyName,
+            """
+            using System.Linq;
+            using Microsoft.EntityFrameworkCore;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<System.Guid>] public partial struct GuidKey
+                {
+                    public static GuidKey New() => new(System.Guid.Parse("7f9619ff-8b86-d011-b42d-00c04fc964ff"));
+                }
+                [Id<System.Guid>] public partial struct PlainKey;
+                public class WithSql { public GuidKey Id { get; set; } }
+                public class WithValue { public GuidKey Id { get; set; } }
+                public class Plain { public PlainKey Id { get; set; } }
+                public class Declared { public GuidKey Id { get; set; } }
+                public class Ctx : DbContext
+                {
+                    protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseSqlite("Data Source=:memory:");
+                    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+                        configurationBuilder.ConfigureIds();
+                    protected override void OnModelCreating(ModelBuilder builder)
+                    {
+                        builder.Entity<WithSql>().Property(e => e.Id).HasDefaultValueSql("lower(hex(randomblob(16)))");
+                        builder.Entity<WithValue>().Property(e => e.Id).HasDefaultValue(default(GuidKey));
+                        _ = builder.Entity<Plain>();
+                        _ = builder.Entity<Declared>();
+                    }
+                }
+                public static class Probe
+                {
+                    public static string Run()
+                    {
+                        using var context = new Ctx();
+                        string Has<T>() => (context.Model.FindEntityType(typeof(T))!.FindProperty("Id")!.GetValueGeneratorFactory() is not null).ToString();
+                        var declared = context.Add(new Declared()).Entity.Id;
+                        return string.Join("|", Has<WithSql>(), Has<WithValue>(), Has<Plain>(), declared.Value);
+                    }
+                }
+            }
+            """.Replace(
+                "ConfigureIds()",
+                "ConfigureShopDomain" + assemblyName["Shop.Domain".Length..] + "Ids()",
+                StringComparison.Ordinal
+            ),
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("False|False|True|7f9619ff-8b86-d011-b42d-00c04fc964ff");
+    }
+
+    [Test]
     [Arguments("Shop.Domain", "ConfigureShopDomainIds")]
     [Arguments("Acme-Shop.Core_1", "ConfigureAcmeShopCore_1Ids")]
     [Arguments("Consumer", "ConfigureConsumerIds")]

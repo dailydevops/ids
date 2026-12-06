@@ -107,8 +107,8 @@ namespace NetEvolve.Ids
 
 
         // EF Core generates the value of a raw Guid key on add but not of a value-converted key. This does the same
-        // for the Guid and Ulid IDs by calling their New(). An explicit value generation configuration wins, composite
-        // keys are left alone, and so is a key that is also a foreign key.
+        // for the Guid and Ulid IDs by calling their New(). An explicit value generation configuration or a database default wins,
+        // composite keys are left alone, and so is a key that is also a foreign key.
         private sealed class KeyConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IModelFinalizingConvention
         {
             public void ProcessModelFinalizing(
@@ -129,7 +129,12 @@ namespace NetEvolve.Ids
                     {
                         generator = typeof(IdValueGeneratorFactory0);
                     }
-                        if (generator is null)
+                        // A database default or computed column wins. The relational annotations are checked by name
+                        // so this code needs no reference to the relational package.
+                        if (generator is null
+                            || property.FindAnnotation("Relational:DefaultValueSql")?.Value is not null
+                            || property.FindAnnotation("Relational:DefaultValue")?.Value is not null
+                            || property.FindAnnotation("Relational:ComputedColumnSql")?.Value is not null)
                         {
                             continue;
                         }
