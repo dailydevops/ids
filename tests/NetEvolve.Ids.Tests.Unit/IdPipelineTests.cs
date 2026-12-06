@@ -203,6 +203,38 @@ public class IdPipelineTests
         _ = await Assert.That(((IdDeclaration)value).BackingType).IsEqualTo("long");
     }
 
+    [Test]
+    public async Task Pipeline_AssemblyLevelIntegrationAttribute_StaysCachedOnUnrelatedEdit(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness
+            .CreateCompilation(
+                "Synthetic",
+                "using NetEvolve.Ids;\n[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;",
+                cancellationToken: cancellationToken
+            )
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.Last(),
+            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        var reasons = result
+            .TrackedSteps[TrackingNames.Integrations]
+            .SelectMany(step => step.Outputs)
+            .Select(output => output.Reason)
+            .ToList();
+        _ = await Assert.That(reasons).IsNotEmpty();
+        _ = await Assert
+            .That(reasons.Where(r => r is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged)))
+            .IsEmpty();
+    }
+
     private static (GeneratorDriver Driver, CSharpCompilation Compilation) Start(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

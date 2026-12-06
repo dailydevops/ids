@@ -195,6 +195,201 @@ public class ExplicitIntegrationTests
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo([expectedId]);
     }
 
+    [Test]
+    [Arguments("IdSupportEntityFramework", EntityFrameworkReference, "EfCore")]
+    [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "SystemTextJson")]
+    [Arguments("IdSupportTypeConverter", TypeConverterReference, "TypeConverter")]
+    public async Task Assembly_AutoGenerationOff_GeneratesIntegrationForEveryId(
+        string attribute,
+        string reference,
+        string suffix,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            $"[assembly: IdAutoGeneration(false)]\n[assembly: {attribute}]\n[Id<int>] partial struct OrderId;\n[Id<int>] partial struct LineId;",
+            [reference],
+            cancellationToken
+        );
+
+        var hintNames = sources.Select(s => s.HintName).ToList();
+        _ = await Assert.That(hintNames).Contains($"OrderId.{suffix}.g.cs");
+        _ = await Assert.That(hintNames).Contains($"LineId.{suffix}.g.cs");
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    [Test]
+    public async Task Assembly_AutoGenerationOff_EntityFramework_RegistersConventionForEveryId(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, _) = Run(
+            "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportEntityFramework]\n[Id<int>] partial struct OrderId;\n[Id<int>] partial struct LineId;",
+            [EntityFrameworkReference],
+            cancellationToken
+        );
+
+        var text = sources.Single(s => s.HintName == ConventionHintName).SourceText.ToString();
+        _ = await Assert.That(text).Contains("global::OrderId.EfCoreValueConverter");
+        _ = await Assert.That(text).Contains("global::LineId.EfCoreValueConverter");
+    }
+
+    [Test]
+    public async Task Assembly_AutoGenerationOff_SystemTextJson_GeneratesRegistrationHelper(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, _) = Run(
+            "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportSystemTextJson]\n[Id<int>] partial struct OrderId;",
+            [SystemTextJsonReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Any(s => s.HintName == "IdJsonSerializerOptionsExtensions.g.cs")).IsTrue();
+    }
+
+    [Test]
+    public async Task Assembly_AutoGenerationOff_OpenApi_GeneratesTransformerExtension(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportOpenApi]\n[Id<int>] partial struct OrderId;",
+            [OpenApiReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Any(s => s.HintName == "IdOpenApiOptionsExtensions.g.cs")).IsTrue();
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    [Test]
+    public async Task Assembly_OtherIntegrationsStayOff(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, _) = Run(
+            "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;",
+            _allReferences,
+            cancellationToken
+        );
+
+        _ = await Assert
+            .That(sources.Select(s => s.HintName))
+            .IsEquivalentTo(["OrderId.Id.g.cs", "OrderId.TypeConverter.g.cs"]);
+    }
+
+    [Test]
+    [Arguments("IdSupportEntityFramework", EntityFrameworkReference)]
+    [Arguments("IdSupportSystemTextJson", SystemTextJsonReference)]
+    [Arguments("IdSupportTypeConverter", TypeConverterReference)]
+    [Arguments("IdSupportOpenApi", OpenApiReference)]
+    public async Task Assembly_AutoGenerationActiveAndLibraryDetected_WarnsRedundant(
+        string attribute,
+        string reference,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = $"using NetEvolve.Ids;\n[assembly: {attribute}]\n[Id<int>] partial struct OrderId;";
+
+        var (_, diagnostics) = Run(source, [reference], cancellationToken);
+
+        var diagnostic = diagnostics.Single();
+        _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0008");
+        _ = await Assert.That(diagnostic.Descriptor.DefaultSeverity).IsEqualTo(DiagnosticSeverity.Warning);
+        ArgumentNullException.ThrowIfNull(attribute);
+        await AssertLocation(diagnostic, source, attribute);
+    }
+
+    [Test]
+    public async Task Assembly_RedundantWithoutAnyId_StillReportsOnce(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (_, diagnostics) = Run("[assembly: IdSupportTypeConverter]", [TypeConverterReference], cancellationToken);
+
+        _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0008"]);
+    }
+
+    [Test]
+    [Arguments("IdSupportEntityFramework", EntityFrameworkReference)]
+    [Arguments("IdSupportSystemTextJson", SystemTextJsonReference)]
+    [Arguments("IdSupportTypeConverter", TypeConverterReference)]
+    [Arguments("IdSupportOpenApi", OpenApiReference)]
+    public async Task IdLevel_AlreadyRequestedByAssembly_WarnsRedundantOnIdAttribute(
+        string attribute,
+        string reference,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source =
+            $"using NetEvolve.Ids;\n[assembly: IdAutoGeneration(false)]\n[assembly: {attribute}]\n[Id<int>] [{attribute}] partial struct OrderId;";
+
+        var (_, diagnostics) = Run(source, [reference], cancellationToken);
+
+        var diagnostic = diagnostics.Single();
+        _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0008");
+        ArgumentNullException.ThrowIfNull(attribute);
+        var idLevel = source.IndexOf($"[{attribute}] partial", StringComparison.Ordinal) + 1;
+        _ = await Assert.That(diagnostic.Location.SourceSpan.Start).IsEqualTo(idLevel);
+        _ = await Assert.That(diagnostic.Location.SourceSpan.Length).IsEqualTo(attribute.Length);
+    }
+
+    [Test]
+    [Arguments("IdSupportEntityFramework", true)]
+    [Arguments("IdSupportEntityFramework", false)]
+    [Arguments("IdSupportSystemTextJson", true)]
+    [Arguments("IdSupportSystemTextJson", false)]
+    [Arguments("IdSupportTypeConverter", true)]
+    [Arguments("IdSupportTypeConverter", false)]
+    [Arguments("IdSupportOpenApi", true)]
+    [Arguments("IdSupportOpenApi", false)]
+    public async Task Assembly_LibraryNotReferenced_ReportsErrorOnceAndSkipsOnlyThatIntegration(
+        string attribute,
+        bool autoGeneration,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source =
+            $"using NetEvolve.Ids;\n[assembly: IdAutoGeneration({(autoGeneration ? "true" : "false")})]\n[assembly: {attribute}]\n[Id<int>] partial struct OrderId;\n[Id<int>] partial struct LineId;";
+
+        var (sources, diagnostics) = Run(source, [], cancellationToken);
+
+        var diagnostic = diagnostics.Single();
+        _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0009");
+        _ = await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
+        ArgumentNullException.ThrowIfNull(attribute);
+        await AssertLocation(diagnostic, source, attribute);
+        _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs", "LineId.Id.g.cs"]);
+    }
+
+    [Test]
+    public async Task Assembly_MissingLibraryForOneIntegration_DoesNotAffectOthers(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportEntityFramework]\n[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;",
+            [TypeConverterReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009"]);
+        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.TypeConverter.g.cs")).IsTrue();
+        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.EfCore.g.cs")).IsFalse();
+    }
+
     private static async Task AssertLocation(Diagnostic diagnostic, string source, string expected)
     {
         var start = source.IndexOf(expected, StringComparison.Ordinal);
