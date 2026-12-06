@@ -18,6 +18,8 @@ The two runs were not taken under identical machine conditions (BenchmarkDotNet 
 for the second run), so compare ratios within a run, not absolute times across runs.
 The equality and hash code benchmarks measure well below 1 ns, at the resolution limit of the harness, so BenchmarkDotNet
 reports no ratio for them. Both operations are a single comparison or a delegation to the backing type.
+The constant-field `HashCodeBenchmarks` and `EqualityBenchmarks` rows are partly folded by the JIT, so read them with care;
+`IdHashBenchmarks` iterates over an array of synthetic values and is the reliable hash code measurement.
 
 Accepted differences are explained in the README: [query performance](../README.md#query-performance-ef-core),
 [serialization performance](../README.md#serialization-performance-systemtextjson) and [parse performance](../README.md#parse-performance-guid).
@@ -272,6 +274,21 @@ Relational operators `<`, `<=`, `>`, `>=` (per comparison of two neighbouring ar
 |                           |           |           |           |           |       |         |           |             |
 | LongRawLessThanOrEqual    | 0.7001 ns | 0.0028 ns | 0.0026 ns | 0.7000 ns |  1.00 |    0.01 |         - |          NA |
 | LongIdLessThanOrEqual     | 0.6781 ns | 0.0023 ns | 0.0021 ns | 0.6786 ns |  0.97 |    0.00 |         - |          NA |
+
+### IdHashBenchmarks
+
+`GetHashCode()` and `HashSet<T>.Contains` for Guid- and Ulid-backed IDs, per operation over an array of 1024 synthetic values. Measured on .NET 11 only, with the direct `_value.GetHashCode()` the generator emits for all non-string IDs. Mean of three runs, interleaved with the previous generator output; see the pull request for the before and after figures.
+
+| Method          | Mean      | Ratio | Allocated |
+|---------------- |----------:|------:|----------:|
+| GuidRawHash     |  0.545 ns |  1.00 |         - |
+| GuidIdHash      |  0.558 ns |  1.02 |         - |
+| UlidRawHash     |  0.558 ns |  1.00 |         - |
+| UlidIdHash      |  0.560 ns |  1.00 |         - |
+| GuidRawContains |  4.751 ns |  1.00 |         - |
+| GuidIdContains  |  4.650 ns |  0.98 |         - |
+| UlidRawContains |  5.336 ns |  1.00 |         - |
+| UlidIdContains  |  4.735 ns |  0.89 |         - |
 
 ## Generator
 
