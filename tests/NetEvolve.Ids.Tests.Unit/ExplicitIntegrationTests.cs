@@ -178,6 +178,23 @@ public class ExplicitIntegrationTests
         _ = await Assert.That(sources.Any(s => s.HintName == "LineId.SystemTextJson.g.cs")).IsTrue();
     }
 
+    [Test]
+    [Arguments("[Id<int>] [IdSupportEntityFramework] struct OrderId;", "NEID0001")]
+    [Arguments("[Id<int>] [IdSupportEntityFramework] [IdSupportOpenApi] partial struct OrderId<T>;", "NEID0003")]
+    public async Task Explicit_InvalidId_ReportsOnlyTheDeclarationError(
+        string source,
+        string expectedId,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        ArgumentNullException.ThrowIfNull(source);
+        var (_, diagnostics) = Run(source, [], cancellationToken);
+
+        _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo([expectedId]);
+    }
+
     private static async Task AssertLocation(Diagnostic diagnostic, string source, string expected)
     {
         var start = source.IndexOf(expected, StringComparison.Ordinal);
