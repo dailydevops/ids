@@ -53,8 +53,8 @@ public class StringBackingTypeTests
         _ = await Assert.That(lower.GetHashCode()).IsEqualTo(Create(id, "abc").GetHashCode());
         _ = await Assert.That(lower.Equals(Create(id, "ABC"))).IsFalse();
         _ = await Assert.That(lower.Equals(Create(id, "abc "))).IsFalse();
-        _ = await Assert.That(Invoke(id, "op_Equality", lower, Create(id, "ABC"))).IsEqualTo(false);
-        _ = await Assert.That(Invoke(id, "op_Inequality", lower, Create(id, "ABC"))).IsEqualTo(true);
+        _ = await Assert.That((bool)Invoke(id, "op_Equality", lower, Create(id, "ABC"))!).IsFalse();
+        _ = await Assert.That((bool)Invoke(id, "op_Inequality", lower, Create(id, "ABC"))!).IsTrue();
     }
 
     [Test]
@@ -70,10 +70,10 @@ public class StringBackingTypeTests
         _ = await Assert.That((int)compareTo.Invoke(upper, [lower])!).IsLessThan(0);
         _ = await Assert.That((int)compareTo.Invoke(lower, [upper])!).IsGreaterThan(0);
         _ = await Assert.That((int)compareTo.Invoke(lower, [Create(id, "a")])!).IsEqualTo(0);
-        _ = await Assert.That(Invoke(id, "op_LessThan", upper, lower)).IsEqualTo(true);
-        _ = await Assert.That(Invoke(id, "op_GreaterThan", upper, lower)).IsEqualTo(false);
-        _ = await Assert.That(Invoke(id, "op_LessThanOrEqual", lower, Create(id, "a"))).IsEqualTo(true);
-        _ = await Assert.That(Invoke(id, "op_GreaterThanOrEqual", upper, lower)).IsEqualTo(false);
+        _ = await Assert.That((bool)Invoke(id, "op_LessThan", upper, lower)!).IsTrue();
+        _ = await Assert.That((bool)Invoke(id, "op_GreaterThan", upper, lower)!).IsFalse();
+        _ = await Assert.That((bool)Invoke(id, "op_LessThanOrEqual", lower, Create(id, "a"))!).IsTrue();
+        _ = await Assert.That((bool)Invoke(id, "op_GreaterThanOrEqual", upper, lower)!).IsFalse();
     }
 
     [Test]
@@ -85,8 +85,8 @@ public class StringBackingTypeTests
         var value = Create(id, "x");
 
         _ = await Assert.That(id.GetProperty("Value")!.GetValue(empty)).IsNull();
-        _ = await Assert.That(id.GetProperty("IsEmpty")!.GetValue(empty)).IsEqualTo(true);
-        _ = await Assert.That(id.GetProperty("IsEmpty")!.GetValue(Create(id, string.Empty))).IsEqualTo(false);
+        _ = await Assert.That((bool)id.GetProperty("IsEmpty")!.GetValue(empty)!).IsTrue();
+        _ = await Assert.That((bool)id.GetProperty("IsEmpty")!.GetValue(Create(id, string.Empty))!).IsFalse();
         _ = await Assert.That(empty.ToString()).IsEqualTo(string.Empty);
         _ = await Assert.That(empty.GetHashCode()).IsEqualTo(0);
         _ = await Assert.That(empty.Equals(Activator.CreateInstance(id))).IsTrue();
@@ -104,9 +104,9 @@ public class StringBackingTypeTests
         var value = Create(id, "Abc-1");
 
         _ = await Assert.That(parse.Invoke(null, ["Abc-1", CultureInfo.InvariantCulture])).IsEqualTo(value);
-        _ = await Assert.That(tryParse.Invoke(null, args)).IsEqualTo(true);
+        _ = await Assert.That((bool)tryParse.Invoke(null, args)!).IsTrue();
         _ = await Assert.That(args[2]).IsEqualTo(value);
-        _ = await Assert.That(tryParse.Invoke(null, [null, CultureInfo.InvariantCulture, null])).IsEqualTo(false);
+        _ = await Assert.That((bool)tryParse.Invoke(null, [null, CultureInfo.InvariantCulture, null])!).IsFalse();
         _ = await Assert.That(value.ToString()).IsEqualTo("Abc-1");
         _ = await Assert
             .That(id.GetMethod("ToString", [typeof(string), typeof(IFormatProvider)])!.Invoke(value, [null, null]))
@@ -157,8 +157,8 @@ public class StringBackingTypeTests
             .GetType("Probe", throwOnError: true)!;
 
         _ = await Assert.That(probe.GetMethod("Json")!.Invoke(null, null)).IsEqualTo("\"ab\"");
-        _ = await Assert.That(probe.GetMethod("RoundTrip")!.Invoke(null, null)).IsEqualTo(true);
-        _ = await Assert.That(probe.GetMethod("JsonNullThrows")!.Invoke(null, null)).IsEqualTo(true);
+        _ = await Assert.That((bool)probe.GetMethod("RoundTrip")!.Invoke(null, null)!).IsTrue();
+        _ = await Assert.That((bool)probe.GetMethod("JsonNullThrows")!.Invoke(null, null)!).IsTrue();
         _ = await Assert.That(probe.GetMethod("FromString")!.Invoke(null, null)).IsEqualTo("x-1");
         _ = await Assert.That(probe.GetMethod("ToText")!.Invoke(null, null)).IsEqualTo("x-1");
         _ = await Assert.That(probe.GetMethod("Ef")!.Invoke(null, null)).IsEqualTo("e");
@@ -183,6 +183,7 @@ public class StringBackingTypeTests
 
     private static Assembly LoadAssembly(string source, bool withIntegrations, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var assembly = GeneratorHarness.Load(Generate(source, withIntegrations, cancellationToken));
         // TypeDescriptor resolves the converter from the attribute by assembly-qualified name.
         AppDomain.CurrentDomain.AssemblyResolve += (_, args) => args.Name == assembly.FullName ? assembly : null;
