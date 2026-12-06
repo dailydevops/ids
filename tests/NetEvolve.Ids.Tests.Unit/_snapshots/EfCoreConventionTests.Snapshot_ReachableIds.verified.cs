@@ -12,10 +12,85 @@ namespace NetEvolve.Ids
         )
         {
             _ = configurationBuilder.Properties<global::GlobalId>().HaveConversion<global::GlobalId.EfCoreValueConverter>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<global::GlobalId>>();
+            _ = configurationBuilder.Properties<global::GlobalId[]>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<global::GlobalId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<global::GlobalId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::GlobalId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::GlobalId>>();
             _ = configurationBuilder.Properties<global::Shop.CustomerId>().HaveConversion<global::Shop.CustomerId.EfCoreValueConverter>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<global::Shop.CustomerId>>();
+            _ = configurationBuilder.Properties<global::Shop.CustomerId[]>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<global::Shop.CustomerId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<global::Shop.CustomerId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::Shop.CustomerId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::Shop.CustomerId>>();
             _ = configurationBuilder.Properties<global::Shop.OrderId>().HaveConversion<global::Shop.OrderId.EfCoreValueConverter>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<global::Shop.OrderId>>();
+            _ = configurationBuilder.Properties<global::Shop.OrderId[]>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<global::Shop.OrderId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<global::Shop.OrderId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::Shop.OrderId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::Shop.OrderId>>();
             _ = configurationBuilder.Properties<global::Shop.Outer.LineId>().HaveConversion<global::Shop.Outer.LineId.EfCoreValueConverter>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<global::Shop.Outer.LineId>>();
+            _ = configurationBuilder.Properties<global::Shop.Outer.LineId[]>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<global::Shop.Outer.LineId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<global::Shop.Outer.LineId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::Shop.Outer.LineId>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::Shop.Outer.LineId>>();
+            configurationBuilder.Conventions.Add(static _ => new CollectionConvention());
             return configurationBuilder;
+        }
+
+        // Without this, EF Core cannot tell that a collection of IDs is a collection of mapped values and takes
+        // the property for a navigation. The shapes are registered as properties above, the element is mapped here.
+        private sealed class CollectionConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IPropertyAddedConvention
+        {
+            public void ProcessPropertyAdded(
+                global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionPropertyBuilder propertyBuilder,
+                global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IConventionContext<global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionPropertyBuilder> context
+            )
+            {
+                var type = propertyBuilder.Metadata.ClrType;
+                var element = type.IsArray ? type.GetElementType() : IsCollectionShape(type) ? type.GetGenericArguments()[0] : null;
+                global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter = null;
+                if (element == typeof(global::GlobalId))
+                {
+                    converter = new global::GlobalId.EfCoreValueConverter();
+                }
+                else if (element == typeof(global::Shop.CustomerId))
+                {
+                    converter = new global::Shop.CustomerId.EfCoreValueConverter();
+                }
+                else if (element == typeof(global::Shop.OrderId))
+                {
+                    converter = new global::Shop.OrderId.EfCoreValueConverter();
+                }
+                else if (element == typeof(global::Shop.Outer.LineId))
+                {
+                    converter = new global::Shop.Outer.LineId.EfCoreValueConverter();
+                }
+                if (converter is not null && propertyBuilder.Metadata.SetElementType(element!) is not null)
+                {
+                    _ = propertyBuilder.Metadata.GetElementType()!.SetValueConverter(converter);
+                }
+            }
+
+            private static bool IsCollectionShape(global::System.Type type)
+            {
+                if (!type.IsGenericType)
+                {
+                    return false;
+                }
+
+                var definition = type.GetGenericTypeDefinition();
+                return definition == typeof(global::System.Collections.Generic.List<>)
+                    || definition == typeof(global::System.Collections.Generic.IList<>)
+                    || definition == typeof(global::System.Collections.Generic.ICollection<>)
+                    || definition == typeof(global::System.Collections.Generic.IReadOnlyList<>)
+                    || definition == typeof(global::System.Collections.Generic.IReadOnlyCollection<>);
+            }
         }
     }
 }
