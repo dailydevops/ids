@@ -49,7 +49,7 @@ internal static class DeclarationDiagnostics
     internal static readonly DiagnosticDescriptor RedundantIntegrationAttribute = new(
         "NEID0008",
         "Integration attribute is redundant",
-        "The type '{0}' requests the {1} integration explicitly, but it is generated automatically",
+        "The {0} requests the {1} integration explicitly, but it is generated automatically or requested already",
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true
@@ -58,7 +58,7 @@ internal static class DeclarationDiagnostics
     internal static readonly DiagnosticDescriptor IntegrationLibraryMissing = Create(
         "NEID0009",
         "Integration library is not referenced",
-        "The type '{0}' requests the {1} integration, but its library is not referenced"
+        "The {0} requests the {1} integration, but its library is not referenced"
     );
 
     /// <summary>Reports the diagnostics of the explicit integration requests of the declaration.</summary>
@@ -70,16 +70,42 @@ internal static class DeclarationDiagnostics
     {
         foreach (var request in declaration.ExplicitIntegrations.AsImmutableArray())
         {
-            var descriptor =
-                !settings.Detected.HasFlag(request.Integration) ? IntegrationLibraryMissing
-                : settings.AutoGeneration ? RedundantIntegrationAttribute
-                : null;
-            if (descriptor is not null)
-            {
-                context.ReportDiagnostic(
-                    Diagnostic.Create(descriptor, ToLocation(request.Location), declaration.Name, request.Integration)
-                );
-            }
+            ReportRequest(
+                context,
+                request,
+                $"type '{declaration.Name}'",
+                settings,
+                settings.AutoGeneration || settings.IsRequestedByAssembly(request.Integration)
+            );
+        }
+    }
+
+    /// <summary>Reports the diagnostics of the assembly-level integration requests, once per compilation.</summary>
+    internal static void ReportAssemblyIntegrations(SourceProductionContext context, IntegrationSettings settings)
+    {
+        foreach (var request in settings.AssemblyRequests.AsImmutableArray())
+        {
+            ReportRequest(context, request, "assembly", settings, settings.AutoGeneration);
+        }
+    }
+
+    private static void ReportRequest(
+        SourceProductionContext context,
+        ExplicitIntegration request,
+        string name,
+        IntegrationSettings settings,
+        bool redundant
+    )
+    {
+        var descriptor =
+            !settings.Detected.HasFlag(request.Integration) ? IntegrationLibraryMissing
+            : redundant ? RedundantIntegrationAttribute
+            : null;
+        if (descriptor is not null)
+        {
+            context.ReportDiagnostic(
+                Diagnostic.Create(descriptor, ToLocation(request.Location), name, request.Integration)
+            );
         }
     }
 

@@ -34,3 +34,36 @@ jobs:
       dotnetVersion: ${{ vars.NE_DOTNET_TARGETFRAMEWORKS }}
       solution: ./Ids.slnx
     secrets: inherit
+
+  native-aot-tests:
+    # The shared workflow does not list passed tests, so NativeAotTests is run
+    # again here to make its result visible by name.
+    name: NativeAotTests
+    if: github.run_id != 1
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ vars.NE_DOTNET_TARGETFRAMEWORKS }}
+          global-json-file: ./global.json
+
+      - name: Test NativeAotTests
+        run: >
+          dotnet test --project tests/NetEvolve.Ids.Tests.Integration -f net11.0 -c Release
+          --output Detailed --progress off --results-directory ./TestResults
+          -- --treenode-filter "/*/*/NativeAotTests/*" --report-trx
+
+      - name: Upload TRX report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: native-aot-tests-trx
+          retention-days: 3
+          if-no-files-found: warn
+          path: "**/TestResults/**/*.trx"

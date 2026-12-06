@@ -28,7 +28,13 @@ internal static class IntegrationDetector
             }
         }
 
-        return new IntegrationSettings(detected, IsAutoGenerationEnabled(compilation));
+        return new IntegrationSettings(
+            detected,
+            IsAutoGenerationEnabled(compilation),
+            new EquatableArray<ExplicitIntegration>(
+                IdDeclarationFactory.GetExplicitIntegrations(compilation.Assembly, cancellationToken)
+            )
+        );
     }
 
     // Enabled unless the assembly explicitly turns it off.
