@@ -86,7 +86,7 @@ public class OpenApiSchemaTests
         }
     }
 
-    private static void ConfigureIds(OpenApiOptions options) => _ = options;
+    private static void ConfigureIds(OpenApiOptions options) => _ = options.AddNetEvolveIdsTestsIntegrationIdSchemas();
 
     internal sealed record Payload(
         IntBoundId Int,

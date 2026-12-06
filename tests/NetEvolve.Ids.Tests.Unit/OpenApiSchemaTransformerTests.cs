@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 public class OpenApiSchemaTransformerTests
 {
@@ -124,6 +125,39 @@ public class OpenApiSchemaTransformerTests
             .SourceText.ToString();
 
         _ = await Assert.That(text).Contains(" " + expectedMethod + "(");
+    }
+
+    [Test]
+    public async Task Pipeline_UnrelatedEdit_LeavesExtensionOutputCached(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
+            [Reference(cancellationToken)],
+            cancellationToken
+        );
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.Last(),
+            CSharpSyntaxTree.ParseText(
+                "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;\nclass Unrelated { int Changed; }",
+                cancellationToken: cancellationToken
+            )
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        var reasons = result
+            .TrackedSteps.Where(s => s.Key == TrackingNames.OpenApiSchemas)
+            .SelectMany(s => s.Value)
+            .SelectMany(step => step.Outputs)
+            .Select(output => output.Reason)
+            .ToList();
+        _ = await Assert.That(reasons).IsNotEmpty();
+        _ = await Assert
+            .That(reasons.Where(r => r is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged)))
+            .IsEmpty();
     }
 
     private static List<GeneratedSourceResult> Generate(
