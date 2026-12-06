@@ -100,7 +100,7 @@ internal static class IdSourceBuilder
         var equals = isInteger ? "_value == other._value" : $"{comparer}.Equals(_value, other._value)";
         var hashCode = isInteger ? "_value.GetHashCode()" : $"{comparer}.GetHashCode(_value)";
 
-        // A string is a reference type with no span or parse support: null is rejected, comparison is ordinal and
+        // A string is a reference type: null is rejected, comparison is ordinal and
         // only default(TId) holds a null value.
         var isString = type == "string";
         var compareTo = "_value.CompareTo(other._value)";
@@ -194,11 +194,30 @@ internal static class IdSourceBuilder
                 """
         );
 
-        var needsChars =
-            !isString
-            && Add(
-                Key("TryFormat", Chars, "out int", CharsIn, Provider),
-                $$"""
+        // A string has no span TryFormat of its own: the value is copied (UTF-16) or encoded (UTF-8) directly.
+        var needsChars = Add(
+            Key("TryFormat", Chars, "out int", CharsIn, Provider),
+            isString
+                ? """
+                public bool TryFormat(
+                    global::System.Span<char> destination,
+                    out int charsWritten,
+                    global::System.ReadOnlySpan<char> format,
+                    global::System.IFormatProvider? provider
+                )
+                {
+                    var text = _value ?? string.Empty;
+                    if (global::System.MemoryExtensions.AsSpan(text).TryCopyTo(destination))
+                    {
+                        charsWritten = text.Length;
+                        return true;
+                    }
+
+                    charsWritten = 0;
+                    return false;
+                }
+                """
+                : $$"""
                 public bool TryFormat(
                     global::System.Span<char> destination,
                     out int charsWritten,
@@ -206,12 +225,34 @@ internal static class IdSourceBuilder
                     global::System.IFormatProvider? provider
                 ) => {{helper}}(_value, destination, out charsWritten, format, provider);
                 """
-            );
-        var needsBytes =
-            !isString
-            && Add(
-                Key("TryFormat", Bytes, "out int", CharsIn, Provider),
-                $$"""
+        );
+        var needsBytes = Add(
+            Key("TryFormat", Bytes, "out int", CharsIn, Provider),
+            isString
+                ? """
+                public bool TryFormat(
+                    global::System.Span<byte> utf8Destination,
+                    out int bytesWritten,
+                    global::System.ReadOnlySpan<char> format,
+                    global::System.IFormatProvider? provider
+                )
+                {
+                    var status = global::System.Text.Unicode.Utf8.FromUtf16(
+                        _value ?? string.Empty,
+                        utf8Destination,
+                        out _,
+                        out bytesWritten
+                    );
+                    if (status == global::System.Buffers.OperationStatus.Done)
+                    {
+                        return true;
+                    }
+
+                    bytesWritten = 0;
+                    return false;
+                }
+                """
+                : $$"""
                 public bool TryFormat(
                     global::System.Span<byte> utf8Destination,
                     out int bytesWritten,
@@ -219,8 +260,8 @@ internal static class IdSourceBuilder
                     global::System.IFormatProvider? provider
                 ) => {{helper}}(_value, utf8Destination, out bytesWritten, format, provider);
                 """
-            );
-        if (needsChars)
+        );
+        if (needsChars && !isString)
         {
             members.Add(
                 $$"""
@@ -236,7 +277,7 @@ internal static class IdSourceBuilder
             );
         }
 
-        if (needsBytes)
+        if (needsBytes && !isString)
         {
             members.Add(
                 $$"""
@@ -257,18 +298,23 @@ internal static class IdSourceBuilder
                 ? $"public static {name} Parse(string s, global::System.IFormatProvider? provider) => new {name}(s);"
                 : $"public static {name} Parse(string s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
         );
-        _ =
-            !isString
-            && Add(
-                Key("Parse", CharsIn, Provider),
-                $"public static {name} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
-            );
-        _ =
-            !isString
-            && Add(
-                Key("Parse", BytesIn, Provider),
-                $"public static {name} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(utf8Text, provider));"
-            );
+        _ = Add(
+            Key("Parse", CharsIn, Provider),
+            isString
+                ? $"public static {name} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>\n    new {name}(s.ToString());"
+                : $"public static {name} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(s, provider));"
+        );
+        _ = Add(
+            Key("Parse", BytesIn, Provider),
+            isString
+                ? $$"""
+                public static {{name}} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
+                    global::System.Text.Unicode.Utf8.IsValid(utf8Text)
+                        ? new {{name}}(global::System.Text.Encoding.UTF8.GetString(utf8Text))
+                        : throw new global::System.FormatException("The value is not valid UTF-8.");
+                """
+                : $"public static {name} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>\n    new {name}({type}.Parse(utf8Text, provider));"
+        );
         _ = Add(
             Key("TryParse", "string", Provider, "out @self"),
             isString
@@ -285,18 +331,36 @@ internal static class IdSourceBuilder
                 """.Replace("%s", name)
                 : TryParse(name, type, "[global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s", "s")
         );
-        _ =
-            !isString
-            && Add(
-                Key("TryParse", CharsIn, Provider, "out @self"),
-                TryParse(name, type, "global::System.ReadOnlySpan<char> s", "s")
-            );
-        _ =
-            !isString
-            && Add(
-                Key("TryParse", BytesIn, Provider, "out @self"),
-                TryParse(name, type, "global::System.ReadOnlySpan<byte> utf8Text", "utf8Text")
-            );
+        _ = Add(
+            Key("TryParse", CharsIn, Provider, "out @self"),
+            isString
+                ? $$"""
+                public static bool TryParse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider, out {{name}} result)
+                {
+                    result = new {{name}}(s.ToString());
+                    return true;
+                }
+                """
+                : TryParse(name, type, "global::System.ReadOnlySpan<char> s", "s")
+        );
+        _ = Add(
+            Key("TryParse", BytesIn, Provider, "out @self"),
+            isString
+                ? $$"""
+                public static bool TryParse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider, out {{name}} result)
+                {
+                    if (global::System.Text.Unicode.Utf8.IsValid(utf8Text))
+                    {
+                        result = new {{name}}(global::System.Text.Encoding.UTF8.GetString(utf8Text));
+                        return true;
+                    }
+
+                    result = default;
+                    return false;
+                }
+                """
+                : TryParse(name, type, "global::System.ReadOnlySpan<byte> utf8Text", "utf8Text")
+        );
 
         _ = Add(
             Key("op_Equality", "@self", "@self"),
@@ -338,11 +402,9 @@ internal static class IdSourceBuilder
                     declaration.Accessibility
                 )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>,
                     global::System.IComparable<{{name}}>, global::System.IComparable,
-                    global::System.IParsable<{{name}}>, {{(
-                    isString
-                        ? "global::System.IFormattable"
-                        : $"global::System.ISpanParsable<{name}>,\n    global::System.IUtf8SpanParsable<{name}>, global::System.IFormattable,\n    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable"
-                )}}
+                    global::System.IParsable<{{name}}>, global::System.ISpanParsable<{{name}}>,
+                    global::System.IUtf8SpanParsable<{{name}}>, global::System.IFormattable,
+                    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
                 {
                 """
             )
