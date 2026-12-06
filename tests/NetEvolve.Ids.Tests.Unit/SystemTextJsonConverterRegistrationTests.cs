@@ -114,6 +114,74 @@ public class SystemTextJsonConverterRegistrationTests
     }
 
     [Test]
+    public async Task Helper_IdWithUserAppliedJsonConverter_IsNotRegistered(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(
+            """
+            [Id<int>] partial struct OrderId;
+            [Id<int>, System.Text.Json.Serialization.JsonConverter(typeof(CustomConverter))] partial struct LineId;
+            sealed class CustomConverter : System.Text.Json.Serialization.JsonConverter<LineId>
+            {
+                public override LineId Read(ref System.Text.Json.Utf8JsonReader reader, System.Type typeToConvert, System.Text.Json.JsonSerializerOptions options) => default;
+                public override void Write(System.Text.Json.Utf8JsonWriter writer, LineId value, System.Text.Json.JsonSerializerOptions options) { }
+            }
+            """,
+            cancellationToken
+        );
+
+        var text = sources.Single(s => s.HintName == HintName).SourceText.ToString();
+        _ = await Assert.That(text).Contains("global::OrderId.SystemTextJsonConverter");
+        _ = await Assert.That(text).DoesNotContain("LineId");
+    }
+
+    [Test]
+    public async Task Helper_IdWithUserAppliedJsonConverter_KeepsTheUserConverter(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assemblyName = "Shop.Domain" + Guid.NewGuid().ToString("N");
+        var compilation = GeneratorHarness.CreateCompilation(
+            assemblyName,
+            """
+            using System.Text.Json;
+            using System.Text.Json.Serialization;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<int>] public partial struct OrderId;
+                [Id<int>, JsonConverter(typeof(CustomConverter))] public partial struct LineId;
+                public sealed class CustomConverter : JsonConverter<LineId>
+                {
+                    public override LineId Read(ref Utf8JsonReader reader, System.Type typeToConvert, JsonSerializerOptions options) => new LineId(reader.GetInt32() - 1000);
+                    public override void Write(Utf8JsonWriter writer, LineId value, JsonSerializerOptions options) => writer.WriteNumberValue(value.Value + 1000);
+                }
+                public static class Probe
+                {
+                    public static string Run()
+                    {
+                        var options = new JsonSerializerOptions().ADD();
+                        return JsonSerializer.Serialize(new LineId(5), options) + "|" + JsonSerializer.Serialize(new OrderId(5), options);
+                    }
+                }
+            }
+            """.Replace(
+                "ADD()",
+                "AddShopDomain" + assemblyName["Shop.Domain".Length..] + "IdConverters()",
+                StringComparison.Ordinal
+            ),
+            JsonReferences(),
+            cancellationToken
+        );
+        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
+        var assembly = GeneratorHarness.Load(updated);
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("1005|5");
+    }
+
+    [Test]
     public async Task Helper_RegistersTheConverterOfEveryId(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
