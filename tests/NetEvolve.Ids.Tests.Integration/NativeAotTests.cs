@@ -133,11 +133,18 @@ public partial class NativeAotTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var process = Process.Start(
-            new ProcessStartInfo(fileName, arguments) { RedirectStandardOutput = true, UseShellExecute = false }
+            new ProcessStartInfo(fileName, arguments)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            }
         )!;
-        var log = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+        // Both streams are read, so the log of a failed run carries the errors that tools print to stderr.
+        var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var error = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
-        return (process.ExitCode, log);
+        return (process.ExitCode, await output + await error);
     }
 
     internal static string Metadata(string key) =>
