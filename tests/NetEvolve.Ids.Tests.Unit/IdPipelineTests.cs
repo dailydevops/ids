@@ -358,6 +358,83 @@ public class IdPipelineTests
             .IsEmpty();
     }
 
+    [Test]
+    public async Task Pipeline_EditShiftingDeclaration_KeepsResolvedModelUnchanged(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (driver, compilation) = Start(cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.First(),
+            CSharpSyntaxTree.ParseText(
+                "using NetEvolve.Ids;\n// shifts every span below\n[Id<int>] partial struct OrderId;",
+                cancellationToken: cancellationToken
+            )
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        _ = await Assert
+            .That(result.TrackedSteps[TrackingNames.ResolvedModels].Single().Outputs.Single().Reason)
+            .IsEqualTo(IncrementalStepRunReason.Cached);
+    }
+
+    [Test]
+    public async Task Pipeline_ChangedIntegrations_ModifiesResolvedModel(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness
+            .CreateCompilation(
+                "Synthetic",
+                "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
+                [MetadataReference.CreateFromFile(typeof(System.ComponentModel.TypeConverter).Assembly.Location)],
+                cancellationToken
+            )
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.Last(),
+            CSharpSyntaxTree.ParseText(
+                "[assembly: NetEvolve.Ids.IdAutoGeneration(false)]\nclass Unrelated { }",
+                cancellationToken: cancellationToken
+            )
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        _ = await Assert
+            .That(result.TrackedSteps[TrackingNames.ResolvedModels].Single().Outputs.Single().Reason)
+            .IsEqualTo(IncrementalStepRunReason.Modified);
+    }
+
+    [Test]
+    [Arguments("[Id<int>] partial struct OrderId;", true, "OrderId")]
+    [Arguments("[Id<int>] struct OrderId;", false, "OrderId")]
+    public async Task Pipeline_ResolvedModel_CarriesValidityOncePerDeclaration(
+        string declaration,
+        bool expectedValid,
+        string expectedName,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Synthetic",
+            "using NetEvolve.Ids;\n" + declaration,
+            cancellationToken: cancellationToken
+        );
+
+        var result = GeneratorHarness
+            .CreateTrackingDriver()
+            .RunGenerators(compilation, cancellationToken)
+            .GetRunResult()
+            .Results.Single();
+
+        var resolved = (ResolvedDeclaration)
+            result.TrackedSteps[TrackingNames.ResolvedModels].Single().Outputs.Single().Value;
+        _ = await Assert.That(resolved.Declaration.Name).IsEqualTo(expectedName);
+        _ = await Assert.That(resolved.IsValid).IsEqualTo(expectedValid);
+    }
+
     private static (GeneratorDriver Driver, CSharpCompilation Compilation) Start(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

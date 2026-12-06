@@ -15,16 +15,12 @@ internal static class EfCoreConventionSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<IdDeclaration> declarations,
-        IncrementalValueProvider<IntegrationSettings> integrations
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
     )
     {
-        var typeNames = declarations
-            .Combine(integrations)
-            .Where(static pair =>
-                IsValid(pair.Left) && pair.Right.Resolve(pair.Left).HasFlag(Integrations.EntityFramework)
-            )
-            .Select(static (pair, _) => GeneratedSource.GetTypeName(pair.Left))
+        var typeNames = resolvedModels
+            .Where(static resolved => resolved.IsValid && resolved.Integrations.HasFlag(Integrations.EntityFramework))
+            .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(
