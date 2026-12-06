@@ -61,6 +61,31 @@ internal static class SystemTextJsonSourceBuilder
         return source.ToString();
     }
 
+    // The built-in converters of the framework are reachable without reflection, which keeps the generated code free of
+    // trim and AOT warnings. Any other backing type falls back to the options lookup, which the framework annotates.
+    private static readonly Dictionary<string, string> BuiltInConverters = new(StringComparer.Ordinal)
+    {
+        ["bool"] = "BooleanConverter",
+        ["byte"] = "ByteConverter",
+        ["sbyte"] = "SByteConverter",
+        ["char"] = "CharConverter",
+        ["short"] = "Int16Converter",
+        ["ushort"] = "UInt16Converter",
+        ["int"] = "Int32Converter",
+        ["uint"] = "UInt32Converter",
+        ["long"] = "Int64Converter",
+        ["ulong"] = "UInt64Converter",
+        ["float"] = "SingleConverter",
+        ["double"] = "DoubleConverter",
+        ["decimal"] = "DecimalConverter",
+        ["global::System.Guid"] = "GuidConverter",
+        ["global::System.DateTime"] = "DateTimeConverter",
+        ["global::System.DateTimeOffset"] = "DateTimeOffsetConverter",
+        ["global::System.TimeSpan"] = "TimeSpanConverter",
+        ["global::System.DateOnly"] = "DateOnlyConverter",
+        ["global::System.TimeOnly"] = "TimeOnlyConverter",
+    };
+
     private static void AppendStruct(StringBuilder source, IdDeclaration declaration, int indent)
     {
         var name = declaration.Name;
@@ -69,6 +94,9 @@ internal static class SystemTextJsonSourceBuilder
         const string json = "global::System.Text.Json";
         // The raw type's converter does the work, so output, options (for example number handling) and dictionary
         // key format match the raw value by construction. The ID's value is passed on without boxing or conversion.
+        var rawConverter = BuiltInConverters.TryGetValue(type, out var builtIn)
+            ? $"{json}.Serialization.Metadata.JsonMetadataServices.{builtIn}"
+            : $"({json}.Serialization.JsonConverter<{type}>)options.GetConverter(typeof({type}))";
         var header = $$"""
             [{{json}}.Serialization.JsonConverter(typeof({{name}}.SystemTextJsonConverter))]
             {{accessibility}}readonly partial struct {{name}}
@@ -107,7 +135,7 @@ internal static class SystemTextJsonSourceBuilder
                         ) => Raw(options).WriteAsPropertyName(writer, value.Value, options);
 
                         private static {{json}}.Serialization.JsonConverter<{{type}}> Raw({{json}}.JsonSerializerOptions options) =>
-                            ({{json}}.Serialization.JsonConverter<{{type}}>)options.GetConverter(typeof({{type}}));
+                            {{rawConverter}};
                     }
                 """;
 

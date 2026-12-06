@@ -34,7 +34,7 @@ namespace Shop
             ) => Raw(options).WriteAsPropertyName(writer, value.Value, options);
 
             private static global::System.Text.Json.Serialization.JsonConverter<int> Raw(global::System.Text.Json.JsonSerializerOptions options) =>
-                (global::System.Text.Json.Serialization.JsonConverter<int>)options.GetConverter(typeof(int));
+                global::System.Text.Json.Serialization.Metadata.JsonMetadataServices.Int32Converter;
         }
     }
 }
