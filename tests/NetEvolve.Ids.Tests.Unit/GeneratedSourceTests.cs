@@ -3,6 +3,7 @@ namespace NetEvolve.Ids.Tests.Unit;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
+using NetEvolve.Ids.Builders;
 
 public class GeneratedSourceTests
 {
