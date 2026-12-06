@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids.Tests.Unit;
+﻿namespace NetEvolve.Ids.Tests.Unit;
 
 public class WorkflowPermissionsTests
 {
@@ -38,7 +38,7 @@ public class WorkflowPermissionsTests
     private static async Task<string[]> ReadCiWorkflowAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var path =Path.Combine(BenchmarkDocumentationTests.FindRepositoryRoot(), ".github", "workflows", "cicd.yml");
+        var path = Path.Combine(BenchmarkDocumentationTests.FindRepositoryRoot(), ".github", "workflows", "cicd.yml");
         var text = await File.ReadAllTextAsync(path, cancellationToken);
         return text.ReplaceLineEndings("\n").Split('\n');
     }
