@@ -18,6 +18,7 @@ using Microsoft.CodeAnalysis;
 /// <param name="BackingIsReferenceType">Whether the backing type is a reference type, which no ID can be backed by.</param>
 /// <param name="MissingBackingInterfaces">Display names of the required interfaces a custom backing type lacks; empty for built-in backing types.</param>
 /// <param name="BackingSupportsUtf8">Whether the backing type implements <c>IUtf8SpanParsable</c> and <c>IUtf8SpanFormattable</c>.</param>
+/// <param name="BackingIsUlid">Whether the backing type is <c>ByteAether.Ulid.Ulid</c> from the <c>ByteAether.Ulid</c> assembly.</param>
 /// <param name="BackingTypeLocation">Location of the type argument of the attribute.</param>
 /// <param name="DeclaredMembers">Signature keys of the members the user declared explicitly, without compiler-generated ones: <c>M:name(parameter types)</c> for methods, constructors and operators, <c>N:name</c> for everything else.</param>
 /// <param name="HasJsonConverterAttribute">Whether any part of the declaration already carries <c>[JsonConverter]</c>.</param>
@@ -38,6 +39,7 @@ internal sealed record IdDeclaration(
     bool BackingIsReferenceType,
     EquatableArray<string> MissingBackingInterfaces,
     bool BackingSupportsUtf8,
+    bool BackingIsUlid,
     SourceLocation BackingTypeLocation,
     EquatableArray<string> DeclaredMembers,
     bool HasJsonConverterAttribute,
