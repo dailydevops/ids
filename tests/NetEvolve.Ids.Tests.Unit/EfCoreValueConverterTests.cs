@@ -60,6 +60,20 @@ public class EfCoreValueConverterTests
     }
 
     [Test]
+    public async Task Converter_UserDeclaredNestedType_IsNotGenerated(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(
+            "[Id<int>] public partial struct OrderId { public sealed class EfCoreValueConverter { } }",
+            withEfCore: true,
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+    }
+
+    [Test]
     [Arguments("int", "INTEGER", typeof(int))]
     [Arguments("long", "INTEGER", typeof(long))]
     [Arguments("System.Guid", "TEXT", typeof(Guid))]

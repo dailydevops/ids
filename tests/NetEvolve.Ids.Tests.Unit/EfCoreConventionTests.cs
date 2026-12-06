@@ -103,6 +103,58 @@ public class EfCoreConventionTests
     }
 
     [Test]
+    public async Task Context_UserDeclaredConverter_IsUsedByTheExtension(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assemblyName = "Shop.Domain" + Guid.NewGuid().ToString("N");
+        var assembly = Load(
+            assemblyName,
+            """
+            using Microsoft.EntityFrameworkCore;
+            using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<int>]
+                public partial struct OrderId
+                {
+                    public sealed class EfCoreValueConverter : ValueConverter<OrderId, int>
+                    {
+                        public EfCoreValueConverter() : base(id => (int)id + 1000, value => (OrderId)(value - 1000)) { }
+                    }
+                }
+                public class Order { public OrderId Id { get; set; } }
+                public class Ctx : DbContext
+                {
+                    public DbSet<Order> Orders => Set<Order>();
+                    protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseSqlite("Data Source=:memory:");
+                    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+                        configurationBuilder.ConfigureIds();
+                }
+                public static class Probe
+                {
+                    public static string Run()
+                    {
+                        using var context = new Ctx();
+                        var converter = context.Model.FindEntityType(typeof(Order))!.FindProperty("Id")!.GetValueConverter()!;
+                        return converter.GetType().FullName + "|" + converter.ConvertToProvider((OrderId)5);
+                    }
+                }
+            }
+            """.Replace(
+                "ConfigureIds()",
+                "ConfigureShopDomain" + assemblyName["Shop.Domain".Length..] + "Ids()",
+                StringComparison.Ordinal
+            ),
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("Shop.OrderId+EfCoreValueConverter|1005");
+    }
+
+    [Test]
     public async Task Context_CallingExtensionOnce_NeedsNoPerPropertyConversion(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

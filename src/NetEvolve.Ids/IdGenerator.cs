@@ -48,7 +48,11 @@ internal sealed class IdGenerator : IIncrementalGenerator
                 // Only otherwise valid IDs get follow-up diagnostics about their IdSupport attributes.
                 DeclarationDiagnostics.ReportIntegrations(output, declaration, settings);
                 output.AddSource(IdSourceBuilder.GetHintName(declaration), IdSourceBuilder.Build(declaration));
-                if (integrationsToGenerate.HasFlag(Integrations.EntityFramework))
+                // A nested type of the same name declared by the user wins; the convention extension then refers to it.
+                if (
+                    integrationsToGenerate.HasFlag(Integrations.EntityFramework)
+                    && !declaration.DeclaredMembers.AsImmutableArray().Contains("N:EfCoreValueConverter")
+                )
                 {
                     output.AddSource(
                         EfCoreSourceBuilder.GetHintName(declaration),
