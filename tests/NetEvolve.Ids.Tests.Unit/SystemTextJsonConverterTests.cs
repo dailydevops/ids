@@ -223,20 +223,16 @@ public class SystemTextJsonConverterTests
                         ];
                     }
 
-                    // Generic serializer code over a user-defined struct starts unoptimized and boxes there, while the
-                    // raw type runs precompiled code. The minimum over rounds is the steady state once the tiered JIT
-                    // has promoted the code, however busy the machine is.
+                    // Generic serializer code over a user-defined struct boxes while it is unoptimized, and the test project
+                    // disables tiered compilation so that every method is fully optimized when first jitted. Without that,
+                    // tier-up is starved while other tests jit new code and the measurement depends on timing.
+                    // One warm-up round absorbs one-time caches and initialization.
                     private static long Measure(Action action)
                     {
-                        var minimum = long.MaxValue;
-                        for (var round = 0; round < 40; round++)
-                        {
-                            var before = GC.GetAllocatedBytesForCurrentThread();
-                            for (var i = 0; i < 100; i++) { action(); }
-                            minimum = Math.Min(minimum, GC.GetAllocatedBytesForCurrentThread() - before);
-                            System.Threading.Thread.Sleep(50);
-                        }
-                        return minimum;
+                        for (var i = 0; i < 100; i++) { action(); }
+                        var before = GC.GetAllocatedBytesForCurrentThread();
+                        for (var i = 0; i < 100; i++) { action(); }
+                        return GC.GetAllocatedBytesForCurrentThread() - before;
                     }
                 }
             }
