@@ -1,0 +1,9 @@
+# Benchmarks are not shipped in the package, so they do not count towards coverage.
+ignore:
+  - "benchmarks/**"
+
+coverage:
+  status:
+    project:
+      default:
+        target: 90%
