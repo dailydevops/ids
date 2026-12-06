@@ -57,11 +57,24 @@ internal static class IdDeclarationFactory
                 .AttributeClass!.TypeArguments[0]
                 .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             new EquatableArray<string>(GetDeclaredMembers(symbol)),
+            HasAttribute(
+                symbol,
+                context.SemanticModel.Compilation,
+                "System.Text.Json.Serialization.JsonConverterAttribute"
+            ),
+            HasAttribute(symbol, context.SemanticModel.Compilation, "System.ComponentModel.TypeConverterAttribute"),
             new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),
             new EquatableArray<SourceLocation>(GetDuplicateAttributeLocations(symbol, attribute, cancellationToken)),
             new EquatableArray<ExplicitIntegration>(GetExplicitIntegrations(symbol, cancellationToken))
         );
     }
+
+    // Recognized by symbol, so aliases and the short attribute name are covered; every partial part is included.
+    private static bool HasAttribute(INamedTypeSymbol symbol, Compilation compilation, string metadataName) =>
+        compilation.GetTypeByMetadataName(metadataName) is { } type
+        && symbol
+            .GetAttributes()
+            .Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, type));
 
     private static readonly (string AttributeName, Integrations Integration)[] _supportAttributes =
     [

@@ -97,9 +97,12 @@ internal static class SystemTextJsonSourceBuilder
         var rawConverter = BuiltInConverters.TryGetValue(type, out var builtIn)
             ? $"{json}.Serialization.Metadata.JsonMetadataServices.{builtIn}"
             : $"({json}.Serialization.JsonConverter<{type}>)options.GetConverter(typeof({type}))";
+        // A converter attribute the user applied wins; a second one would be CS0579.
+        var attribute = declaration.HasJsonConverterAttribute
+            ? string.Empty
+            : $"[{json}.Serialization.JsonConverter(typeof({name}.SystemTextJsonConverter))]\n";
         var header = $$"""
-            [{{json}}.Serialization.JsonConverter(typeof({{name}}.SystemTextJsonConverter))]
-            {{accessibility}}readonly partial struct {{name}}
+            {{attribute}}{{accessibility}}readonly partial struct {{name}}
             {
             """;
 

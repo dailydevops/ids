@@ -68,9 +68,12 @@ internal static class TypeConverterSourceBuilder
         var accessibility = GetAccessibility(declaration.Accessibility);
         const string model = "global::System.ComponentModel";
         const string culture = "global::System.Globalization.CultureInfo";
+        // A converter attribute the user applied wins; a second one would be CS0579.
+        var attribute = declaration.HasTypeConverterAttribute
+            ? string.Empty
+            : $"[{model}.TypeConverterAttribute(typeof({name}.TypeConverter))]\n";
         var header = $$"""
-            [{{model}}.TypeConverterAttribute(typeof({{name}}.TypeConverter))]
-            {{accessibility}}readonly partial struct {{name}}
+            {{attribute}}{{accessibility}}readonly partial struct {{name}}
             {
             """;
 

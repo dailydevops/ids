@@ -193,6 +193,47 @@ public class TypeConverterTests
         _ = await Assert.That(result).IsEqualTo("Shop.OrderId+TypeConverter|7");
     }
 
+    [Test]
+    public async Task Converter_UserAppliedAttribute_Wins(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            """
+            using System;
+            using System.ComponentModel;
+            using System.Globalization;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<int>]
+                public partial struct OrderId;
+
+                [TypeConverterAttribute(typeof(CustomConverter))]
+                public partial struct OrderId;
+
+                public sealed class CustomConverter : TypeConverter
+                {
+                    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType) => sourceType == typeof(string);
+
+                    public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value) =>
+                        new OrderId(int.Parse((string)value, CultureInfo.InvariantCulture) - 1000);
+                }
+                public static class Probe
+                {
+                    public static string Run() =>
+                        TypeDescriptor.GetConverter(typeof(OrderId)).GetType().FullName + "|" +
+                        ((OrderId)TypeDescriptor.GetConverter(typeof(OrderId)).ConvertFromInvariantString("1007")!).Value;
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("Shop.CustomConverter|7");
+    }
+
     private static Type LoadProbe(string backing, string value, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
