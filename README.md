@@ -36,3 +36,10 @@ makes EF Core evaluate a constructor call per query and allocates about 25 % mor
 var id = new OrderId(value);
 var order = await context.Orders.SingleAsync(o => o.Id == id);
 ```
+
+## Serialization performance (System.Text.Json)
+
+A System.Text.Json round trip of an ID allocates exactly as much as the raw value and produces the same
+JSON. It takes about 3-4 % longer (a few nanoseconds). That remainder comes from the wrapper that
+System.Text.Json puts around every custom converter, which built-in types do not go through. The generated
+converter itself delegates straight to the framework converter of the backing type. The overhead is accepted.
