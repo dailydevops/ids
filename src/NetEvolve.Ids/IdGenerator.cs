@@ -42,24 +42,26 @@ internal sealed class IdGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(declarations.Combine(integrations), static (output, pair) =>
         {
             var (declaration, settings) = pair;
+            DeclarationDiagnostics.ReportIntegrations(output, declaration, settings);
+            var integrationsToGenerate = settings.Resolve(declaration);
             if (!DeclarationDiagnostics.Report(output, declaration))
             {
                 output.AddSource(IdSourceBuilder.GetHintName(declaration), IdSourceBuilder.Build(declaration));
-                if (settings.Enabled.HasFlag(Integrations.EntityFramework))
+                if (integrationsToGenerate.HasFlag(Integrations.EntityFramework))
                 {
                     output.AddSource(
                         EfCoreSourceBuilder.GetHintName(declaration),
                         EfCoreSourceBuilder.Build(declaration)
                     );
                 }
-                if (settings.Enabled.HasFlag(Integrations.SystemTextJson))
+                if (integrationsToGenerate.HasFlag(Integrations.SystemTextJson))
                 {
                     output.AddSource(
                         SystemTextJsonSourceBuilder.GetHintName(declaration),
                         SystemTextJsonSourceBuilder.Build(declaration)
                     );
                 }
-                if (settings.Enabled.HasFlag(Integrations.TypeConverter))
+                if (integrationsToGenerate.HasFlag(Integrations.TypeConverter))
                 {
                     output.AddSource(
                         TypeConverterSourceBuilder.GetHintName(declaration),

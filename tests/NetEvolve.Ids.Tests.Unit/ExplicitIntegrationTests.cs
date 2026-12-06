@@ -101,7 +101,7 @@ public class ExplicitIntegrationTests
 
         var diagnostic = diagnostics.Single();
         _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0008");
-        _ = await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Warning);
+        _ = await Assert.That(diagnostic.Descriptor.DefaultSeverity).IsEqualTo(DiagnosticSeverity.Warning);
         ArgumentNullException.ThrowIfNull(attribute);
         await AssertLocation(diagnostic, source, attribute);
         _ = await Assert.That(hintName is null || sources.Any(s => s.HintName == hintName)).IsTrue();

@@ -58,8 +58,46 @@ internal static class IdDeclarationFactory
                 .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             new EquatableArray<string>(GetDeclaredMembers(symbol)),
             new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),
-            new EquatableArray<SourceLocation>(GetDuplicateAttributeLocations(symbol, attribute, cancellationToken))
+            new EquatableArray<SourceLocation>(GetDuplicateAttributeLocations(symbol, attribute, cancellationToken)),
+            new EquatableArray<ExplicitIntegration>(GetExplicitIntegrations(symbol, cancellationToken))
         );
+    }
+
+    private static readonly (string AttributeName, Integrations Integration)[] _supportAttributes =
+    [
+        ("NetEvolve.Ids.IdSupportEntityFrameworkAttribute", Integrations.EntityFramework),
+        ("NetEvolve.Ids.IdSupportSystemTextJsonAttribute", Integrations.SystemTextJson),
+        ("NetEvolve.Ids.IdSupportTypeConverterAttribute", Integrations.TypeConverter),
+        ("NetEvolve.Ids.IdSupportOpenApiAttribute", Integrations.OpenApi),
+    ];
+
+    private static ImmutableArray<ExplicitIntegration> GetExplicitIntegrations(
+        INamedTypeSymbol symbol,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = ImmutableArray.CreateBuilder<ExplicitIntegration>();
+        foreach (var attribute in symbol.GetAttributes())
+        {
+            var name = attribute.AttributeClass?.ToDisplayString();
+            foreach (var (attributeName, integration) in _supportAttributes)
+            {
+                if (name == attributeName && attribute.ApplicationSyntaxReference is { } reference)
+                {
+                    var location = reference.GetSyntax(cancellationToken).GetLocation();
+                    var lineSpan = location.GetLineSpan();
+                    result.Add(
+                        new ExplicitIntegration(
+                            integration,
+                            new SourceLocation(lineSpan.Path, location.SourceSpan, lineSpan.Span)
+                        )
+                    );
+                }
+            }
+        }
+
+        return result.ToImmutable();
     }
 
     private static ImmutableArray<SourceLocation> GetDuplicateAttributeLocations(

@@ -19,8 +19,11 @@ internal static class EfCoreConventionSourceBuilder
     )
     {
         var typeNames = declarations
-            .Where(static declaration => IsValid(declaration))
-            .Select(static (declaration, _) => GetTypeName(declaration))
+            .Combine(integrations)
+            .Where(static pair =>
+                IsValid(pair.Left) && pair.Right.Resolve(pair.Left).HasFlag(Integrations.EntityFramework)
+            )
+            .Select(static (pair, _) => GetTypeName(pair.Left))
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(
@@ -34,12 +37,8 @@ internal static class EfCoreConventionSourceBuilder
 
         context.RegisterSourceOutput(conventions, static (output, pair) =>
         {
-            var ((names, identifier), settings) = pair;
-            if (
-                names.IsDefaultOrEmpty
-                || identifier.Length == 0
-                || !settings.Enabled.HasFlag(Integrations.EntityFramework)
-            )
+            var ((names, identifier), _) = pair;
+            if (names.IsDefaultOrEmpty || identifier.Length == 0)
             {
                 return;
             }

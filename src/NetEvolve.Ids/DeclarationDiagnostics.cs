@@ -46,6 +46,43 @@ internal static class DeclarationDiagnostics
         "The type '{0}' has an effective accessibility of '{1}', but an ID must be public or internal"
     );
 
+    internal static readonly DiagnosticDescriptor RedundantIntegrationAttribute = new(
+        "NEID0008",
+        "Integration attribute is redundant",
+        "The type '{0}' requests the {1} integration explicitly, but it is generated automatically",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true
+    );
+
+    internal static readonly DiagnosticDescriptor IntegrationLibraryMissing = Create(
+        "NEID0009",
+        "Integration library is not referenced",
+        "The type '{0}' requests the {1} integration, but its library is not referenced"
+    );
+
+    /// <summary>Reports the diagnostics of the explicit integration requests of the declaration.</summary>
+    internal static void ReportIntegrations(
+        SourceProductionContext context,
+        IdDeclaration declaration,
+        IntegrationSettings settings
+    )
+    {
+        foreach (var request in declaration.ExplicitIntegrations.AsImmutableArray())
+        {
+            var descriptor =
+                !settings.Detected.HasFlag(request.Integration) ? IntegrationLibraryMissing
+                : settings.AutoGeneration ? RedundantIntegrationAttribute
+                : null;
+            if (descriptor is not null)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(descriptor, ToLocation(request.Location), declaration.Name, request.Integration)
+                );
+            }
+        }
+    }
+
     /// <summary>Reports every diagnostic of the declaration.</summary>
     /// <returns><see langword="true"/> when at least one diagnostic was reported, so no source must be generated.</returns>
     internal static bool Report(SourceProductionContext context, IdDeclaration declaration)
