@@ -188,6 +188,11 @@ internal static class IdSourceBuilder
         {
             _ = Add(Key("New"), $"public static {name} New() => new {name}(global::System.Guid.CreateVersion7());");
         }
+        if (declaration.BackingIsUlid)
+        {
+            _ = Add(Key("New"), $"public static {name} New() => new {name}(global::ByteAether.Ulid.Ulid.New());");
+        }
+
         _ = Add(Key("Equals", "@self"), $"public bool Equals({name} other) => {equals};");
         _ = Add(Key("CompareTo", "@self"), $"public int CompareTo({name} other) => {compareTo};");
         _ = Add(
