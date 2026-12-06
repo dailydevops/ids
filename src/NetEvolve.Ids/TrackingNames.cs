@@ -8,4 +8,6 @@ internal static class TrackingNames
     internal const string Integrations = nameof(Integrations);
 
     internal const string Conventions = nameof(Conventions);
+
+    internal const string JsonConverters = nameof(JsonConverters);
 }
