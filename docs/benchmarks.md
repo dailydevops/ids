@@ -249,8 +249,16 @@ Measured once on .NET 11 only, with the same environment as above.
 
 ### GeneratorBenchmarks
 
-Incremental generator re-run after a comment line was inserted above 50 synthetic ID declarations. Only the position of the declarations changes, so the generation step stays unchanged.
+50 synthetic ID declarations, measured on the branch head of the generator transform change (full default job, .NET 11):
 
-| Method                     | Mean     | Error     | StdDev    | Gen0     | Gen1    | Allocated |
-|--------------------------- |---------:|----------:|----------:|---------:|--------:|----------:|
-| IncrementalRerunAfterShift | 4.529 ms | 0.2891 ms | 0.7865 ms | 187.5000 | 62.5000 | 727.84 KB |
+- `ColdRun`: first run on a fresh driver, so every step is computed.
+- `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without IDs.
+- `IncrementalRerunAfterShift`: incremental run after a comment line was inserted above the declarations. Only the position of the declarations changes, so the generation step stays unchanged.
+
+| Method                             | Mean     | Error     | StdDev    | Gen0      | Gen1     | Gen2    | Allocated |
+|----------------------------------- |---------:|----------:|----------:|----------:|---------:|--------:|----------:|
+| ColdRun                            | 5.196 ms | 0.1036 ms | 0.2580 ms | 1500.0000 | 281.2500 | 31.2500 | 9004.7 KB |
+| IncrementalRerunAfterUnrelatedEdit | 1.850 ms | 0.0114 ms | 0.0106 ms |  162.1094 |  70.3125 |       - |  588.8 KB |
+| IncrementalRerunAfterShift         | 1.946 ms | 0.0163 ms | 0.0127 ms |  164.0625 |  66.4063 |       - | 624.54 KB |
+
+The times of these runs depend strongly on the load of the shared machine; the allocation is the stable figure.
