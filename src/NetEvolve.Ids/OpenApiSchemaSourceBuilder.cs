@@ -119,41 +119,74 @@ internal static class OpenApiSchemaSourceBuilder
                                 global::System.Threading.CancellationToken cancellationToken
                             )
                             {
-                                // Route and query parameters of a parsable type are described as string, so the declared type wins.
-                                var type = context.ParameterDescription?.Type is { } declared && GetRawType(declared) is not null
-                                    ? declared
-                                    : context.JsonTypeInfo.Type;
-                                var rawType = GetRawType(type);
-                                if (rawType is null)
+                                // Route and query parameters of a parsable type are described as string (MVC reports the model type as string
+                                // as well), so the declared type wins. A parameter is never nullable in the document, whatever its type.
+                                var declared = context.ParameterDescription?.ParameterDescriptor?.ParameterType ?? context.ParameterDescription?.Type;
+                                var isParameter = declared is not null && GetRawType(declared) is not null;
+                                var type = isParameter ? declared! : context.JsonTypeInfo.Type;
+                                if (GetRawType(type) is null)
+                                {
+                                    await FillElementAsync(schema, context, cancellationToken).ConfigureAwait(false);
+                                    return;
+                                }
+
+                                await FillAsync(schema, type, !isParameter, context, cancellationToken).ConfigureAwait(false);
+                            }
+
+                            // The framework drops the empty schema of an ID, so the items of a collection and the values of a dictionary are filled here.
+                            private static async global::System.Threading.Tasks.Task FillElementAsync(
+                                global::Microsoft.OpenApi.OpenApiSchema schema,
+                                global::Microsoft.AspNetCore.OpenApi.OpenApiSchemaTransformerContext context,
+                                global::System.Threading.CancellationToken cancellationToken
+                            )
+                            {
+                                var type = context.JsonTypeInfo.Type;
+                                var kind = context.JsonTypeInfo.Kind;
+                                if (kind is not (global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Enumerable or global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Dictionary))
                                 {
                                     return;
                                 }
 
-                                var raw = await context.GetOrCreateSchemaAsync(rawType, null, cancellationToken).ConfigureAwait(false);
-                                schema.Type = global::System.Nullable.GetUnderlyingType(type) is null
-                                    ? raw.Type
-                                    : raw.Type | global::Microsoft.OpenApi.JsonSchemaType.Null;
+                                // The element of an array, otherwise the last type argument: the item or the value (Dictionary<TKey, TValue>).
+                                var element = type.GetElementType() ?? (type.IsGenericType ? type.GetGenericArguments()[^1] : null);
+                                if (element is null || GetRawType(element) is null)
+                                {
+                                    return;
+                                }
+
+                                var filled = new global::Microsoft.OpenApi.OpenApiSchema();
+                                await FillAsync(filled, element, true, context, cancellationToken).ConfigureAwait(false);
+                                if (kind == global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Dictionary)
+                                {
+                                    schema.AdditionalProperties ??= filled;
+                                }
+                                else
+                                {
+                                    schema.Items ??= filled;
+                                }
+                            }
+
+                            private static async global::System.Threading.Tasks.Task FillAsync(
+                                global::Microsoft.OpenApi.OpenApiSchema schema,
+                                global::System.Type type,
+                                bool allowNull,
+                                global::Microsoft.AspNetCore.OpenApi.OpenApiSchemaTransformerContext context,
+                                global::System.Threading.CancellationToken cancellationToken
+                            )
+                            {
+                                var raw = await context.GetOrCreateSchemaAsync(GetRawType(type)!, null, cancellationToken).ConfigureAwait(false);
+                                schema.Type = allowNull && global::System.Nullable.GetUnderlyingType(type) is not null
+                                    ? raw.Type | global::Microsoft.OpenApi.JsonSchemaType.Null
+                                    : raw.Type;
                                 schema.Format = raw.Format;
                                 schema.Pattern = raw.Pattern;
                                 schema.Minimum = raw.Minimum;
                                 schema.Maximum = raw.Maximum;
                                 schema.MinLength = raw.MinLength;
                                 schema.MaxLength = raw.MaxLength;
-                                // The ID's own members (such as Value) never apply; a custom backing type brings its own shape.
+                                // The ID's own members (such as Value) never apply.
                                 schema.Properties?.Clear();
                                 schema.Required?.Clear();
-                                if (raw.Properties is { Count: > 0 })
-                                {
-                                    schema.Properties = new global::System.Collections.Generic.Dictionary<string, global::Microsoft.OpenApi.IOpenApiSchema>(raw.Properties);
-                                }
-
-                                if (raw.Required is { Count: > 0 })
-                                {
-                                    schema.Required = new global::System.Collections.Generic.HashSet<string>(raw.Required);
-                                }
-
-                                schema.Items = raw.Items;
-                                schema.AdditionalProperties = raw.AdditionalProperties;
                             }
                         }
                     }

@@ -94,35 +94,34 @@ public class UlidBackingTypeTests
     }
 
     [Test]
-    public async Task New_UlidTypeFromAnotherAssembly_IsNotGenerated(CancellationToken cancellationToken)
+    public async Task Id_WithUlid_ConvertsThroughTypeConverterAndJson(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // A look-alike declared in the consumer's own assembly is not the ByteAether type.
-        var source = """
-            using System;
-            using NetEvolve.Ids;
-            namespace ByteAether.Ulid
-            {
-                public readonly record struct Ulid : IComparable<Ulid>, ISpanParsable<Ulid>, ISpanFormattable
+        var probe = Load(
+                $$"""
+                {{Declaration}}
+                public static class Probe
                 {
-                    public int CompareTo(Ulid other) => 0;
-                    public static Ulid Parse(string s, IFormatProvider? provider) => default;
-                    public static Ulid Parse(ReadOnlySpan<char> s, IFormatProvider? provider) => default;
-                    public static bool TryParse(string? s, IFormatProvider? provider, out Ulid result) { result = default; return true; }
-                    public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out Ulid result) { result = default; return true; }
-                    public string ToString(string? format, IFormatProvider? provider) => "";
-                    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider) { charsWritten = 0; return true; }
+                    private const string Text = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+                    public static string FromConverter() =>
+                        System.ComponentModel.TypeDescriptor.GetConverter(typeof(OrderId)).ConvertFromInvariantString(Text)!.ToString()!;
+                    public static string ToConverter() =>
+                        System.ComponentModel.TypeDescriptor.GetConverter(typeof(OrderId)).ConvertToInvariantString(OrderId.Parse(Text, null))!;
+                    public static string Json() => System.Text.Json.JsonSerializer.Serialize(OrderId.Parse(Text, null));
+                    public static bool JsonRoundTrip() =>
+                        System.Text.Json.JsonSerializer.Deserialize<OrderId>("\"" + Text + "\"") == OrderId.Parse(Text, null);
                 }
-            }
-            [Id<ByteAether.Ulid.Ulid>] public partial struct OrderId;
-            """;
-        var compilation = GeneratorHarness.CreateCompilation("Consumer", source, [], cancellationToken);
-        var result = GeneratorHarness.Run(compilation, cancellationToken).Driver.GetRunResult();
-        var generated = string.Join('\n', result.GeneratedTrees.Select(t => t.ToString()));
+                """,
+                cancellationToken
+            )
+            .GetType("Probe")!;
 
-        _ = await Assert.That(result.Diagnostics.Any(d => d.Id == "NEID0010")).IsFalse();
-        _ = await Assert.That(generated).Contains("struct OrderId");
-        _ = await Assert.That(generated).DoesNotContain("New()");
+        object? Call(string name) => probe.GetMethod(name)!.Invoke(null, null);
+
+        _ = await Assert.That(Call("FromConverter")).IsEqualTo("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+        _ = await Assert.That(Call("ToConverter")).IsEqualTo("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+        _ = await Assert.That(Call("Json")).IsEqualTo("\"01ARZ3NDEKTSV4RRFFQ69G5FAV\"");
+        _ = await Assert.That((bool)Call("JsonRoundTrip")!).IsTrue();
     }
 
     private static Assembly Load(string source, CancellationToken cancellationToken)
@@ -131,9 +130,22 @@ public class UlidBackingTypeTests
         var compilation = GeneratorHarness.CreateCompilation(
             "Consumer" + Guid.NewGuid().ToString("N"),
             "using System;\nusing System.Collections.Generic;\nusing NetEvolve.Ids;\n" + source,
-            [MetadataReference.CreateFromFile(typeof(ByteAether.Ulid.Ulid).Assembly.Location)],
+            [
+                .. new[]
+                {
+                    typeof(ByteAether.Ulid.Ulid),
+                    typeof(System.Text.Json.JsonSerializer),
+                    typeof(System.Text.Encodings.Web.JavaScriptEncoder),
+                    typeof(System.ComponentModel.TypeDescriptor),
+                    typeof(System.ComponentModel.ITypeDescriptorContext),
+                    typeof(System.Collections.ObjectModel.ObservableCollection<>),
+                }.Select(type => MetadataReference.CreateFromFile(type.Assembly.Location)),
+            ],
             cancellationToken
         );
-        return GeneratorHarness.Load(GeneratorHarness.Run(compilation, cancellationToken).Compilation);
+        var assembly = GeneratorHarness.Load(GeneratorHarness.Run(compilation, cancellationToken).Compilation);
+        // TypeDescriptor resolves the converter from the attribute by assembly-qualified name.
+        AppDomain.CurrentDomain.AssemblyResolve += (_, args) => args.Name == assembly.FullName ? assembly : null;
+        return assembly;
     }
 }

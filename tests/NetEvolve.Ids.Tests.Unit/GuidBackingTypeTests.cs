@@ -10,15 +10,25 @@ public class GuidBackingTypeTests
         var create = id.GetMethod("New", Type.EmptyTypes)!;
         var value = id.GetProperty("Value")!;
 
-        var created = new List<Guid>();
-        foreach (var _ in Enumerable.Range(0, 3))
-        {
-            created.Add((Guid)value.GetValue(create.Invoke(null, null))!);
-            await Task.Delay(2, cancellationToken);
-        }
+        Guid Create() => (Guid)value.GetValue(create.Invoke(null, null))!;
 
-        _ = await Assert.That(created.All(g => g.Version == 7)).IsTrue();
-        _ = await Assert.That(created).IsInOrder();
+        // Guid.CreateVersion7 only orders by millisecond; values within one millisecond carry random bits.
+        var burst = Enumerable.Range(0, 1000).Select(_ => Create()).ToList();
+        await Task.Delay(50, cancellationToken);
+        var later = Create();
+
+        var timestamps = burst.Select(Timestamp).ToList();
+        _ = await Assert.That(burst.Append(later).All(g => g.Version == 7)).IsTrue();
+        _ = await Assert.That(timestamps).IsInOrder();
+        _ = await Assert.That(Timestamp(later) > timestamps[^1]).IsTrue();
+        _ = await Assert.That(burst.All(g => g.CompareTo(later) < 0)).IsTrue();
+    }
+
+    private static long Timestamp(Guid guid)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        _ = guid.TryWriteBytes(bytes, bigEndian: true, out _);
+        return (long)System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(bytes) >> 16;
     }
 
     [Test]
