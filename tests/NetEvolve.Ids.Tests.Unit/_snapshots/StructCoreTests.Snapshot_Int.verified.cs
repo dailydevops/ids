@@ -127,13 +127,13 @@ internal readonly partial struct OrderId : global::System.IEquatable<OrderId>,
 
     public static bool operator !=(OrderId left, OrderId right) => !left.Equals(right);
 
-    public static bool operator <(OrderId left, OrderId right) => left.CompareTo(right) < 0;
+    public static bool operator <(OrderId left, OrderId right) => left._value < right._value;
 
-    public static bool operator <=(OrderId left, OrderId right) => left.CompareTo(right) <= 0;
+    public static bool operator <=(OrderId left, OrderId right) => left._value <= right._value;
 
-    public static bool operator >(OrderId left, OrderId right) => left.CompareTo(right) > 0;
+    public static bool operator >(OrderId left, OrderId right) => left._value > right._value;
 
-    public static bool operator >=(OrderId left, OrderId right) => left.CompareTo(right) >= 0;
+    public static bool operator >=(OrderId left, OrderId right) => left._value >= right._value;
 
     public static explicit operator OrderId(int value) => new OrderId(value);
 

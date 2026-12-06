@@ -306,6 +306,9 @@ internal static class IdSourceBuilder
                 : TryParse(name, tryParse, "global::System.ReadOnlySpan<byte> utf8Text", "utf8Text")
         );
 
+        // Integers compare directly (branchless-capable) unless the user supplied CompareTo, which the operators must honor.
+        var direct = isInteger && !declared.Contains(Key("CompareTo", "@self"));
+        var (lhs, rhs) = direct ? ("left._value", "right._value") : ("left.CompareTo(right)", "0");
         _ = Add(
             Key("op_Equality", "@self", "@self"),
             $"public static bool operator ==({name} left, {name} right) => left.Equals(right);"
@@ -316,19 +319,19 @@ internal static class IdSourceBuilder
         );
         _ = Add(
             Key("op_LessThan", "@self", "@self"),
-            $"public static bool operator <({name} left, {name} right) => left.CompareTo(right) < 0;"
+            $"public static bool operator <({name} left, {name} right) => {lhs} < {rhs};"
         );
         _ = Add(
             Key("op_LessThanOrEqual", "@self", "@self"),
-            $"public static bool operator <=({name} left, {name} right) => left.CompareTo(right) <= 0;"
+            $"public static bool operator <=({name} left, {name} right) => {lhs} <= {rhs};"
         );
         _ = Add(
             Key("op_GreaterThan", "@self", "@self"),
-            $"public static bool operator >({name} left, {name} right) => left.CompareTo(right) > 0;"
+            $"public static bool operator >({name} left, {name} right) => {lhs} > {rhs};"
         );
         _ = Add(
             Key("op_GreaterThanOrEqual", "@self", "@self"),
-            $"public static bool operator >=({name} left, {name} right) => left.CompareTo(right) >= 0;"
+            $"public static bool operator >=({name} left, {name} right) => {lhs} >= {rhs};"
         );
         _ = Add(
             Key("op_Explicit", type) + ":@self",

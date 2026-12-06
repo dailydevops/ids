@@ -40,6 +40,7 @@ namespace NetEvolve.Ids
             _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::Shop.Outer.LineId>>();
             _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::Shop.Outer.LineId>>();
             configurationBuilder.Conventions.Add(static _ => new CollectionConvention());
+            configurationBuilder.Conventions.Add(static _ => new KeyConvention());
             return configurationBuilder;
         }
 
@@ -103,5 +104,65 @@ namespace NetEvolve.Ids
                     || definition == typeof(global::System.Collections.Generic.IReadOnlyCollection<>);
             }
         }
+
+
+        // EF Core generates the value of a raw Guid key on add but not of a value-converted key. This does the same
+        // for the Guid and Ulid IDs by calling their New(). An explicit value generation configuration or a database default wins,
+        // composite keys are left alone, and so is a key that is also a foreign key.
+        private sealed class KeyConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IModelFinalizingConvention
+        {
+            public void ProcessModelFinalizing(
+                global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionModelBuilder modelBuilder,
+                global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IConventionContext<global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionModelBuilder> context
+            )
+            {
+                foreach (var entityType in modelBuilder.Metadata.GetEntityTypes())
+                {
+                    var key = entityType.FindPrimaryKey();
+                    if (key is null || key.Properties.Count != 1 || key.Properties[0].IsForeignKey())
+                    {
+                        continue;
+                    }
+
+                    var property = key.Properties[0];
+                    global::System.Type? generator = null;                    if (property.ClrType == typeof(global::Shop.CustomerId))
+                    {
+                        generator = typeof(IdValueGeneratorFactory0);
+                    }
+                        // A database default or computed column wins. The relational annotations are checked by name
+                        // so this code needs no reference to the relational package.
+                        if (generator is null
+                            || property.FindAnnotation("Relational:DefaultValueSql")?.Value is not null
+                            || property.FindAnnotation("Relational:DefaultValue")?.Value is not null
+                            || property.FindAnnotation("Relational:ComputedColumnSql")?.Value is not null)
+                        {
+                            continue;
+                        }
+
+                        // Both calls leave an explicit configuration of the user untouched. The generator is only
+                        // set when the value is generated on add, so ValueGeneratedNever() stays in effect.
+                        _ = property.Builder.ValueGenerated(global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd);
+                        if (property.ValueGenerated == global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd)
+                        {
+                            _ = property.Builder.HasValueGeneratorFactory(generator);
+                        }
+                    }
+                }
+            }
+        internal sealed class IdValueGenerator0 : global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGenerator<global::Shop.CustomerId>
+        {
+            public override bool GeneratesTemporaryValues => false;
+
+            public override global::Shop.CustomerId Next(global::Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry) => global::Shop.CustomerId.New();
+        }
+
+        internal sealed class IdValueGeneratorFactory0 : global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGeneratorFactory
+        {
+            public override global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGenerator Create(
+                global::Microsoft.EntityFrameworkCore.Metadata.IProperty property,
+                global::Microsoft.EntityFrameworkCore.Metadata.ITypeBase typeBase
+            ) => new IdValueGenerator0();
+        }
+
     }
 }
