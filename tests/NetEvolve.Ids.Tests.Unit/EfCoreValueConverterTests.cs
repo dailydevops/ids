@@ -164,6 +164,71 @@ public class EfCoreValueConverterTests
         _ = await Assert.That(result).IsEqualTo("1|2|1,2,3");
     }
 
+    [Test]
+    [Arguments("int", ".ValueGeneratedOnAdd()")]
+    [Arguments("long", ".ValueGeneratedOnAdd()")]
+    [Arguments("short", ".ValueGeneratedOnAdd()")]
+    public async Task Converter_GeneratedKeys_AreAssignedAndResolveForeignKeys(
+        string backing,
+        string onAdd,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using System.Linq;
+            using System.Collections.Generic;
+            using Microsoft.EntityFrameworkCore;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<{{backing}}>] public partial struct OrderId;
+                [Id<{{backing}}>] public partial struct LineId;
+                public class Order { public OrderId Id { get; set; } public List<Line> Lines { get; set; } = new(); }
+                public class Line { public LineId Id { get; set; } public OrderId OrderId { get; set; } public Order? Order { get; set; } }
+                public class Ctx : DbContext
+                {
+                    public DbSet<Order> Orders => Set<Order>();
+                    public DbSet<Line> Lines => Set<Line>();
+                    protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseSqlite("Data Source=:memory:");
+                    protected override void OnModelCreating(ModelBuilder builder)
+                    {
+                        builder.Entity<Order>().Property(o => o.Id){{onAdd}}.HasConversion(new OrderId.EfCoreValueConverter());
+                        builder.Entity<Line>().Property(l => l.Id){{onAdd}}.HasConversion(new LineId.EfCoreValueConverter());
+                        builder.Entity<Line>().Property(l => l.OrderId).HasConversion(new OrderId.EfCoreValueConverter());
+                        builder.Entity<Line>().HasOne(l => l.Order).WithMany(o => o.Lines).HasForeignKey(l => l.OrderId);
+                    }
+                }
+                public static class Probe
+                {
+                    public static string Run()
+                    {
+                        using var context = new Ctx();
+                        context.Database.OpenConnection();
+                        context.Database.EnsureCreated();
+                        var first = new Order();
+                        first.Lines.Add(new Line());
+                        first.Lines.Add(new Line());
+                        var second = new Order();
+                        second.Lines.Add(new Line());
+                        context.Orders.AddRange(first, second);
+                        context.SaveChanges();
+                        var stored = context.Lines.AsNoTracking().AsEnumerable()
+                            .Select(l => $"{l.Id}>{l.OrderId}").OrderBy(x => x, System.StringComparer.Ordinal);
+                        return $"{first.Id}|{second.Id}|{string.Join(",", first.Lines.Select(l => $"{l.Id}>{l.OrderId}"))}|{string.Join(",", stored)}";
+                    }
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("1|2|1>1,2>1|1>1,2>1,3>2");
+    }
+
     private static async Task Snapshot(string declaration, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
