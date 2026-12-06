@@ -34,12 +34,10 @@ public class GeneratedSourceTests
         var location = new SourceLocation(string.Empty, default, default);
         return new IdDeclaration(
             ns,
-            new EquatableArray<ContainingType>(
-                [
-                    new ContainingType("Outer", "class", Accessibility.Public, true, 0),
-                    new ContainingType("Inner", "struct", Accessibility.Internal, true, 0),
-                ]
-            ),
+            new EquatableArray<ContainingType>([
+                new ContainingType("Outer", "class", Accessibility.Public, true, 0),
+                new ContainingType("Inner", "struct", Accessibility.Internal, true, 0),
+            ]),
             "OrderId",
             Accessibility.Public,
             "struct",

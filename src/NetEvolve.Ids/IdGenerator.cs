@@ -49,7 +49,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
             {
                 // Only otherwise valid IDs get follow-up diagnostics about their IdSupport attributes.
                 DeclarationDiagnostics.ReportIntegrations(output, declaration, settings);
-                output.AddSource(IdSourceBuilder.GetHintName(declaration), IdSourceBuilder.Build(declaration));
+                output.AddSource(GeneratedSource.GetHintName(declaration, "Id"), IdSourceBuilder.Build(declaration));
                 // A nested type of the same name declared by the user wins; the convention extension then refers to it.
                 if (
                     integrationsToGenerate.HasFlag(Integrations.EntityFramework)
@@ -57,21 +57,21 @@ internal sealed class IdGenerator : IIncrementalGenerator
                 )
                 {
                     output.AddSource(
-                        EfCoreSourceBuilder.GetHintName(declaration),
+                        GeneratedSource.GetHintName(declaration, "EfCore"),
                         EfCoreSourceBuilder.Build(declaration)
                     );
                 }
                 if (integrationsToGenerate.HasFlag(Integrations.SystemTextJson))
                 {
                     output.AddSource(
-                        SystemTextJsonSourceBuilder.GetHintName(declaration),
+                        GeneratedSource.GetHintName(declaration, "SystemTextJson"),
                         SystemTextJsonSourceBuilder.Build(declaration)
                     );
                 }
                 if (integrationsToGenerate.HasFlag(Integrations.TypeConverter))
                 {
                     output.AddSource(
-                        TypeConverterSourceBuilder.GetHintName(declaration),
+                        GeneratedSource.GetHintName(declaration, "TypeConverter"),
                         TypeConverterSourceBuilder.Build(declaration)
                     );
                 }
