@@ -303,13 +303,20 @@ public class SystemTextJsonConverterTests
                     // Generic serializer code over a user-defined struct boxes while it is unoptimized, and the test project
                     // disables tiered compilation so that every method is fully optimized when first jitted. Without that,
                     // tier-up is starved while other tests jit new code and the measurement depends on timing.
-                    // One warm-up round absorbs one-time caches and initialization.
+                    // One warm-up round absorbs one-time caches and initialization. The runtime can still allocate a few
+                    // bytes on the thread unrelated to the action, so the cheapest of five rounds is taken and reported
+                    // per operation: a one-off allocation disappears, a real per-operation allocation does not.
                     private static long Measure(Action action)
                     {
                         for (var i = 0; i < 100; i++) { action(); }
-                        var before = GC.GetAllocatedBytesForCurrentThread();
-                        for (var i = 0; i < 100; i++) { action(); }
-                        return GC.GetAllocatedBytesForCurrentThread() - before;
+                        var min = long.MaxValue;
+                        for (var round = 0; round < 5; round++)
+                        {
+                            var before = GC.GetAllocatedBytesForCurrentThread();
+                            for (var i = 0; i < 100; i++) { action(); }
+                            min = Math.Min(min, GC.GetAllocatedBytesForCurrentThread() - before);
+                        }
+                        return min / 100;
                     }
                 }
             }
