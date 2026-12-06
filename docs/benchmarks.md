@@ -21,7 +21,7 @@ reports no ratio for them. Both operations are a single comparison or a delegati
 The constant-field `HashCodeBenchmarks` and `EqualityBenchmarks` rows are partly folded by the JIT, so read them with care;
 `IdHashBenchmarks` iterates over an array of synthetic values and is the reliable hash code measurement.
 
-Accepted differences are explained in the README: [query performance](../README.md#query-performance-ef-core),
+Accepted differences are explained in the README: [query performance](../README.md#query-performance-ef-core), [change tracking performance](../README.md#change-tracking-performance-ef-core),
 [serialization performance](../README.md#serialization-performance-systemtextjson) and [parse performance](../README.md#parse-performance-guid).
 
 To reproduce:
@@ -62,6 +62,19 @@ EF Core query by key (SQLite in-memory).
 |         |          |          |          |       |         |        |           |             |
 | LongRaw | 31.61 μs | 0.580 μs | 0.543 μs |  1.00 |    0.02 | 3.7231 |   7.66 KB |        1.00 |
 | LongId  | 32.26 μs | 0.525 μs | 0.491 μs |  1.02 |    0.02 | 3.7842 |   7.82 KB |        1.02 |
+
+### EfCoreChangeDetectionBenchmarks
+
+EF Core `DetectChanges()` over 1000 tracked entities (SQLite in-memory). The `StringId` row allocates 48 bytes per entity more than
+`StringRaw` and exactly as much as the raw `int`: EF Core boxes every value-type property, see [change tracking performance](../README.md#change-tracking-performance-ef-core).
+
+| Method    | Mean     | Error   | StdDev  | Ratio | RatioSD | Gen0     | Allocated | Alloc Ratio |
+|---------- |---------:|--------:|--------:|------:|--------:|---------:|----------:|------------:|
+| IntRaw    | 204.8 us | 1.71 us | 1.33 us |  1.00 |    0.01 | 129.8828 | 265.68 KB |        1.00 |
+| IntId     | 226.6 us | 3.35 us | 3.13 us |  1.11 |    0.02 | 129.8828 | 265.68 KB |        1.00 |
+|           |          |         |         |       |         |          |           |             |
+| StringRaw | 219.1 us | 2.96 us | 2.47 us |  1.00 |    0.02 | 106.9336 | 218.81 KB |        1.00 |
+| StringId  | 233.6 us | 4.63 us | 7.61 us |  1.07 |    0.04 | 129.8828 | 265.68 KB |        1.21 |
 
 ### EqualityBenchmarks
 
@@ -169,6 +182,19 @@ EF Core query by key (SQLite in-memory).
 |         |          |          |          |          |       |         |        |           |             |
 | LongRaw | 31.98 μs | 0.623 μs | 0.639 μs | 31.82 μs |  1.00 |    0.03 | 3.6621 |    7.6 KB |        1.00 |
 | LongId  | 32.54 μs | 0.415 μs | 0.347 μs | 32.57 μs |  1.02 |    0.02 | 3.7842 |   7.76 KB |        1.02 |
+
+### EfCoreChangeDetectionBenchmarks
+
+EF Core `DetectChanges()` over 1000 tracked entities (SQLite in-memory). The `StringId` row allocates 48 bytes per entity more than
+`StringRaw` and exactly as much as the raw `int`: EF Core boxes every value-type property, see [change tracking performance](../README.md#change-tracking-performance-ef-core).
+
+| Method    | Mean     | Error   | StdDev  | Ratio | RatioSD | Gen0     | Allocated | Alloc Ratio |
+|---------- |---------:|--------:|--------:|------:|--------:|---------:|----------:|------------:|
+| IntRaw    | 218.3 us | 4.16 us | 4.27 us |  1.00 |    0.03 | 129.8828 | 265.68 KB |        1.00 |
+| IntId     | 255.0 us | 3.12 us | 2.77 us |  1.17 |    0.03 | 129.8828 | 265.68 KB |        1.00 |
+|           |          |         |         |       |         |          |           |             |
+| StringRaw | 251.3 us | 4.91 us | 4.59 us |  1.00 |    0.02 | 106.9336 | 218.81 KB |        1.00 |
+| StringId  | 261.8 us | 2.42 us | 2.14 us |  1.04 |    0.02 | 129.8828 | 265.68 KB |        1.21 |
 
 ### EqualityBenchmarks
 
