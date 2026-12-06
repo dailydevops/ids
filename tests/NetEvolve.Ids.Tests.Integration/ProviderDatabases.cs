@@ -19,7 +19,7 @@ internal static class ProviderDatabases
     private static readonly AsyncOnce<string> PostgreSqlConnection = new(async ct =>
     {
         var container = new PostgreSqlBuilder( /* dockerimage */
-            "postgres:17.12"
+            "postgres:19.0"
         ).Build();
         await container.StartAsync(ct);
         return container.GetConnectionString();
