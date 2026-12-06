@@ -42,9 +42,24 @@ public partial class NativeAotTests
                     Map = { [new GuidId(guid)] = new IntId(7) },
                 };
 
-                var json = JsonSerializer.Serialize(order, OrderContext.Default.Order);
-                var back = JsonSerializer.Deserialize(json, OrderContext.Default.Order)!;
-                var ok = back.Int == order.Int
+                // The serializer generator of the context does not see the converter attribute that another generator
+                // adds to the IDs, so the converters are registered with the options of the context.
+                var context = new OrderContext(
+                    new JsonSerializerOptions
+                    {
+                        Converters =
+                        {
+                            new IntId.SystemTextJsonConverter(),
+                            new LongId.SystemTextJsonConverter(),
+                            new GuidId.SystemTextJsonConverter(),
+                        },
+                    }
+                );
+                var json = JsonSerializer.Serialize(order, context.Order);
+                var back = JsonSerializer.Deserialize(json, context.Order)!;
+                var ok = json == "{\"Int\":42,\"Long\":42,\"Guid\":\"7f9619ff-8b86-d011-b42d-00c04fc964ff\",\"Missing\":null,"
+                        + "\"Map\":{\"7f9619ff-8b86-d011-b42d-00c04fc964ff\":7}}"
+                    && back.Int == order.Int
                     && back.Long == order.Long
                     && back.Guid == order.Guid
                     && back.Missing is null
