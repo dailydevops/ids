@@ -101,7 +101,7 @@ internal static class EfCoreConventionSourceBuilder
     }
 
     // Mirrors the checks of DeclarationDiagnostics, which reports through a SourceProductionContext.
-    private static bool IsValid(IdDeclaration declaration)
+    internal static bool IsValid(IdDeclaration declaration)
     {
         var containingTypes = declaration.ContainingTypes.AsImmutableArray();
         return declaration.Keyword == "struct"
@@ -115,7 +115,7 @@ internal static class EfCoreConventionSourceBuilder
                     or Accessibility.Internal;
     }
 
-    private static string GetTypeName(IdDeclaration declaration)
+    internal static string GetTypeName(IdDeclaration declaration)
     {
         var name = new StringBuilder("global::");
         if (declaration.Namespace is not null)
@@ -132,7 +132,7 @@ internal static class EfCoreConventionSourceBuilder
     }
 
     /// <summary>Keeps letters, digits and underscores of the assembly name, which drops dots and every other character.</summary>
-    private static string ToIdentifier(string? assemblyName)
+    internal static string ToIdentifier(string? assemblyName)
     {
         var identifier = new StringBuilder();
         foreach (var character in assemblyName ?? string.Empty)
