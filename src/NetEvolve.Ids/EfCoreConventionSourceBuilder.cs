@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+﻿namespace NetEvolve.Ids;
 
 using System.Collections.Immutable;
 using System.Text;
@@ -105,6 +105,7 @@ internal static class EfCoreConventionSourceBuilder
     {
         var containingTypes = declaration.ContainingTypes.AsImmutableArray();
         return declaration.Keyword == "struct"
+            && !declaration.HasUnsupportedBackingType
             && !declaration.IsRefLike
             && declaration.IsPartial
             && declaration.TypeParameterCount == 0

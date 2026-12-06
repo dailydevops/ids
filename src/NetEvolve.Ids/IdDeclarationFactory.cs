@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+﻿namespace NetEvolve.Ids;
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
@@ -43,6 +43,9 @@ internal static class IdDeclarationFactory
 
         containingTypes.Reverse();
 
+        var backingType = attribute.AttributeClass!.TypeArguments[0];
+        var backingProblem = CheckBackingType(backingType);
+
         return new IdDeclaration(
             symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
             new EquatableArray<ContainingType>(containingTypes.ToImmutable()),
@@ -52,10 +55,15 @@ internal static class IdDeclarationFactory
             IsPartial(symbol, cancellationToken),
             symbol.IsRefLikeType,
             symbol.TypeParameters.Length,
-            context
-                .Attributes[0]
-                .AttributeClass!.TypeArguments[0]
-                .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            backingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            backingProblem.IsReferenceType,
+            new EquatableArray<string>(backingProblem.MissingInterfaces),
+            backingProblem.SupportsUtf8,
+            GetBackingTypeLocation(
+                attribute,
+                new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),
+                cancellationToken
+            ),
             new EquatableArray<string>(GetDeclaredMembers(symbol)),
             HasAttribute(
                 symbol,
@@ -67,6 +75,95 @@ internal static class IdDeclarationFactory
             new EquatableArray<SourceLocation>(GetDuplicateAttributeLocations(symbol, attribute, cancellationToken)),
             new EquatableArray<ExplicitIntegration>(GetExplicitIntegrations(symbol, cancellationToken))
         );
+    }
+
+    private readonly record struct BackingCheck(
+        bool IsReferenceType,
+        ImmutableArray<string> MissingInterfaces,
+        bool SupportsUtf8
+    );
+
+    // Integer types, Guid and string are built in and never checked. Any other type must be a value type that
+    // implements the interfaces the generated members rely on.
+    private static BackingCheck CheckBackingType(ITypeSymbol type)
+    {
+        if (
+            type.TypeKind == TypeKind.Error
+            || type.SpecialType
+                is SpecialType.System_Byte
+                    or SpecialType.System_SByte
+                    or SpecialType.System_Int16
+                    or SpecialType.System_UInt16
+                    or SpecialType.System_Int32
+                    or SpecialType.System_UInt32
+                    or SpecialType.System_Int64
+                    or SpecialType.System_UInt64
+                    or SpecialType.System_String
+            || type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::System.Guid"
+        )
+        {
+            return new BackingCheck(false, [], true);
+        }
+
+        if (!type.IsValueType)
+        {
+            return new BackingCheck(true, [], false);
+        }
+
+        var name = type.ToDisplayString();
+        var interfaces = type.AllInterfaces;
+        bool Implements(string definition, bool generic) =>
+            interfaces.Any(candidate =>
+                candidate.OriginalDefinition.ToDisplayString() == definition
+                && (!generic || SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], type))
+            );
+
+        var missing = ImmutableArray.CreateBuilder<string>();
+        if (!Implements("System.IEquatable<T>", true))
+        {
+            missing.Add($"IEquatable<{name}>");
+        }
+
+        if (!Implements("System.IComparable<T>", true))
+        {
+            missing.Add($"IComparable<{name}>");
+        }
+
+        if (!Implements("System.ISpanParsable<TSelf>", true))
+        {
+            missing.Add($"ISpanParsable<{name}>");
+        }
+
+        if (!Implements("System.ISpanFormattable", false))
+        {
+            missing.Add("ISpanFormattable");
+        }
+
+        var utf8 =
+            Implements("System.IUtf8SpanParsable<TSelf>", true) && Implements("System.IUtf8SpanFormattable", false);
+        return new BackingCheck(false, missing.ToImmutable(), utf8);
+    }
+
+    // The type argument of the attribute, falling back to the declaration when the attribute has no readable syntax.
+    private static SourceLocation GetBackingTypeLocation(
+        AttributeData attribute,
+        SourceLocation fallback,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (
+            attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken) is AttributeSyntax syntax
+            && syntax.DescendantNodes().OfType<TypeArgumentListSyntax>().FirstOrDefault()
+                is { Arguments.Count: > 0 } list
+        )
+        {
+            var location = list.Arguments[0].GetLocation();
+            var lineSpan = location.GetLineSpan();
+            return new SourceLocation(lineSpan.Path, location.SourceSpan, lineSpan.Span);
+        }
+
+        return fallback;
     }
 
     // Recognized by symbol, so aliases and the short attribute name are covered; every partial part is included.
