@@ -3,6 +3,9 @@
     <!-- Build order only: the packaging tests pack with no-build. -->
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <ItemGroup Label="Benchmark coverage tests">
+    <ProjectReference Include="../../benchmarks/NetEvolve.Ids.Benchmarks/NetEvolve.Ids.Benchmarks.csproj" />
+  </ItemGroup>
   <ItemGroup Label="Minimal API binding tests">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <!-- Runs the generator on this project, so the binding tests use generated IDs. -->
