@@ -272,3 +272,15 @@ Relational operators `<`, `<=`, `>`, `>=` (per comparison of two neighbouring ar
 |                           |           |           |           |           |       |         |           |             |
 | LongRawLessThanOrEqual    | 0.7001 ns | 0.0028 ns | 0.0026 ns | 0.7000 ns |  1.00 |    0.01 |         - |          NA |
 | LongIdLessThanOrEqual     | 0.6781 ns | 0.0023 ns | 0.0021 ns | 0.6786 ns |  0.97 |    0.00 |         - |          NA |
+
+## Generator
+
+Measured once on .NET 11 only, with the same environment as above.
+
+### GeneratorBenchmarks
+
+Incremental generator re-run after a comment line was inserted above 50 synthetic ID declarations. Only the position of the declarations changes, so the generation step stays unchanged.
+
+| Method                     | Mean     | Error     | StdDev    | Gen0     | Gen1    | Allocated |
+|--------------------------- |---------:|----------:|----------:|---------:|--------:|----------:|
+| IncrementalRerunAfterShift | 4.529 ms | 0.2891 ms | 0.7865 ms | 187.5000 | 62.5000 | 727.84 KB |

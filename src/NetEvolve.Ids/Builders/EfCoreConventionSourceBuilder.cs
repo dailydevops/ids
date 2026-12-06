@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Builders;
 
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
@@ -48,6 +49,17 @@ internal static class EfCoreConventionSourceBuilder
         });
     }
 
+    // The collection shapes EF Core maps as a primitive collection of the raw type.
+    private static readonly string[] CollectionShapes =
+    [
+        "global::System.Collections.Generic.List<{0}>",
+        "{0}[]",
+        "global::System.Collections.Generic.IList<{0}>",
+        "global::System.Collections.Generic.ICollection<{0}>",
+        "global::System.Collections.Generic.IReadOnlyList<{0}>",
+        "global::System.Collections.Generic.IReadOnlyCollection<{0}>",
+    ];
+
     internal static string Build(ImmutableArray<string> typeNames, string assemblyIdentifier)
     {
         var source = new StringBuilder(GeneratedSource.Header);
@@ -74,7 +86,8 @@ internal static class EfCoreConventionSourceBuilder
                 """
             );
 
-        foreach (var typeName in typeNames.OrderBy(static n => n, StringComparer.Ordinal))
+        var ordered = typeNames.OrderBy(static n => n, StringComparer.Ordinal).ToArray();
+        foreach (var typeName in ordered)
         {
             _ = source
                 .Append("            _ = configurationBuilder.Properties<")
@@ -82,12 +95,85 @@ internal static class EfCoreConventionSourceBuilder
                 .Append(">().HaveConversion<")
                 .Append(typeName)
                 .Append(".EfCoreValueConverter>();\n");
+            foreach (var collection in CollectionShapes)
+            {
+                _ = source
+                    .Append("            _ = configurationBuilder.Properties<")
+                    .Append(string.Format(CultureInfo.InvariantCulture, collection, typeName))
+                    .Append(">();\n");
+            }
+        }
+
+        _ = source.Append(
+            """
+                        configurationBuilder.Conventions.Add(static _ => new CollectionConvention());
+                        return configurationBuilder;
+                    }
+
+                    // Without this, EF Core cannot tell that a collection of IDs is a collection of mapped values and takes
+                    // the property for a navigation. The shapes are registered as properties above, the element is mapped here.
+                    private sealed class CollectionConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IPropertyAddedConvention
+                    {
+                        public void ProcessPropertyAdded(
+                            global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionPropertyBuilder propertyBuilder,
+                            global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IConventionContext<global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionPropertyBuilder> context
+                        )
+                        {
+                            var type = propertyBuilder.Metadata.ClrType;
+                            var element = type.IsArray ? type.GetElementType() : IsCollectionShape(type) ? type.GetGenericArguments()[0] : null;
+                            global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter = null;
+
+            """
+        );
+
+        var keyword = "if";
+        foreach (var typeName in ordered)
+        {
+            _ = source
+                .Append("                ")
+                .Append(keyword)
+                .Append(" (element == typeof(")
+                .Append(typeName)
+                .Append("))\n                {\n                    converter = new ")
+                .Append(typeName)
+                .Append(".EfCoreValueConverter();\n                }\n");
+            keyword = "else if";
         }
 
         return source
             .Append(
                 """
-                            return configurationBuilder;
+                                if (converter is null)
+                                {
+                                    return;
+                                }
+
+                                // EF Core 11 creates the element type with the primitive collection and obsoletes SetElementType,
+                                // which no longer creates one. EF Core 10 and earlier still need it.
+                #pragma warning disable CS0618
+                                if (propertyBuilder.Metadata.GetElementType() is null)
+                                {
+                                    _ = propertyBuilder.Metadata.SetElementType(element!);
+                                }
+                #pragma warning restore CS0618
+
+                                _ = propertyBuilder.Metadata.GetElementType()?.SetValueConverter(converter);
+                            }
+
+                            private static bool IsCollectionShape(global::System.Type type)
+                            {
+                                if (!type.IsGenericType)
+                                {
+                                    return false;
+                                }
+
+                                var definition = type.GetGenericTypeDefinition();
+                                return definition == typeof(global::System.Collections.Generic.List<>)
+                                    || definition == typeof(global::System.Collections.Generic.IList<>)
+                                    || definition == typeof(global::System.Collections.Generic.ICollection<>)
+                                    || definition == typeof(global::System.Collections.Generic.IReadOnlyList<>)
+                                    || definition == typeof(global::System.Collections.Generic.IReadOnlyCollection<>);
+                            }
                         }
                     }
                 }

@@ -42,14 +42,28 @@ internal sealed class IdGenerator : IIncrementalGenerator
             DeclarationDiagnostics.ReportAssemblyIntegrations(output, settings)
         );
 
+        // Diagnostics need the source locations, but produce no source. They run again whenever an ID shifts.
         context.RegisterSourceOutput(declarations.Combine(integrations), static (output, pair) =>
         {
             var (declaration, settings) = pair;
-            var integrationsToGenerate = settings.Resolve(declaration);
             if (!DeclarationDiagnostics.Report(output, declaration))
             {
                 // Only otherwise valid IDs get follow-up diagnostics about their IdSupport attributes.
                 DeclarationDiagnostics.ReportIntegrations(output, declaration, settings);
+            }
+        });
+
+        // Generation works on a location-free model, so it stays unchanged when an edit only moves the ID.
+        var generationModels = declarations
+            .Select(static (declaration, _) => declaration.WithoutLocations())
+            .WithTrackingName(TrackingNames.GenerationModels);
+
+        context.RegisterSourceOutput(generationModels.Combine(integrations), static (output, pair) =>
+        {
+            var (declaration, settings) = pair;
+            var integrationsToGenerate = settings.Resolve(declaration);
+            if (EfCoreConventionSourceBuilder.IsValid(declaration))
+            {
                 output.AddSource(GeneratedSource.GetHintName(declaration, "Id"), IdSourceBuilder.Build(declaration));
                 // A nested type of the same name declared by the user wins; the convention extension then refers to it.
                 if (

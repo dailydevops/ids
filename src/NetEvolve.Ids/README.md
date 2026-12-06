@@ -162,6 +162,28 @@ public class ShopContext : DbContext
 The converter maps an ID to its raw value, except `Ulid`: it is stored as 16-byte big-endian binary. The bytes start with
 the timestamp, so the binary order in the database is the chronological order.
 
+#### Collections of IDs
+
+A property of type `List<OrderId>`, `OrderId[]`, `IList<OrderId>`, `ICollection<OrderId>`, `IReadOnlyList<OrderId>` or
+`IReadOnlyCollection<OrderId>` is mapped like the collection of the raw type: as a primitive collection of the raw
+values, so no `PrimitiveCollection(...).ElementType().HasConversion(...)` is needed. The database provider must support
+primitive collections.
+
+```csharp
+using System.Collections.Generic;
+using NetEvolve.Ids;
+
+[Id<System.Guid>]
+public partial struct OrderId;
+
+public class Basket
+{
+    public int Id { get; set; }
+
+    public List<OrderId> Orders { get; set; } = [];
+}
+```
+
 #### Database-generated integer ID keys
 
 `Configure{Assembly}Ids` only registers the generated value converters. It does not change value generation.
