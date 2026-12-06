@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Builders;
 
 /// <summary>Renders the nested System.Text.Json converter of an ID from its model.</summary>
 internal static class SystemTextJsonSourceBuilder

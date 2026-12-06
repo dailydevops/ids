@@ -2,6 +2,7 @@ namespace NetEvolve.Ids;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using NetEvolve.Ids.Builders;
 
 /// <summary>
 /// Entry point of the source generator for strongly typed IDs.
