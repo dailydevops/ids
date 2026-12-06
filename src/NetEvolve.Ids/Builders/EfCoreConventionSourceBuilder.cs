@@ -143,10 +143,21 @@ internal static class EfCoreConventionSourceBuilder
         return source
             .Append(
                 """
-                                if (converter is not null && propertyBuilder.Metadata.SetElementType(element!) is not null)
+                                if (converter is null)
                                 {
-                                    _ = propertyBuilder.Metadata.GetElementType()!.SetValueConverter(converter);
+                                    return;
                                 }
+
+                                // EF Core 11 creates the element type with the primitive collection and obsoletes SetElementType,
+                                // which no longer creates one. EF Core 10 and earlier still need it.
+                #pragma warning disable CS0618
+                                if (propertyBuilder.Metadata.GetElementType() is null)
+                                {
+                                    _ = propertyBuilder.Metadata.SetElementType(element!);
+                                }
+                #pragma warning restore CS0618
+
+                                _ = propertyBuilder.Metadata.GetElementType()?.SetValueConverter(converter);
                             }
 
                             private static bool IsCollectionShape(global::System.Type type)
