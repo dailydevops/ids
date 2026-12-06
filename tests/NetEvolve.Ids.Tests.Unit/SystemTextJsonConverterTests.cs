@@ -99,6 +99,7 @@ public class SystemTextJsonConverterTests
 
     [Test]
     [Arguments("int", "42")]
+    [Arguments("long", "42L")]
     [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
     public async Task Json_AllocatesNoMoreThanTheRawValue(
         string backing,
