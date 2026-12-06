@@ -79,7 +79,9 @@ internal static class OpenApiSchemaSourceBuilder
                                 throw new global::System.ArgumentNullException(nameof(options));
                             }
 
-                            var createSchemaReferenceId = options.CreateSchemaReferenceId;
+                            var createSchemaReferenceId =
+                                options.CreateSchemaReferenceId
+                                ?? global::Microsoft.AspNetCore.OpenApi.OpenApiOptions.CreateDefaultSchemaReferenceId;
                             options.CreateSchemaReferenceId = typeInfo =>
                                 GetRawType(typeInfo.Type) is null ? createSchemaReferenceId(typeInfo) : null;
                             return options.AddSchemaTransformer(new IdSchemaTransformer());

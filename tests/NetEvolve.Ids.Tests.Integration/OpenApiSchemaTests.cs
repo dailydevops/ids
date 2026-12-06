@@ -62,12 +62,43 @@ public class OpenApiSchemaTests
         _ = await Assert.That(names.Where(n => n.Contains("BoundId", StringComparison.Ordinal))).IsEmpty();
     }
 
-    private static async Task<JsonNode> GetDocumentAsync(CancellationToken cancellationToken)
+    [Test]
+    public async Task Components_WhenCreateSchemaReferenceIdIsNull_KeepTheDefaultReferenceOfNonIdTypes(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var document = await GetDocumentAsync(
+            options =>
+            {
+                options.CreateSchemaReferenceId = null!;
+                ConfigureIds(options);
+            },
+            cancellationToken
+        );
+
+        var names = document["components"]!["schemas"]!.AsObject().Select(p => p.Key).ToList();
+        var reference = document["paths"]!["/route/{intId}/{rawInt}"]!["get"]!["responses"]!["200"]!["content"]![
+            "application/json"
+        ]!["schema"]!["$ref"]!;
+
+        _ = await Assert.That(names).Contains("Payload");
+        _ = await Assert.That(names.Where(n => n.Contains("BoundId", StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert.That((string)reference!).IsEqualTo("#/components/schemas/Payload");
+    }
+
+    private static Task<JsonNode> GetDocumentAsync(CancellationToken cancellationToken) =>
+        GetDocumentAsync(ConfigureIds, cancellationToken);
+
+    private static async Task<JsonNode> GetDocumentAsync(
+        Action<OpenApiOptions> configure,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var builder = WebApplication.CreateSlimBuilder();
         _ = builder.WebHost.UseUrls("http://127.0.0.1:0");
-        _ = builder.Services.AddOpenApi(ConfigureIds);
+        _ = builder.Services.AddOpenApi(configure);
         await using var app = builder.Build();
         _ = app.MapOpenApi();
         _ = app.MapGet("/route/{intId}/{rawInt}", (IntBoundId intId, int rawInt) => Payload.Empty);
