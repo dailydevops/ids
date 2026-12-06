@@ -19,8 +19,11 @@ internal static class EfCoreConventionSourceBuilder
     )
     {
         var typeNames = declarations
-            .Where(static declaration => IsValid(declaration))
-            .Select(static (declaration, _) => GetTypeName(declaration))
+            .Combine(integrations)
+            .Where(static pair =>
+                IsValid(pair.Left) && pair.Right.Resolve(pair.Left).HasFlag(Integrations.EntityFramework)
+            )
+            .Select(static (pair, _) => GetTypeName(pair.Left))
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(
@@ -34,9 +37,9 @@ internal static class EfCoreConventionSourceBuilder
 
         context.RegisterSourceOutput(conventions, static (output, pair) =>
         {
-            var ((names, identifier), settings) = pair;
-            // An empty identifier yields ConfigureIds.
-            if (names.IsDefaultOrEmpty || !settings.Enabled.HasFlag(Integrations.EntityFramework))
+            var ((names, identifier), _) = pair;
+            // An empty identifier yields ConfigureIds. Only IDs with EF Core resolved are in names.
+            if (names.IsDefaultOrEmpty)
             {
                 return;
             }

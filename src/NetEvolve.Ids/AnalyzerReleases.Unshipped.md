@@ -12,3 +12,5 @@ NEID0004 | Usage | Error | Containing type of an ID must be partial
 NEID0005 | Usage | Error | ID attribute must be applied once
 NEID0006 | Usage | Warning | ID must not be created without a value
 NEID0007 | Usage | Error | ID type must be public or internal
+NEID0008 | Usage | Warning | Integration attribute is redundant
+NEID0009 | Usage | Error | Integration library is not referenced

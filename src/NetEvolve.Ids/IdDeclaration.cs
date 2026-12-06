@@ -18,6 +18,7 @@ using Microsoft.CodeAnalysis;
 /// <param name="DeclaredMembers">Signature keys of the members the user declared explicitly, without compiler-generated ones: <c>M:name(parameter types)</c> for methods, constructors and operators, <c>N:name</c> for everything else.</param>
 /// <param name="Location">Location of the type identifier.</param>
 /// <param name="DuplicateAttributeLocations">Locations of every further <c>[Id&lt;T&gt;]</c> after the first on the same type.</param>
+/// <param name="ExplicitIntegrations">Integrations requested through <c>[IdSupport…]</c> attributes.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -30,5 +31,6 @@ internal sealed record IdDeclaration(
     string BackingType,
     EquatableArray<string> DeclaredMembers,
     SourceLocation Location,
-    EquatableArray<SourceLocation> DuplicateAttributeLocations
+    EquatableArray<SourceLocation> DuplicateAttributeLocations,
+    EquatableArray<ExplicitIntegration> ExplicitIntegrations
 );
