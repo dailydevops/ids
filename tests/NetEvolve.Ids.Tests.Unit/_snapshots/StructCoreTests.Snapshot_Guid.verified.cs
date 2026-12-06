@@ -19,6 +19,8 @@ namespace Shop.Orders
 
         public bool IsEmpty => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.Equals(_value, default);
 
+        public static OrderId New() => new OrderId(global::System.Guid.CreateVersion7());
+
         public bool Equals(OrderId other) => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.Equals(_value, other._value);
 
         public int CompareTo(OrderId other) => _value.CompareTo(other._value);

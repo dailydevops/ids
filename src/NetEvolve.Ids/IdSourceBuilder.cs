@@ -137,6 +137,10 @@ internal static class IdSourceBuilder
         _ = Add("N:Value", $"public {type} Value => _value;");
         _ = Add("N:Empty", $"public static {name} Empty => default;");
         _ = Add("N:IsEmpty", $"public bool IsEmpty => {isEmpty};");
+        if (type == "global::System.Guid")
+        {
+            _ = Add(Key("New"), $"public static {name} New() => new {name}(global::System.Guid.CreateVersion7());");
+        }
         _ = Add(Key("Equals", "@self"), $"public bool Equals({name} other) => {equals};");
         _ = Add(Key("CompareTo", "@self"), $"public int CompareTo({name} other) => _value.CompareTo(other._value);");
         _ = Add(
