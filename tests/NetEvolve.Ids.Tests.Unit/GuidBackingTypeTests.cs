@@ -22,6 +22,23 @@ public class GuidBackingTypeTests
     }
 
     [Test]
+    public async Task New_ValuesFromOneBurstAreInOrder(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = Load("[Id<System.Guid>] public partial struct OrderId;", cancellationToken);
+        var create = id.GetMethod("New", Type.EmptyTypes)!;
+        var value = id.GetProperty("Value")!;
+
+        var created = new List<Guid>();
+        foreach (var _ in Enumerable.Range(0, 1000))
+        {
+            created.Add((Guid)value.GetValue(create.Invoke(null, null))!);
+        }
+
+        _ = await Assert.That(created).IsInOrder();
+    }
+
+    [Test]
     public async Task Empty_MapsToGuidEmpty(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
