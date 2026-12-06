@@ -27,7 +27,7 @@ internal static class SystemTextJsonRegistrationSourceBuilder
                 && !pair.Left.HasJsonConverterAttribute
                 && pair.Right.Resolve(pair.Left).HasFlag(Integrations.SystemTextJson)
             )
-            .Select(static (pair, _) => EfCoreConventionSourceBuilder.GetTypeName(pair.Left))
+            .Select(static (pair, _) => GeneratedSource.GetTypeName(pair.Left))
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(

@@ -54,6 +54,33 @@ internal static class GeneratedSource
         return source.ToString();
     }
 
+    /// <summary>
+    /// Hint name of a per-ID source file, for example <c>Shop.Outer.OrderId.EfCore.g.cs</c>: a dotted path can only name
+    /// one entity (namespace or type), and the suffix keeps it apart from the other generated files of the same ID.
+    /// </summary>
+    internal static string GetHintName(IdDeclaration declaration, string suffix) =>
+        GetQualifiedName(declaration).Append('.').Append(suffix).Append(".g.cs").ToString();
+
+    /// <summary>Fully qualified type name of the ID, for example <c>global::Shop.Outer.OrderId</c>.</summary>
+    internal static string GetTypeName(IdDeclaration declaration) =>
+        GetQualifiedName(declaration).Insert(0, "global::").ToString();
+
+    private static StringBuilder GetQualifiedName(IdDeclaration declaration)
+    {
+        var name = new StringBuilder();
+        if (declaration.Namespace is not null)
+        {
+            _ = name.Append(declaration.Namespace).Append('.');
+        }
+
+        foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
+        {
+            _ = name.Append(containingType.Name).Append('.');
+        }
+
+        return name.Append(declaration.Name);
+    }
+
     internal static string GetAccessibility(Accessibility accessibility) =>
         accessibility switch
         {
