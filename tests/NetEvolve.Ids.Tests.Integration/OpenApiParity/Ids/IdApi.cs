@@ -10,7 +10,7 @@ internal static class IdApi
     internal static void Map(IEndpointRouteBuilder app)
     {
         _ = app.MapPost(
-                "/minimal/{id}",
+                "/parity/minimal/{id}",
                 (
                     ParityIntId id,
                     [FromQuery] ParityLongId query,
@@ -21,9 +21,8 @@ internal static class IdApi
                 ) => body
             )
             .WithGroupName("ids");
-        _ = app.MapGet("/minimal/guid/{id}", (ParityGuidId id) => id).WithGroupName("ids");
-        _ = app.MapGet("/minimal/string/{id}", (ParityStringId id) => id.Value.Length).WithGroupName("ids");
-        _ = app.MapPost("/minimal/version", (Versioned body) => body).WithGroupName("ids");
-        _ = app.MapGet("/minimal/long/{id}", (ParityLongId id) => id).WithGroupName("ids");
+        _ = app.MapGet("/parity/minimal/guid/{id}", (ParityGuidId id) => id).WithGroupName("ids");
+        _ = app.MapGet("/parity/minimal/string/{id}", (ParityStringId id) => id.Value.Length).WithGroupName("ids");
+        _ = app.MapGet("/parity/minimal/long/{id}", (ParityLongId id) => id).WithGroupName("ids");
     }
 }

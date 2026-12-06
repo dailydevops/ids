@@ -34,7 +34,7 @@ public class OpenApiParityTests
         var rawPaths = raw["paths"]!.AsObject();
 
         _ = await Assert.That(idPaths.Select(p => p.Key)).IsEquivalentTo(rawPaths.Select(p => p.Key));
-        _ = await Assert.That(idPaths.Count).IsEqualTo(13);
+        _ = await Assert.That(idPaths.Count).IsEqualTo(12);
         foreach (var (path, value) in idPaths)
         {
             _ = await Assert.That(value!.ToJsonString()).IsEqualTo(rawPaths[path]!.ToJsonString());

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
 [ApiExplorerSettings(GroupName = "ids")]
-[Route("mvc")]
+[Route("parity/mvc")]
 public sealed class MvcController : ControllerBase
 {
     [HttpGet("route/{id}")]
