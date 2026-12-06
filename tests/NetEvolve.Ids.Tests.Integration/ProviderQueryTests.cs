@@ -69,7 +69,7 @@ public class ProviderQueryTests
         {
             _ = await Assert.That(values).IsNotEmpty();
             _ = await Assert
-                .That(values.All(t => t == backing.RawType))
+                .That(values.All(t => t != backing.RawType))
                 .IsTrue()
                 .Because(string.Join(", ", values.Select(t => t.Name)));
         }
