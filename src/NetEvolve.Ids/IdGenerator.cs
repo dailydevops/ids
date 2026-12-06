@@ -42,10 +42,11 @@ internal sealed class IdGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(declarations.Combine(integrations), static (output, pair) =>
         {
             var (declaration, settings) = pair;
-            DeclarationDiagnostics.ReportIntegrations(output, declaration, settings);
             var integrationsToGenerate = settings.Resolve(declaration);
             if (!DeclarationDiagnostics.Report(output, declaration))
             {
+                // Only otherwise valid IDs get follow-up diagnostics about their IdSupport attributes.
+                DeclarationDiagnostics.ReportIntegrations(output, declaration, settings);
                 output.AddSource(IdSourceBuilder.GetHintName(declaration), IdSourceBuilder.Build(declaration));
                 if (integrationsToGenerate.HasFlag(Integrations.EntityFramework))
                 {
