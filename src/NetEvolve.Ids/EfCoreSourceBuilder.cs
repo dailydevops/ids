@@ -66,18 +66,20 @@ internal static class EfCoreSourceBuilder
         var name = declaration.Name;
         var type = declaration.BackingType;
         var accessibility = GetAccessibility(declaration.Accessibility);
-        var members = $$"""
-            {{accessibility}}readonly partial struct {{name}}
-            {
-                /// <summary>Maps <see cref="{{name}}"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
-                {{accessibility}}sealed class EfCoreValueConverter
-                    : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<{{name}}, {{type}}>
+        var members = declaration.BackingIsUlid
+            ? BuildUlid(name, accessibility)
+            : $$"""
+                {{accessibility}}readonly partial struct {{name}}
                 {
-                    public EfCoreValueConverter()
-                        : base(id => ({{type}})id, value => ({{name}})value) { }
+                    /// <summary>Maps <see cref="{{name}}"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
+                    {{accessibility}}sealed class EfCoreValueConverter
+                        : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<{{name}}, {{type}}>
+                    {
+                        public EfCoreValueConverter()
+                            : base(id => ({{type}})id, value => ({{name}})value) { }
+                    }
                 }
-            }
-            """;
+                """;
 
         var prefix = new string(' ', indent * 4);
         foreach (var line in members.Split('\n'))
@@ -85,6 +87,23 @@ internal static class EfCoreSourceBuilder
             _ = source.Append(line.Length == 0 ? line : prefix + line).Append('\n');
         }
     }
+
+    // Ulid has no provider mapping. Its bytes are big-endian and start with the timestamp, so binary ordering is chronological.
+    // The span overload of Ulid.New cannot appear in an expression tree, hence the static helper.
+    private static string BuildUlid(string name, string accessibility) => $$"""
+        {{accessibility}}readonly partial struct {{name}}
+        {
+            /// <summary>Maps <see cref="{{name}}"/> to the 16 bytes of its ULID, which sort chronologically in the database.</summary>
+            {{accessibility}}sealed class EfCoreValueConverter
+                : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<{{name}}, byte[]>
+            {
+                public EfCoreValueConverter()
+                    : base(id => ((global::ByteAether.Ulid.Ulid)id).ToByteArray(), value => FromBytes(value)) { }
+
+                private static {{name}} FromBytes(byte[] value) => new {{name}}(global::ByteAether.Ulid.Ulid.New(value));
+            }
+        }
+        """;
 
     private static string GetAccessibility(Accessibility accessibility) =>
         accessibility switch

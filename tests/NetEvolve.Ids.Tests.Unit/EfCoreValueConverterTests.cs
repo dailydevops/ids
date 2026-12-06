@@ -229,6 +229,119 @@ public class EfCoreValueConverterTests
         _ = await Assert.That(result).IsEqualTo("1|2|1>1,2>1|1>1,2>1,3>2");
     }
 
+    [Test]
+    public async Task Converter_Ulid_MapsToSixteenByteBlob(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            UlidContext + "namespace Shop { public static class Probe { public static string Run() => \"\"; } }",
+            cancellationToken
+        );
+        using var context = (DbContext)Activator.CreateInstance(assembly.GetType("Shop.Ctx", throwOnError: true)!)!;
+
+        var property = context
+            .Model.FindEntityType(assembly.GetType("Shop.Order", throwOnError: true)!)!
+            .FindProperty("Id")!;
+
+        _ = await Assert.That(property.GetValueConverter()!.ProviderClrType).IsEqualTo(typeof(byte[]));
+        _ = await Assert.That(property.GetColumnType()).IsEqualTo("BLOB");
+    }
+
+    [Test]
+    public async Task Converter_Ulid_RoundTripsAndStoresSixteenBytes(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            UlidContext
+                + """
+                namespace Shop
+                {
+                    public static class Probe
+                    {
+                        public static string Run()
+                        {
+                            using var context = new Ctx();
+                            context.Database.OpenConnection();
+                            context.Database.EnsureCreated();
+                            var id = OrderId.New();
+                            context.Orders.Add(new Order { Id = id });
+                            context.SaveChanges();
+                            var loaded = context.Orders.AsNoTracking().Single(o => o.Id == id).Id;
+                            using var command = context.Database.GetDbConnection().CreateCommand();
+                            command.CommandText = "SELECT length(Id) FROM Orders";
+                            return $"{loaded == id}|{command.ExecuteScalar()}";
+                        }
+                    }
+                }
+                """,
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("True|16");
+    }
+
+    [Test]
+    public async Task Converter_Ulid_OrderByFollowsTheTimestamp(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        // 255 and 256 differ in two timestamp bytes: a little-endian layout would sort them the wrong way round.
+        var assembly = Load(
+            UlidContext
+                + """
+                namespace Shop
+                {
+                    public static class Probe
+                    {
+                        public static string Run()
+                        {
+                            using var context = new Ctx();
+                            context.Database.OpenConnection();
+                            context.Database.EnsureCreated();
+                            var times = new long[] { 70_000, 255, 1_700_000_000_000, 256, 65_536, 1 };
+                            foreach (var time in times)
+                            {
+                                context.Orders.Add(new Order { Id = new OrderId(ByteAether.Ulid.Ulid.New(time, new byte[10])) });
+                            }
+
+                            context.SaveChanges();
+                            return string.Join(
+                                ",",
+                                context.Orders.OrderBy(o => o.Id).AsEnumerable().Select(o => ((ByteAether.Ulid.Ulid)o.Id).Time.ToUnixTimeMilliseconds())
+                            );
+                        }
+                    }
+                }
+                """,
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("1,255,256,65536,70000,1700000000000");
+    }
+
+    private const string UlidContext = """
+        using System.Linq;
+        using Microsoft.EntityFrameworkCore;
+        using NetEvolve.Ids;
+        namespace Shop
+        {
+            [Id<ByteAether.Ulid.Ulid>] public partial struct OrderId;
+            public class Order { public OrderId Id { get; set; } }
+            public class Ctx : DbContext
+            {
+                public DbSet<Order> Orders => Set<Order>();
+                protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseSqlite("Data Source=:memory:");
+                protected override void OnModelCreating(ModelBuilder builder) =>
+                    builder.Entity<Order>().Property(o => o.Id).ValueGeneratedNever()
+                        .HasConversion(new OrderId.EfCoreValueConverter());
+            }
+        }
+
+        """;
+
     private static async Task Snapshot(string declaration, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -270,7 +383,7 @@ public class EfCoreValueConverterTests
         var compilation = GeneratorHarness.CreateCompilation(
             "Consumer" + Guid.NewGuid().ToString("N"),
             source,
-            EfCoreReferences(),
+            [.. EfCoreReferences(), MetadataReference.CreateFromFile(typeof(ByteAether.Ulid.Ulid).Assembly.Location)],
             cancellationToken
         );
         var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
