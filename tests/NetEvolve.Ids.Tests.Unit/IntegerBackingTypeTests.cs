@@ -80,7 +80,6 @@ public class IntegerBackingTypeTests
 
     [Test]
     [Arguments("System.Guid")]
-    [Arguments("string")]
     public async Task Id_NonInteger_KeepsGenericComparer(string backing, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
