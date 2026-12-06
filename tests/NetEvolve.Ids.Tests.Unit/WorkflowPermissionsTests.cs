@@ -1,4 +1,4 @@
-﻿namespace NetEvolve.Ids.Tests.Unit;
+namespace NetEvolve.Ids.Tests.Unit;
 
 public class WorkflowPermissionsTests
 {
@@ -10,7 +10,10 @@ public class WorkflowPermissionsTests
 
         var start = Array.IndexOf(lines, "permissions:");
         _ = await Assert.That(start).IsGreaterThanOrEqualTo(0);
-        var block = lines.Skip(start + 1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim());
+        var block = lines
+            .Skip(start + 1)
+            .TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal))
+            .Select(line => line.Trim());
 
         _ = await Assert.That(block).IsEquivalentTo(["contents: read"]);
     }
@@ -30,8 +33,12 @@ public class WorkflowPermissionsTests
         _ = await Assert.That(jobStarts).IsNotEmpty();
         foreach (var start in jobStarts)
         {
-            var body = jobs.Skip(start + 1).TakeWhile(line => line.Length == 0 || line.StartsWith("    ", StringComparison.Ordinal));
-            _ = await Assert.That(body).Contains("    permissions:").Because($"job '{jobs[start].Trim()}' must declare its permissions");
+            var body = jobs.Skip(start + 1)
+                .TakeWhile(line => line.Length == 0 || line.StartsWith("    ", StringComparison.Ordinal));
+            _ = await Assert
+                .That(body)
+                .Contains("    permissions:")
+                .Because($"job '{jobs[start].Trim()}' must declare its permissions");
         }
     }
 
