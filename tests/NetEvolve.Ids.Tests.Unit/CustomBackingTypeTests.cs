@@ -112,6 +112,35 @@ public class CustomBackingTypeTests
     }
 
     [Test]
+    public async Task Id_WithCustomValueType_JsonNull_ThrowsJsonExceptionOrMapsNullableToNull(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = LoadAssembly(
+                """
+                using System.Text.Json;
+                [Id<Revision>] public partial struct ReleaseId;
+                public static class Probe
+                {
+                    public static string Null()
+                    {
+                        try { _ = JsonSerializer.Deserialize<ReleaseId>("null"); return "none"; }
+                        catch (Exception exception) { return exception.GetType().Name; }
+                    }
+
+                    public static bool NullableNull() => JsonSerializer.Deserialize<ReleaseId?>("null") is null;
+                }
+                """,
+                cancellationToken
+            )
+            .GetType("Probe", throwOnError: true)!;
+
+        _ = await Assert.That(probe.GetMethod("Null")!.Invoke(null, null)).IsEqualTo("JsonException");
+        _ = await Assert.That((bool)probe.GetMethod("NullableNull")!.Invoke(null, null)!).IsTrue();
+    }
+
+    [Test]
     public async Task Id_WithCustomValueTypeWithoutUtf8Support_DoesNotImplementUtf8Interfaces(
         CancellationToken cancellationToken
     )

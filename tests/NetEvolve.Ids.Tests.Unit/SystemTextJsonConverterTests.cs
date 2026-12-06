@@ -118,6 +118,28 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [Arguments("int", "42")]
+    [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
+    [Arguments("string", "\"abc\"")]
+    public async Task Json_NullIntoNonNullableId_ThrowsJsonException(
+        string backing,
+        string value,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = LoadProbe(backing, value, cancellationToken);
+
+        var exceptions = (string[])probe.GetMethod("NullExceptions")!.Invoke(null, null)!;
+
+        // [top level, property, collection element]
+        _ = await Assert.That(string.Join(",", exceptions)).IsEqualTo("JsonException,JsonException,JsonException");
+
+        // A nullable ID keeps mapping null to null.
+        _ = await Assert.That((bool)probe.GetMethod("RoundTrip")!.Invoke(null, null)!).IsTrue();
+    }
+
+    [Test]
     public async Task Converter_UserDeclaredNestedType_Wins(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -212,7 +234,7 @@ public class SystemTextJsonConverterTests
             {
                 [Id<{{backing}}>] public partial struct OrderId;
                 public sealed class Holder { public OrderId Id { get; set; } public OrderId? Parent { get; set; } }
-                public sealed class RawHolder { public {{backing}} Id { get; set; } public {{backing}}? Parent { get; set; } }
+                public sealed class RawHolder { public {{backing}} Id { get; set; } = default!; public {{backing}}? Parent { get; set; } }
                 public static class Probe
                 {
                     private static string J<T>(T value) => JsonSerializer.Serialize(value);
@@ -232,6 +254,19 @@ public class SystemTextJsonConverterTests
                             [J(new Holder { Id = id, Parent = id }), J(new RawHolder { Id = raw, Parent = raw })],
                             [J(new Holder { Id = id }), J(new RawHolder { Id = raw })],
                         ];
+                    }
+
+                    public static string[] NullExceptions() =>
+                    [
+                        Catch(() => JsonSerializer.Deserialize<OrderId>("null")),
+                        Catch(() => JsonSerializer.Deserialize<Holder>("{\"Id\":null}")),
+                        Catch(() => JsonSerializer.Deserialize<List<OrderId>>("[null]")),
+                    ];
+
+                    private static string Catch(Action action)
+                    {
+                        try { action(); return "none"; }
+                        catch (Exception exception) { return exception.GetType().Name; }
                     }
 
                     public static bool RoundTrip()
