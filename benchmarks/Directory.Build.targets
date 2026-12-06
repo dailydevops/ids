@@ -1,0 +1,7 @@
+<Project>
+  <!-- NetEvolve.Defaults turns every non-test project into a package, set after the project file; benchmarks are never packed. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+</Project>

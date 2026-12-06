@@ -21,6 +21,11 @@
     <File Path="renovate.json" />
     <File Path="testEnvironments.json" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <File Path="benchmarks/Directory.Build.props" />
+    <File Path="benchmarks/Directory.Build.targets" />
+    <Project Path="benchmarks/NetEvolve.Ids.Benchmarks/NetEvolve.Ids.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/NetEvolve.Ids/NetEvolve.Ids.csproj" />
     <Project Path="src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" />

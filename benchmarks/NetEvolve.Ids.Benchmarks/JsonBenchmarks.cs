@@ -1,0 +1,40 @@
+namespace NetEvolve.Ids.Benchmarks;
+
+using System.Text.Json;
+
+#pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
+/// <summary>Serializes and deserializes the value, which is the full System.Text.Json round trip.</summary>
+[GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
+public class JsonBenchmarks
+#pragma warning restore CA1515
+{
+    private readonly int _int = 123456;
+    private readonly long _long = 1234567890123L;
+    private readonly Guid _guid = new("7f9619ff-8b86-d011-b42d-00c04fc964ff");
+
+    /// <summary>Measures Json with the raw int.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("Int")]
+    public int IntRaw() => JsonSerializer.Deserialize<int>(JsonSerializer.SerializeToUtf8Bytes(_int));
+
+    /// <summary>Measures Json with the generated IntId.</summary>
+    [Benchmark, BenchmarkCategory("Int")]
+    public int IntId() => JsonSerializer.Deserialize<IntId>(JsonSerializer.SerializeToUtf8Bytes(new IntId(_int))).Value;
+
+    /// <summary>Measures Json with the raw long.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("Long")]
+    public long LongRaw() => JsonSerializer.Deserialize<long>(JsonSerializer.SerializeToUtf8Bytes(_long));
+
+    /// <summary>Measures Json with the generated LongId.</summary>
+    [Benchmark, BenchmarkCategory("Long")]
+    public long LongId() =>
+        JsonSerializer.Deserialize<LongId>(JsonSerializer.SerializeToUtf8Bytes(new LongId(_long))).Value;
+
+    /// <summary>Measures Json with the raw Guid.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("Guid")]
+    public Guid GuidRaw() => JsonSerializer.Deserialize<Guid>(JsonSerializer.SerializeToUtf8Bytes(_guid));
+
+    /// <summary>Measures Json with the generated GuidId.</summary>
+    [Benchmark, BenchmarkCategory("Guid")]
+    public Guid GuidId() =>
+        JsonSerializer.Deserialize<GuidId>(JsonSerializer.SerializeToUtf8Bytes(new GuidId(_guid))).Value;
+}
