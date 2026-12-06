@@ -242,3 +242,33 @@ System.Text.Json round trip.
 |         |          |          |          |       |         |           |             |
 | LongRaw | 16.07 ns | 0.351 ns | 0.514 ns |  1.00 |    0.04 |         - |          NA |
 | LongId  | 15.43 ns | 0.337 ns | 0.449 ns |  0.96 |    0.04 |         - |          NA |
+
+### RelationalBenchmarks
+
+Relational operators `<`, `<=`, `>`, `>=` (per comparison of two neighbouring array elements). Measured on .NET 11 only, with the direct `_value` comparison the generator emits for integer-backed IDs.
+
+| Method                    | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
+|-------------------------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
+| IntRawGreaterThan         | 0.6999 ns | 0.0035 ns | 0.0029 ns | 0.6992 ns |  1.00 |    0.01 |         - |          NA |
+| IntIdGreaterThan          | 0.6807 ns | 0.0034 ns | 0.0030 ns | 0.6805 ns |  0.97 |    0.01 |         - |          NA |
+|                           |           |           |           |           |       |         |           |             |
+| IntRawGreaterThanOrEqual  | 0.7041 ns | 0.0078 ns | 0.0073 ns | 0.7010 ns |  1.00 |    0.01 |         - |          NA |
+| IntIdGreaterThanOrEqual   | 0.6857 ns | 0.0066 ns | 0.0055 ns | 0.6847 ns |  0.97 |    0.01 |         - |          NA |
+|                           |           |           |           |           |       |         |           |             |
+| IntRawLessThan            | 0.7229 ns | 0.0029 ns | 0.0024 ns | 0.7236 ns |  1.00 |    0.00 |         - |          NA |
+| IntIdLessThan             | 0.7044 ns | 0.0134 ns | 0.0118 ns | 0.7032 ns |  0.97 |    0.02 |         - |          NA |
+|                           |           |           |           |           |       |         |           |             |
+| IntRawLessThanOrEqual     | 0.7115 ns | 0.0138 ns | 0.0202 ns | 0.7062 ns |  1.00 |    0.04 |         - |          NA |
+| IntIdLessThanOrEqual      | 0.7029 ns | 0.0190 ns | 0.0501 ns | 0.6850 ns |  0.99 |    0.07 |         - |          NA |
+|                           |           |           |           |           |       |         |           |             |
+| LongRawGreaterThan        | 0.7102 ns | 0.0083 ns | 0.0070 ns | 0.7077 ns |  1.00 |    0.01 |         - |          NA |
+| LongIdGreaterThan         | 0.6839 ns | 0.0065 ns | 0.0061 ns | 0.6811 ns |  0.96 |    0.01 |         - |          NA |
+|                           |           |           |           |           |       |         |           |             |
+| LongRawGreaterThanOrEqual | 0.7009 ns | 0.0060 ns | 0.0047 ns | 0.6996 ns |  1.00 |    0.01 |         - |          NA |
+| LongIdGreaterThanOrEqual  | 0.6794 ns | 0.0035 ns | 0.0033 ns | 0.6780 ns |  0.97 |    0.01 |         - |          NA |
+|                           |           |           |           |           |       |         |           |             |
+| LongRawLessThan           | 0.7005 ns | 0.0032 ns | 0.0028 ns | 0.7000 ns |  1.00 |    0.01 |         - |          NA |
+| LongIdLessThan            | 0.6824 ns | 0.0035 ns | 0.0031 ns | 0.6826 ns |  0.97 |    0.01 |         - |          NA |
+|                           |           |           |           |           |       |         |           |             |
+| LongRawLessThanOrEqual    | 0.7001 ns | 0.0028 ns | 0.0026 ns | 0.7000 ns |  1.00 |    0.01 |         - |          NA |
+| LongIdLessThanOrEqual     | 0.6781 ns | 0.0023 ns | 0.0021 ns | 0.6786 ns |  0.97 |    0.00 |         - |          NA |
