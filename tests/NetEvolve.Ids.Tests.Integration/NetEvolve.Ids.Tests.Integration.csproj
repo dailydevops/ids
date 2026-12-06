@@ -8,6 +8,7 @@
   </ItemGroup>
   <ItemGroup Label="Minimal API binding tests">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <!-- Runs the generator on this project, so the binding tests use generated IDs. -->
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
