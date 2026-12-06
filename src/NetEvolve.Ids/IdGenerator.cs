@@ -36,8 +36,10 @@ internal sealed class IdGenerator : IIncrementalGenerator
             .WithTrackingName(TrackingNames.Integrations);
 
         // The emitters consume this step per ID. The step also runs on its own, so the detection result is
-        // available when the assembly declares no ID.
-        context.RegisterSourceOutput(integrations, static (_, _) => { });
+        // available when the assembly declares no ID. It reports the assembly-level IdSupport requests once.
+        context.RegisterSourceOutput(integrations, static (output, settings) =>
+            DeclarationDiagnostics.ReportAssemblyIntegrations(output, settings)
+        );
 
         context.RegisterSourceOutput(declarations.Combine(integrations), static (output, pair) =>
         {
