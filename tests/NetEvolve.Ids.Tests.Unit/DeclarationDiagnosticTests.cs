@@ -56,6 +56,33 @@ public class DeclarationDiagnosticTests
     }
 
     [Test]
+    [Arguments("[Id<decimal>] partial struct OrderId;")]
+    [Arguments("[NetEvolve.Ids.Id<decimal>] partial struct OrderId;")]
+    [Arguments("[global::NetEvolve.Ids.Id<decimal>] partial struct OrderId;")]
+    [Arguments("[Id<decimal>(), Obsolete] partial struct OrderId;")]
+    public async Task Declaration_UnsupportedBackingType_ReportsAtTypeArgument(
+        string declaration,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = "using System;\nusing NetEvolve.Ids;\n" + declaration;
+        var (_, driver) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation("DiagnosticTests", source, cancellationToken: cancellationToken),
+            cancellationToken
+        );
+
+        var diagnostic = driver
+            .GetRunResult()
+            .Diagnostics.Single(d => d.Id == DeclarationDiagnostics.UnsupportedBackingType.Id);
+
+        _ = await Assert
+            .That(diagnostic.Location.SourceSpan.Start)
+            .IsEqualTo(source.IndexOf("decimal", StringComparison.Ordinal));
+        _ = await Assert.That(diagnostic.Location.SourceSpan.Length).IsEqualTo("decimal".Length);
+    }
+
+    [Test]
     [Arguments("protected")]
     [Arguments("private protected")]
     [Arguments("protected internal")]

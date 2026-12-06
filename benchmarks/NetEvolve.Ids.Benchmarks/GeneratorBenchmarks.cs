@@ -7,8 +7,8 @@ using Microsoft.CodeAnalysis.CSharp;
 
 #pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
 /// <summary>
-/// Measures the incremental re-run of the generator after an edit that only shifts the position of the ID
-/// declarations (a comment line inserted above them).
+/// Measures the cold run of the generator, the incremental re-run after an edit that only shifts the position of the
+/// ID declarations (a comment line inserted above them) and the re-run after an edit in an unrelated file.
 /// </summary>
 public class GeneratorBenchmarks
 #pragma warning restore CA1515
@@ -16,7 +16,10 @@ public class GeneratorBenchmarks
     private const int DeclarationCount = 50;
 
     private GeneratorDriver _driver = null!;
+    private GeneratorDriver _cold = null!;
+    private CSharpCompilation _compilation = null!;
     private CSharpCompilation _shifted = null!;
+    private CSharpCompilation _unrelated = null!;
 
     /// <summary>Runs the generator once, so the benchmark starts from a populated cache.</summary>
     [GlobalSetup]
@@ -34,7 +37,7 @@ public class GeneratorBenchmarks
             .Select(path => MetadataReference.CreateFromFile(path));
         var compilation = CSharpCompilation.Create(
             "Synthetic",
-            [tree],
+            [tree, CSharpSyntaxTree.ParseText("class Unrelated { }")],
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
         );
@@ -46,6 +49,8 @@ public class GeneratorBenchmarks
                     .Single(type => typeof(IIncrementalGenerator).IsAssignableFrom(type)),
                 nonPublic: true
             )!;
+        _compilation = compilation;
+        _cold = CSharpGeneratorDriver.Create(generator.AsSourceGenerator());
         _driver = CSharpGeneratorDriver
             .Create(
                 [generator.AsSourceGenerator()],
@@ -55,6 +60,10 @@ public class GeneratorBenchmarks
                 )
             )
             .RunGenerators(compilation);
+        _unrelated = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees[1],
+            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }")
+        );
         _shifted = compilation.ReplaceSyntaxTree(
             tree,
             CSharpSyntaxTree.ParseText("// shifts every span below\n" + source)
@@ -78,6 +87,14 @@ public class GeneratorBenchmarks
             .Select(group => $"{group.Key}={group.Count()}");
         Console.WriteLine($"TrackedOutputSteps: {string.Join(", ", outputReasons)}");
     }
+
+    /// <summary>Measures the first run on a fresh driver, so every step is computed.</summary>
+    [Benchmark]
+    public GeneratorDriver ColdRun() => _cold.RunGenerators(_compilation);
+
+    /// <summary>Measures the incremental run after an edit in a file without IDs.</summary>
+    [Benchmark]
+    public GeneratorDriver IncrementalRerunAfterUnrelatedEdit() => _driver.RunGenerators(_unrelated);
 
     /// <summary>Measures the incremental run after the declarations only moved.</summary>
     [Benchmark]

@@ -15,17 +15,17 @@ internal static class EfCoreConventionSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<IdDeclaration> declarations,
-        IncrementalValueProvider<IntegrationSettings> integrations
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
     )
     {
-        var typeNames = declarations
-            .Combine(integrations)
-            .Where(static pair =>
-                IsValid(pair.Left) && pair.Right.Resolve(pair.Left).HasFlag(Integrations.EntityFramework)
-            )
+        var typeNames = resolvedModels
+            .Where(static resolved => resolved.IsValid && resolved.Integrations.HasFlag(Integrations.EntityFramework))
             .Select(
-                static (pair, _) => new ConventionId(GeneratedSource.GetTypeName(pair.Left), GeneratesValue(pair.Left))
+                static (resolved, _) =>
+                    new ConventionId(
+                        GeneratedSource.GetTypeName(resolved.Declaration),
+                        GeneratesValue(resolved.Declaration)
+                    )
             )
             .Collect();
 
@@ -33,14 +33,11 @@ internal static class EfCoreConventionSourceBuilder
             static (compilation, _) => ToIdentifier(compilation.AssemblyName)
         );
 
-        var conventions = typeNames
-            .Combine(assemblyName)
-            .Combine(integrations)
-            .WithTrackingName(TrackingNames.Conventions);
+        var conventions = typeNames.Combine(assemblyName).WithTrackingName(TrackingNames.Conventions);
 
         context.RegisterSourceOutput(conventions, static (output, pair) =>
         {
-            var ((names, identifier), _) = pair;
+            var (names, identifier) = pair;
             // An empty identifier yields ConfigureIds. Only IDs with EF Core resolved are in names.
             if (names.IsDefaultOrEmpty)
             {

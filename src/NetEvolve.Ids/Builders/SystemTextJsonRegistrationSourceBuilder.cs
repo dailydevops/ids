@@ -15,19 +15,17 @@ internal static class SystemTextJsonRegistrationSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<IdDeclaration> declarations,
-        IncrementalValueProvider<IntegrationSettings> integrations
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
     )
     {
-        var typeNames = declarations
-            .Combine(integrations)
-            .Where(static pair =>
-                EfCoreConventionSourceBuilder.IsValid(pair.Left)
+        var typeNames = resolvedModels
+            .Where(static resolved =>
+                resolved.IsValid
                 // A converter attribute the user applied wins; registering ours in the options would override it.
-                && !pair.Left.HasJsonConverterAttribute
-                && pair.Right.Resolve(pair.Left).HasFlag(Integrations.SystemTextJson)
+                && !resolved.Declaration.HasJsonConverterAttribute
+                && resolved.Integrations.HasFlag(Integrations.SystemTextJson)
             )
-            .Select(static (pair, _) => GeneratedSource.GetTypeName(pair.Left))
+            .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(
