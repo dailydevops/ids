@@ -24,7 +24,7 @@
   <ItemGroup Label="Database providers for the integration tests, matching the target framework">
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" Condition=" '$(TargetFramework)' == 'net10.0' " />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net10.0' " />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" Condition=" '$(TargetFramework)' == 'net10.0' " />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup Label="ASP.NET Core OpenAPI, matching the target framework">
