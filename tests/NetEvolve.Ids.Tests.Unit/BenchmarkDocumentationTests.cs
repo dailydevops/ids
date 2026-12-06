@@ -5,6 +5,7 @@ public class BenchmarkDocumentationTests
     [Test]
     public async Task EveryBenchmarkClass_IsListedInBenchmarkPage(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var root = FindRepositoryRoot();
         var page = Path.Combine(root, "docs", "benchmarks.md");
         _ = await Assert.That(File.Exists(page)).IsTrue();
