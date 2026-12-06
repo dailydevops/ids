@@ -277,7 +277,7 @@ Relational operators `<`, `<=`, `>`, `>=` (per comparison of two neighbouring ar
 
 ### IdHashBenchmarks
 
-`GetHashCode()` and `HashSet<T>.Contains` for Guid- and Ulid-backed IDs, per operation over an array of 1024 synthetic values. Measured on .NET 11 only, with the direct `_value.GetHashCode()` the generator emits for all non-string IDs. Mean of three runs, interleaved with the previous generator output; see the pull request for the before and after figures.
+`GetHashCode()` and `HashSet<T>.Contains` for Guid- and Ulid-backed IDs, per operation over an array of 1024 synthetic values. Measured on .NET 11 only, with the direct `_value.GetHashCode()` the generator emits for all non-string IDs. Mean of three runs, interleaved with the previous generator output; the before and after figures are in pull request #182.
 
 | Method          | Mean      | Ratio | Allocated |
 |---------------- |----------:|------:|----------:|
