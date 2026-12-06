@@ -43,3 +43,10 @@ A System.Text.Json round trip of an ID allocates exactly as much as the raw valu
 JSON. It takes about 3-4 % longer (a few nanoseconds). That remainder comes from the wrapper that
 System.Text.Json puts around every custom converter, which built-in types do not go through. The generated
 converter itself delegates straight to the framework converter of the backing type. The overhead is accepted.
+
+## Parse performance (Guid)
+
+Parsing a `Guid`-backed ID takes about 36 ns against about 25.5 ns for `Guid.Parse` (about 1.4x) and allocates
+nothing on either side. That remainder comes from tiered PGO in the JIT, not from the generated code: with
+`DOTNET_TieredPGO=0` the ratio is 0.98x, with `DOTNET_TieredCompilation=0` it is 1.03x. The overhead is accepted.
+Forcing the difference away with `[MethodImpl(MethodImplOptions.NoInlining)]` was measured (1.03x) and is not adopted.
