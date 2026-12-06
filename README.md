@@ -152,6 +152,15 @@ use the variable in the predicate. Constructing it inside the predicate (`e.Id =
 makes EF Core evaluate a constructor call per query and allocates about 25 % more. The
 [package README](src/NetEvolve.Ids/README.md#queries) shows an example.
 
+## Change tracking performance (EF Core)
+
+`ChangeTracker.DetectChanges()` allocates 48 bytes per tracked entity more for a `string`-backed ID property than
+for a `string` property (about 21 % more with 1000 entities). The cause is not the ID: EF Core reads every property of a
+value type as a boxed object during change detection, with or without a value converter, while a `string` is already
+a reference. A raw `int` property allocates exactly as much as an `IntId` or a `StringId`, and a custom value comparer
+does not change that. An ID is a struct by design, so the difference cannot be removed and is accepted.
+It is covered by `EfCoreChangeDetectionTests` and `EfCoreChangeDetectionBenchmarks`.
+
 ## Serialization performance (System.Text.Json)
 
 A System.Text.Json round trip of an ID allocates exactly as much as the raw value and produces the same
