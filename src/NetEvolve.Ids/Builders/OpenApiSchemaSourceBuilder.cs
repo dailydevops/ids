@@ -14,18 +14,17 @@ internal static class OpenApiSchemaSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<IdDeclaration> declarations,
-        IncrementalValueProvider<IntegrationSettings> integrations
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
     )
     {
-        var entries = declarations
-            .Combine(integrations)
-            .Where(static pair =>
-                EfCoreConventionSourceBuilder.IsValid(pair.Left)
-                && pair.Right.Resolve(pair.Left).HasFlag(Integrations.OpenApi)
-            )
+        var entries = resolvedModels
+            .Where(static resolved => resolved.IsValid && resolved.Integrations.HasFlag(Integrations.OpenApi))
             .Select(
-                static (pair, _) => new IdSchemaEntry(GeneratedSource.GetTypeName(pair.Left), pair.Left.BackingType)
+                static (resolved, _) =>
+                    new IdSchemaEntry(
+                        GeneratedSource.GetTypeName(resolved.Declaration),
+                        resolved.Declaration.BackingType
+                    )
             )
             .Collect();
 

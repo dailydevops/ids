@@ -58,11 +58,26 @@ internal sealed class IdGenerator : IIncrementalGenerator
             .Select(static (declaration, _) => declaration.WithoutLocations())
             .WithTrackingName(TrackingNames.GenerationModels);
 
-        context.RegisterSourceOutput(generationModels.Combine(integrations), static (output, pair) =>
+        // Resolved and validated once per ID; every emitter reads this node instead of combining on its own.
+        var resolvedModels = generationModels
+            .Combine(integrations)
+            .Select(
+                static (pair, _) =>
+                {
+                    var (declaration, settings) = pair;
+                    return new ResolvedDeclaration(
+                        declaration,
+                        settings.Resolve(declaration),
+                        EfCoreConventionSourceBuilder.IsValid(declaration)
+                    );
+                }
+            )
+            .WithTrackingName(TrackingNames.ResolvedModels);
+
+        context.RegisterSourceOutput(resolvedModels, static (output, resolved) =>
         {
-            var (declaration, settings) = pair;
-            var integrationsToGenerate = settings.Resolve(declaration);
-            if (EfCoreConventionSourceBuilder.IsValid(declaration))
+            var (declaration, integrationsToGenerate, isValid) = resolved;
+            if (isValid)
             {
                 output.AddSource(GeneratedSource.GetHintName(declaration, "Id"), IdSourceBuilder.Build(declaration));
                 // A nested type of the same name declared by the user wins; the convention extension then refers to it.
@@ -93,8 +108,8 @@ internal sealed class IdGenerator : IIncrementalGenerator
             }
         });
 
-        EfCoreConventionSourceBuilder.Register(context, declarations, integrations);
-        SystemTextJsonRegistrationSourceBuilder.Register(context, declarations, integrations);
-        OpenApiSchemaSourceBuilder.Register(context, declarations, integrations);
+        EfCoreConventionSourceBuilder.Register(context, resolvedModels);
+        SystemTextJsonRegistrationSourceBuilder.Register(context, resolvedModels);
+        OpenApiSchemaSourceBuilder.Register(context, resolvedModels);
     }
 }
