@@ -14,3 +14,4 @@ NEID0006 | Usage | Warning | ID must not be created without a value
 NEID0007 | Usage | Error | ID type must be public or internal
 NEID0008 | Usage | Warning | Integration attribute is redundant
 NEID0009 | Usage | Error | Integration library is not referenced
+NEID0010 | Usage | Error | Backing type is not supported

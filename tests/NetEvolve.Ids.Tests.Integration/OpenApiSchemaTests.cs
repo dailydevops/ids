@@ -26,9 +26,10 @@ public class OpenApiSchemaTests
 
         var properties = document["components"]!["schemas"]!["Payload"]!["properties"]!;
 
+        // An object type of the backing type is a component schema; the ID shows the schema it refers to.
         _ = await Assert
             .That(properties[idProperty]!.ToJsonString())
-            .IsEqualTo(properties[rawProperty]!.ToJsonString());
+            .IsEqualTo(Resolve(document, properties[rawProperty]!).ToJsonString());
     }
 
     [Test]
@@ -87,6 +88,11 @@ public class OpenApiSchemaTests
         _ = await Assert.That(names.Where(n => n.Contains("BoundId", StringComparison.Ordinal))).IsEmpty();
         _ = await Assert.That((string)reference!).IsEqualTo("#/components/schemas/Payload");
     }
+
+    private static JsonNode Resolve(JsonNode document, JsonNode schema) =>
+        schema["$ref"] is { } reference
+            ? document["components"]!["schemas"]![((string)reference!).Split('/')[^1]]!
+            : schema;
 
     private static Task<JsonNode> GetDocumentAsync(CancellationToken cancellationToken) =>
         GetDocumentAsync(ConfigureIds, cancellationToken);

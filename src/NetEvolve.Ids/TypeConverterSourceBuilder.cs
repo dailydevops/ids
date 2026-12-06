@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+﻿namespace NetEvolve.Ids;
 
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -78,10 +78,12 @@ internal static class TypeConverterSourceBuilder
             """;
 
         // A string needs no parsing, and a second string pattern would be unreachable (CS8510).
+        // A custom backing type is parsed through ISpanParsable by the ID itself, which does not rely on how the type exposes it.
         var conversions =
-            type == "string"
-                ? $"string text => new {name}(text),"
-                : $"string text => new {name}({type}.Parse(text, culture ?? {culture}.CurrentCulture)),\n                {type} raw => new {name}(raw),";
+            type == "string" ? $"string text => new {name}(text),"
+            : type is "global::System.Guid" || IsInteger(type)
+                ? $"string text => new {name}({type}.Parse(text, culture ?? {culture}.CurrentCulture)),\n                {type} raw => new {name}(raw),"
+            : $"string text => {name}.Parse(global::System.MemoryExtensions.AsSpan(text), culture ?? {culture}.CurrentCulture),\n                {type} raw => new {name}(raw),";
 
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
         var converter = declaration.DeclaredMembers.AsImmutableArray().Contains("N:TypeConverter")
@@ -140,6 +142,9 @@ internal static class TypeConverterSourceBuilder
             _ = source.Append(line.Length == 0 ? line : prefix + line).Append('\n');
         }
     }
+
+    private static bool IsInteger(string type) =>
+        type is "byte" or "sbyte" or "short" or "ushort" or "int" or "uint" or "long" or "ulong";
 
     private static string GetAccessibility(Accessibility accessibility) =>
         accessibility switch

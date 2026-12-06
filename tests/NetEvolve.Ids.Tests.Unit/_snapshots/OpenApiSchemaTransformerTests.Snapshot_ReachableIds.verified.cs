@@ -79,10 +79,21 @@ namespace NetEvolve.Ids
                 schema.Maximum = raw.Maximum;
                 schema.MinLength = raw.MinLength;
                 schema.MaxLength = raw.MaxLength;
+                // The ID's own members (such as Value) never apply; a custom backing type brings its own shape.
                 schema.Properties?.Clear();
                 schema.Required?.Clear();
-                schema.Items = null;
-                schema.AdditionalProperties = null;
+                if (raw.Properties is { Count: > 0 })
+                {
+                    schema.Properties = new global::System.Collections.Generic.Dictionary<string, global::Microsoft.OpenApi.IOpenApiSchema>(raw.Properties);
+                }
+
+                if (raw.Required is { Count: > 0 })
+                {
+                    schema.Required = new global::System.Collections.Generic.HashSet<string>(raw.Required);
+                }
+
+                schema.Items = raw.Items;
+                schema.AdditionalProperties = raw.AdditionalProperties;
             }
         }
     }

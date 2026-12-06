@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+﻿namespace NetEvolve.Ids;
 
 using Microsoft.CodeAnalysis;
 
@@ -45,4 +45,9 @@ internal sealed record IdDeclaration(
     SourceLocation Location,
     EquatableArray<SourceLocation> DuplicateAttributeLocations,
     EquatableArray<ExplicitIntegration> ExplicitIntegrations
-);
+)
+{
+    /// <summary>Whether the backing type is a reference type or lacks required interfaces, so no ID can be generated.</summary>
+    internal bool HasUnsupportedBackingType =>
+        BackingIsReferenceType || MissingBackingInterfaces.AsImmutableArray().Length > 0;
+}

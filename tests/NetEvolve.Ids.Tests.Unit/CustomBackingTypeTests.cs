@@ -124,6 +124,53 @@ public class CustomBackingTypeTests
     }
 
     [Test]
+    public async Task Id_WithFrameworkValueTypeWithUtf8Support_KeepsTheUtf8Members(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = LoadAssembly(
+            """
+            [Id<decimal>] public partial struct PriceId;
+            public static class Probe
+            {
+                public static string Utf8() => PriceId.Parse("12.5"u8, System.Globalization.CultureInfo.InvariantCulture).ToString("", System.Globalization.CultureInfo.InvariantCulture);
+                public static bool TryUtf8() => PriceId.TryParse("12.5"u8, System.Globalization.CultureInfo.InvariantCulture, out var id) && id.Value == 12.5m;
+                public static string FormatUtf8() { Span<byte> d = stackalloc byte[8]; return PriceId.Parse("1.5", System.Globalization.CultureInfo.InvariantCulture).TryFormat(d, out var n, default, System.Globalization.CultureInfo.InvariantCulture) ? System.Text.Encoding.UTF8.GetString(d[..n]) : "-"; }
+            }
+            """,
+            cancellationToken
+        );
+        var probe = assembly.GetType("Probe", throwOnError: true)!;
+
+        _ = await Assert.That(probe.GetMethod("Utf8")!.Invoke(null, null)).IsEqualTo("12.5");
+        _ = await Assert.That((bool)probe.GetMethod("TryUtf8")!.Invoke(null, null)!).IsTrue();
+        _ = await Assert.That(probe.GetMethod("FormatUtf8")!.Invoke(null, null)).IsEqualTo("1.5");
+        _ = await Assert
+            .That(
+                assembly
+                    .GetType("PriceId")!
+                    .GetInterfaces()
+                    .Any(i => i.Name.StartsWith("IUtf8SpanParsable", StringComparison.Ordinal))
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task Declaration_UnresolvedBackingType_ReportsNoBackingTypeDiagnostic(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var result = Run(
+            "using NetEvolve.Ids;\n[Id<Missing>] public partial struct ReleaseId;",
+            false,
+            cancellationToken
+        );
+
+        _ = await Assert.That(result.Diagnostics.Any(d => d.Id == "NEID0010")).IsFalse();
+    }
+
+    [Test]
     public async Task Diagnostic_ValueTypeWithoutInterfaces_ListsAllMissingOnTheTypeArgument(
         CancellationToken cancellationToken
     )

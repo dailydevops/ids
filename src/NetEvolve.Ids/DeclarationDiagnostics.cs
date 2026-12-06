@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+﻿namespace NetEvolve.Ids;
 
 using Microsoft.CodeAnalysis;
 
@@ -44,6 +44,12 @@ internal static class DeclarationDiagnostics
         "NEID0007",
         "ID type must be public or internal",
         "The type '{0}' has an effective accessibility of '{1}', but an ID must be public or internal"
+    );
+
+    internal static readonly DiagnosticDescriptor UnsupportedBackingType = Create(
+        "NEID0010",
+        "Backing type is not supported",
+        "The backing type '{0}' of '{1}' is not supported: {2}"
     );
 
     internal static readonly DiagnosticDescriptor RedundantIntegrationAttribute = new(
@@ -151,6 +157,21 @@ internal static class DeclarationDiagnostics
         if (narrowest is not (Accessibility.Public or Accessibility.Internal))
         {
             Report(NotPublicOrInternal, location, declaration.Name, Describe(narrowest));
+        }
+
+        if (declaration.HasUnsupportedBackingType)
+        {
+            // A reference type cannot be fixed by implementing interfaces, so only the value type rule is named.
+            var reason = declaration.BackingIsReferenceType
+                ? "only value types can back an ID"
+                : "it must implement " + string.Join(", ", declaration.MissingBackingInterfaces.AsImmutableArray());
+            Report(
+                UnsupportedBackingType,
+                ToLocation(declaration.BackingTypeLocation),
+                declaration.BackingType.Replace("global::", string.Empty),
+                declaration.Name,
+                reason
+            );
         }
 
         foreach (var duplicate in declaration.DuplicateAttributeLocations.AsImmutableArray())
