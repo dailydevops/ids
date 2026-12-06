@@ -38,7 +38,8 @@ internal static class EfCoreConventionSourceBuilder
         context.RegisterSourceOutput(conventions, static (output, pair) =>
         {
             var ((names, identifier), _) = pair;
-            if (names.IsDefaultOrEmpty || identifier.Length == 0)
+            // An empty identifier yields ConfigureIds. Only IDs with EF Core resolved are in names.
+            if (names.IsDefaultOrEmpty)
             {
                 return;
             }

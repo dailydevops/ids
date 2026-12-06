@@ -10,6 +10,9 @@
          runs on the same Roslyn build the generator itself compiled against. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(_RoslynApiVersion)" />
   </ItemGroup>
+  <PropertyGroup Label="Allocation tests need the steady state, not a tiered JIT that other tests can starve">
+    <TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
