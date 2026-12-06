@@ -5,20 +5,26 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
 /// <summary>
-/// Compiles every <c>csharp</c> block of the README together with the generator.
+/// Compiles every <c>csharp</c> block of the package README together with the generator.
 /// A block is a complete file. It must compile without diagnostics, unless its fence names the expected
 /// diagnostics, for example <c>```csharp expect=NEID0010</c>: then exactly those diagnostics must be reported.
 /// </summary>
 public partial class ReadmeTests
 {
-    private static readonly string[] _expectedText =
+    private static readonly string[] _solutionText =
     [
-        "docs/rules/usage/neid0010.md",
+        "src/NetEvolve.Ids/README.md",
         "docs/benchmarks.md",
         // docs/benchmarks.md links to these headings.
         "## Query performance (EF Core)",
         "## Serialization performance (System.Text.Json)",
         "## Parse performance (Guid)",
+    ];
+
+    private static readonly string[] _packageText =
+    [
+        // nuget.org does not resolve relative links.
+        "https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0010.md",
         "`string`",
         "`byte`",
         "`sbyte`",
@@ -36,7 +42,7 @@ public partial class ReadmeTests
     public async Task Readme_CodeBlocks_CompileWithTheGenerator(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var text = await File.ReadAllTextAsync(GetReadmePath(), cancellationToken);
+        var text = await File.ReadAllTextAsync(GetPackageReadmePath(), cancellationToken);
         var blocks = CodeBlock().Matches(text);
 
         var failures = new List<string>();
@@ -50,7 +56,7 @@ public partial class ReadmeTests
             {
                 var line = text[..block.Index].Count(c => c == '\n') + 1;
                 failures.Add(
-                    $"README.md line {line}: expected [{string.Join(", ", expected.Order())}], got [{string.Join(", ", actual.Order())}]"
+                    $"src/NetEvolve.Ids/README.md line {line}: expected [{string.Join(", ", expected.Order())}], got [{string.Join(", ", actual.Order())}]"
                 );
             }
         }
@@ -63,12 +69,24 @@ public partial class ReadmeTests
     public async Task Readme_DocumentsBackingTypesAndLinksTheDetails(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var text = await File.ReadAllTextAsync(GetReadmePath(), cancellationToken);
+        var package = await File.ReadAllTextAsync(GetPackageReadmePath(), cancellationToken);
+        var solution = await File.ReadAllTextAsync(
+            Path.Combine(BenchmarkDocumentationTests.FindRepositoryRoot(), "README.md"),
+            cancellationToken
+        );
 
-        foreach (var expected in _expectedText)
+        foreach (var expected in _packageText)
         {
-            _ = await Assert.That(text).Contains(expected);
+            _ = await Assert.That(package).Contains(expected);
         }
+
+        foreach (var expected in _solutionText)
+        {
+            _ = await Assert.That(solution).Contains(expected);
+        }
+
+        // nuget.org shows the package README: every link must be absolute.
+        _ = await Assert.That(RelativeLink().IsMatch(package)).IsFalse();
     }
 
     private static HashSet<string> GetDiagnosticIds(string source, CancellationToken cancellationToken)
@@ -103,12 +121,15 @@ public partial class ReadmeTests
             .Split(Path.PathSeparator)
             .Select(path => MetadataReference.CreateFromFile(path));
 
-    private static string GetReadmePath() =>
-        Path.Combine(BenchmarkDocumentationTests.FindRepositoryRoot(), "README.md");
+    private static string GetPackageReadmePath() =>
+        Path.Combine(BenchmarkDocumentationTests.FindRepositoryRoot(), "src", "NetEvolve.Ids", "README.md");
 
     [GeneratedRegex(
         @"^```csharp(?: expect=(?<expect>[\w,]+))?\r?\n(?<code>.*?)^```",
         RegexOptions.Multiline | RegexOptions.Singleline
     )]
     private static partial Regex CodeBlock();
+
+    [GeneratedRegex(@"\]\((?!https://)[^)]*\)")]
+    private static partial Regex RelativeLink();
 }
