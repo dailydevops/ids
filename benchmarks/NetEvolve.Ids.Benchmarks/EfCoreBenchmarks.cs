@@ -17,6 +17,12 @@ public class EfCoreBenchmarks : IDisposable
     private readonly long _longKey = Probe;
 
     private readonly Guid _guidKey = ToGuid(Probe);
+
+    // The IDs are built once, like the raw keys: `new IntId(...)` inside the predicate makes EF Core evaluate
+    // a constructor call per query, which is a cost of the query shape and not of the ID.
+    private readonly IntId _intIdKey = new(Probe);
+    private readonly LongId _longIdKey = new(Probe);
+    private readonly GuidId _guidIdKey = new(ToGuid(Probe));
     private SqliteConnection? _connection;
     private BenchmarkContext? _context;
 
@@ -67,7 +73,7 @@ public class EfCoreBenchmarks : IDisposable
 
     /// <summary>Measures EfCore with the generated IntId.</summary>
     [Benchmark, BenchmarkCategory("Int")]
-    public bool IntId() => _context!.IntIds.AsNoTracking().Single(e => e.Id == new IntId(_intKey)) is not null;
+    public bool IntId() => _context!.IntIds.AsNoTracking().Single(e => e.Id == _intIdKey) is not null;
 
     /// <summary>Measures EfCore with the raw long.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Long")]
@@ -75,7 +81,7 @@ public class EfCoreBenchmarks : IDisposable
 
     /// <summary>Measures EfCore with the generated LongId.</summary>
     [Benchmark, BenchmarkCategory("Long")]
-    public bool LongId() => _context!.LongIds.AsNoTracking().Single(e => e.Id == new LongId(_longKey)) is not null;
+    public bool LongId() => _context!.LongIds.AsNoTracking().Single(e => e.Id == _longIdKey) is not null;
 
     /// <summary>Measures EfCore with the raw Guid.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Guid")]
@@ -83,7 +89,7 @@ public class EfCoreBenchmarks : IDisposable
 
     /// <summary>Measures EfCore with the generated GuidId.</summary>
     [Benchmark, BenchmarkCategory("Guid")]
-    public bool GuidId() => _context!.GuidIds.AsNoTracking().Single(e => e.Id == new GuidId(_guidKey)) is not null;
+    public bool GuidId() => _context!.GuidIds.AsNoTracking().Single(e => e.Id == _guidIdKey) is not null;
 
     private static Guid ToGuid(int value) => new(value, 0, 0, [0, 0, 0, 0, 0, 0, 0, 1]);
 }
