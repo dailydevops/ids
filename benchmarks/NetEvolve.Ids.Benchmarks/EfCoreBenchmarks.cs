@@ -28,7 +28,8 @@ public class EfCoreBenchmarks : IDisposable
         _connection.Open();
         _context = new BenchmarkContext(_connection);
         _ = _context.Database.EnsureCreated();
-        for (var i = 0; i < Rows; i++)
+        // From 1: a default key counts as unset and would be generated.
+        for (var i = 1; i <= Rows; i++)
         {
             _ = _context.RawInts.Add(new Entity<int> { Id = i });
             _ = _context.IntIds.Add(new Entity<IntId> { Id = new IntId(i) });
