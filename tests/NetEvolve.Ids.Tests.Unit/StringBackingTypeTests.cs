@@ -117,15 +117,78 @@ public class StringBackingTypeTests
     }
 
     [Test]
-    public async Task Id_DoesNotExposeGuidOrSpanMembers(CancellationToken cancellationToken)
+    public async Task Id_DoesNotExposeGuidMembers(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var id = Load(Declaration, withIntegrations: false, cancellationToken);
 
         _ = await Assert.That(id.GetMethod("New")).IsNull();
-        _ = await Assert
-            .That(id.GetInterfaces().Any(i => i.Name.StartsWith("ISpan", StringComparison.Ordinal)))
-            .IsFalse();
+    }
+
+    [Test]
+    public async Task Id_ImplementsSpanInterfaces(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = Load(Declaration, withIntegrations: false, cancellationToken);
+        var names = id.GetInterfaces().Select(i => i.Name).ToArray();
+
+        _ = await Assert.That(names).Contains("ISpanParsable`1");
+        _ = await Assert.That(names).Contains("IUtf8SpanParsable`1");
+        _ = await Assert.That(names).Contains("ISpanFormattable");
+        _ = await Assert.That(names).Contains("IUtf8SpanFormattable");
+    }
+
+    [Test]
+    public async Task SpanParsing_And_Formatting_Work(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = LoadAssembly(
+                """
+                using System;
+                [Id<string>] public partial struct OrderId;
+                public static class Probe
+                {
+                    public static string? ParseChars() => OrderId.Parse("Abc-1".AsSpan(), null).Value;
+                    public static string? ParseEmptyChars() => OrderId.Parse(ReadOnlySpan<char>.Empty, null).Value;
+                    public static bool TryParseChars(out string? v) { var ok = OrderId.TryParse("Abc-1".AsSpan(), null, out var r); v = r.Value; return ok; }
+                    public static string? ParseUtf8() => OrderId.Parse("Ab\u00e4-1"u8, null).Value;
+                    public static bool TryParseUtf8(out string? v) { var ok = OrderId.TryParse("Ab\u00e4-1"u8, null, out var r); v = r.Value; return ok; }
+                    public static bool TryParseInvalidUtf8() { var ok = OrderId.TryParse(new byte[] { 0x61, 0xFF, 0xC3 }, null, out var r); return ok || r.Value is not null; }
+                    public static bool ParseInvalidUtf8Throws()
+                    {
+                        try { _ = OrderId.Parse(new byte[] { 0xFF }, null); return false; }
+                        catch (FormatException) { return true; }
+                    }
+                    public static (bool, int, string) FormatChars(int size) { Span<char> d = stackalloc char[size]; var ok = new OrderId("Abc-1").TryFormat(d, out var n, default, null); return (ok, n, ok ? new string(d[..n]) : ""); }
+                    public static (bool, int, string) FormatDefaultChars() { Span<char> d = stackalloc char[0]; var ok = default(OrderId).TryFormat(d, out var n, default, null); return (ok, n, ""); }
+                    public static (bool, int, string) FormatUtf8(int size) { Span<byte> d = stackalloc byte[size]; var ok = new OrderId("\u00e4b").TryFormat(d, out var n, default, null); return (ok, n, ok ? System.Text.Encoding.UTF8.GetString(d[..n]) : ""); }
+                    public static (bool, int, string) FormatDefaultUtf8() { Span<byte> d = stackalloc byte[0]; var ok = default(OrderId).TryFormat(d, out var n, default, null); return (ok, n, ""); }
+                }
+                """,
+                withIntegrations: true,
+                cancellationToken
+            )
+            .GetType("Probe", throwOnError: true)!;
+
+        object? Call(string name, params object?[] args) => probe.GetMethod(name)!.Invoke(null, args);
+
+        _ = await Assert.That(Call("ParseChars")).IsEqualTo("Abc-1");
+        _ = await Assert.That(Call("ParseEmptyChars")).IsEqualTo(string.Empty);
+        var args = new object?[] { null };
+        _ = await Assert.That((bool)Call("TryParseChars", args)!).IsTrue();
+        _ = await Assert.That(args[0]).IsEqualTo("Abc-1");
+        _ = await Assert.That(Call("ParseUtf8")).IsEqualTo("Ab\u00e4-1");
+        args = [null];
+        _ = await Assert.That((bool)Call("TryParseUtf8", args)!).IsTrue();
+        _ = await Assert.That(args[0]).IsEqualTo("Ab\u00e4-1");
+        _ = await Assert.That((bool)Call("TryParseInvalidUtf8")!).IsFalse();
+        _ = await Assert.That((bool)Call("ParseInvalidUtf8Throws")!).IsTrue();
+        _ = await Assert.That(Call("FormatChars", 5)).IsEqualTo((true, 5, "Abc-1"));
+        _ = await Assert.That(Call("FormatChars", 4)).IsEqualTo((false, 0, string.Empty));
+        _ = await Assert.That(Call("FormatDefaultChars")).IsEqualTo((true, 0, string.Empty));
+        _ = await Assert.That(Call("FormatUtf8", 3)).IsEqualTo((true, 3, "\u00e4b"));
+        _ = await Assert.That(Call("FormatUtf8", 2)).IsEqualTo((false, 0, string.Empty));
+        _ = await Assert.That(Call("FormatDefaultUtf8")).IsEqualTo((true, 0, string.Empty));
     }
 
     [Test]
