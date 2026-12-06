@@ -9,5 +9,7 @@ internal static class TrackingNames
 
     internal const string Conventions = nameof(Conventions);
 
+    internal const string JsonConverters = nameof(JsonConverters);
+
     internal const string OpenApiSchemas = nameof(OpenApiSchemas);
 }

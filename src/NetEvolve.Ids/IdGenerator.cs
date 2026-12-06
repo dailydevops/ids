@@ -77,6 +77,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
         });
 
         EfCoreConventionSourceBuilder.Register(context, declarations, integrations);
+        SystemTextJsonRegistrationSourceBuilder.Register(context, declarations, integrations);
         OpenApiSchemaSourceBuilder.Register(context, declarations, integrations);
     }
 }
