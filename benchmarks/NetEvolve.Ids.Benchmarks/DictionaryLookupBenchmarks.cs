@@ -1,7 +1,10 @@
 namespace NetEvolve.Ids.Benchmarks;
 
+#pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
+/// <summary>Compares DictionaryLookup for the raw type and the generated ID.</summary>
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
-internal sealed class DictionaryLookupBenchmarks
+public class DictionaryLookupBenchmarks
+#pragma warning restore CA1515
 {
     private const int Count = 1_000;
     private const int Probe = 500;
@@ -14,6 +17,7 @@ internal sealed class DictionaryLookupBenchmarks
     private readonly Dictionary<GuidId, int> _guidId = [];
     private readonly Guid _guidKey;
 
+    /// <summary>Fills the lookup tables.</summary>
     public DictionaryLookupBenchmarks()
     {
         for (var i = 0; i < Count; i++)
@@ -32,21 +36,27 @@ internal sealed class DictionaryLookupBenchmarks
         }
     }
 
+    /// <summary>Measures DictionaryLookup with the raw int.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Int")]
     public int IntRaw() => _int[Probe];
 
+    /// <summary>Measures DictionaryLookup with the generated IntId.</summary>
     [Benchmark, BenchmarkCategory("Int")]
     public int IntId() => _intId[new IntId(Probe)];
 
+    /// <summary>Measures DictionaryLookup with the raw long.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Long")]
     public int LongRaw() => _long[Probe];
 
+    /// <summary>Measures DictionaryLookup with the generated LongId.</summary>
     [Benchmark, BenchmarkCategory("Long")]
     public int LongId() => _longId[new LongId(Probe)];
 
+    /// <summary>Measures DictionaryLookup with the raw Guid.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Guid")]
     public int GuidRaw() => _guid[_guidKey];
 
+    /// <summary>Measures DictionaryLookup with the generated GuidId.</summary>
     [Benchmark, BenchmarkCategory("Guid")]
     public int GuidId() => _guidId[new GuidId(_guidKey)];
 }

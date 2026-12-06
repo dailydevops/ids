@@ -3,9 +3,11 @@ namespace NetEvolve.Ids.Benchmarks;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
+#pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
 /// <summary>Queries one row by key on an in-memory SQLite database, once keyed by the raw value and once by the ID.</summary>
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
-internal sealed class EfCoreBenchmarks : IDisposable
+public class EfCoreBenchmarks : IDisposable
+#pragma warning restore CA1515
 {
     private const int Rows = 100;
     private const int Probe = 50;
@@ -18,6 +20,7 @@ internal sealed class EfCoreBenchmarks : IDisposable
     private SqliteConnection? _connection;
     private BenchmarkContext? _context;
 
+    /// <summary>Creates the database and seeds it.</summary>
     [GlobalSetup]
     public void Setup()
     {
@@ -39,29 +42,47 @@ internal sealed class EfCoreBenchmarks : IDisposable
         _context.ChangeTracker.Clear();
     }
 
+    /// <summary>Releases the database.</summary>
     public void Dispose()
     {
-        _context?.Dispose();
-        _connection?.Dispose();
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
     }
 
+    /// <summary>Releases the database.</summary>
+    /// <param name="disposing">Whether managed resources are released.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _context?.Dispose();
+            _connection?.Dispose();
+        }
+    }
+
+    /// <summary>Measures EfCore with the raw int.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Int")]
-    public Entity<int> IntRaw() => _context!.RawInts.AsNoTracking().Single(e => e.Id == _intKey);
+    public bool IntRaw() => _context!.RawInts.AsNoTracking().Single(e => e.Id == _intKey) is not null;
 
+    /// <summary>Measures EfCore with the generated IntId.</summary>
     [Benchmark, BenchmarkCategory("Int")]
-    public Entity<IntId> IntId() => _context!.IntIds.AsNoTracking().Single(e => e.Id == new IntId(_intKey));
+    public bool IntId() => _context!.IntIds.AsNoTracking().Single(e => e.Id == new IntId(_intKey)) is not null;
 
+    /// <summary>Measures EfCore with the raw long.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Long")]
-    public Entity<long> LongRaw() => _context!.RawLongs.AsNoTracking().Single(e => e.Id == _longKey);
+    public bool LongRaw() => _context!.RawLongs.AsNoTracking().Single(e => e.Id == _longKey) is not null;
 
+    /// <summary>Measures EfCore with the generated LongId.</summary>
     [Benchmark, BenchmarkCategory("Long")]
-    public Entity<LongId> LongId() => _context!.LongIds.AsNoTracking().Single(e => e.Id == new LongId(_longKey));
+    public bool LongId() => _context!.LongIds.AsNoTracking().Single(e => e.Id == new LongId(_longKey)) is not null;
 
+    /// <summary>Measures EfCore with the raw Guid.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Guid")]
-    public Entity<Guid> GuidRaw() => _context!.RawGuids.AsNoTracking().Single(e => e.Id == _guidKey);
+    public bool GuidRaw() => _context!.RawGuids.AsNoTracking().Single(e => e.Id == _guidKey) is not null;
 
+    /// <summary>Measures EfCore with the generated GuidId.</summary>
     [Benchmark, BenchmarkCategory("Guid")]
-    public Entity<GuidId> GuidId() => _context!.GuidIds.AsNoTracking().Single(e => e.Id == new GuidId(_guidKey));
+    public bool GuidId() => _context!.GuidIds.AsNoTracking().Single(e => e.Id == new GuidId(_guidKey)) is not null;
 
     private static Guid ToGuid(int value) => new(value, 0, 0, [0, 0, 0, 0, 0, 0, 0, 1]);
 }
