@@ -20,7 +20,8 @@ internal sealed class DefaultIdAnalyzer : DiagnosticAnalyzer
         "Use '{0}.Empty' instead of creating '{0}' without a value",
         "Usage",
         DiagnosticSeverity.Warning,
-        isEnabledByDefault: true
+        isEnabledByDefault: true,
+        helpLinkUri: DeclarationDiagnostics.HelpLink("NEID0006")
     );
 
     /// <inheritdoc />
