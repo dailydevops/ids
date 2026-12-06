@@ -18,6 +18,10 @@
     <!-- Test-only: the generator itself never depends on it, it detects the type by name. -->
     <PackageReference Include="ByteAether.Ulid" />
   </ItemGroup>
+  <ItemGroup Label="README samples are compiled against the real OpenAPI integration">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn$(_RoslynVariant).csproj" />
   </ItemGroup>
