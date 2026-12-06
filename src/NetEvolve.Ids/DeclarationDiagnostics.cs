@@ -58,7 +58,8 @@ internal static class DeclarationDiagnostics
         "The {0} requests the {1} integration explicitly, but it is generated automatically or requested already",
         Category,
         DiagnosticSeverity.Warning,
-        isEnabledByDefault: true
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLink("NEID0008")
     );
 
     internal static readonly DiagnosticDescriptor IntegrationLibraryMissing = Create(
@@ -210,5 +211,17 @@ internal static class DeclarationDiagnostics
         Location.Create(location.FilePath, location.Span, location.LineSpan);
 
     private static DiagnosticDescriptor Create(string id, string title, string messageFormat) =>
-        new(id, title, messageFormat, Category, DiagnosticSeverity.Error, isEnabledByDefault: true);
+        new(
+            id,
+            title,
+            messageFormat,
+            Category,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true,
+            helpLinkUri: HelpLink(id)
+        );
+
+    /// <summary>Gets the URL of the documentation page of the diagnostic with the given ID.</summary>
+    internal static string HelpLink(string id) =>
+        $"https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid{id.Substring(4)}.md";
 }
