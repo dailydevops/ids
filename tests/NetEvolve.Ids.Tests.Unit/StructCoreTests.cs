@@ -154,11 +154,9 @@ public class StructCoreTests
     [Arguments("[Id<int>] partial struct OrderId;")]
     [Arguments("namespace Shop { [Id<int>] partial struct OrderId; }")]
     [Arguments("namespace Shop; [Id<int>] partial struct OrderId;")]
-    [Arguments("namespace Shop { public partial class Outer { [Id<int>] private partial struct OrderId; } }")]
-    [Arguments(
-        "partial class Outer { protected internal partial struct Mid { [Id<long>] public partial struct OrderId; } }"
-    )]
-    [Arguments("partial record Outer { [Id<int>] private protected partial struct OrderId; }")]
+    [Arguments("namespace Shop { public partial class Outer { [Id<int>] internal partial struct OrderId; } }")]
+    [Arguments("partial class Outer { internal partial struct Mid { [Id<long>] public partial struct OrderId; } }")]
+    [Arguments("partial record Outer { [Id<int>] internal partial struct OrderId; }")]
     [Arguments("partial interface IOuter { [Id<int>] partial struct OrderId; }")]
     [Arguments("[Id<System.Guid>] public partial struct OrderId;")]
     public async Task Id_Declaration_CompilesWithoutDiagnostics(string declaration, CancellationToken cancellationToken)
@@ -248,9 +246,9 @@ public class StructCoreTests
             namespace A { [Id<int>] partial struct OrderId; }
             namespace B { [Id<int>] partial struct OrderId; }
             namespace A.B { [Id<int>] partial struct OrderId; }
-            namespace A { partial class Outer { [Id<int>] partial struct OrderId; } }
-            namespace B { partial class Outer { [Id<int>] partial struct OrderId; } }
-            namespace B { partial class Outer { partial class Inner { [Id<int>] partial struct OrderId; } } }
+            namespace A { partial class Outer { [Id<int>] internal partial struct OrderId; } }
+            namespace B { partial class Outer { [Id<int>] internal partial struct OrderId; } }
+            namespace B { partial class Outer { internal partial class Inner { [Id<int>] internal partial struct OrderId; } } }
             """,
             cancellationToken: cancellationToken
         );
@@ -319,7 +317,7 @@ public class StructCoreTests
     [Test]
     public Task Snapshot_Nested(CancellationToken cancellationToken) =>
         Snapshot(
-            "using NetEvolve.Ids;\nnamespace Shop { public partial class Outer { internal partial struct Middle { [Id<int>] private partial struct OrderId; } } }",
+            "using NetEvolve.Ids;\nnamespace Shop { public partial class Outer { internal partial struct Middle { [Id<int>] internal partial struct OrderId; } } }",
             cancellationToken
         );
 

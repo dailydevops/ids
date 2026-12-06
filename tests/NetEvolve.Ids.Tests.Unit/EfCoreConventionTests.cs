@@ -82,6 +82,27 @@ public class EfCoreConventionTests
     }
 
     [Test]
+    [Arguments("partial class Outer { [Id<int>] private partial struct HiddenId; }")]
+    [Arguments("partial class Outer { [Id<int>] partial struct HiddenId; }")]
+    [Arguments("partial class Outer { [Id<int>] protected partial struct HiddenId; }")]
+    [Arguments(
+        "public partial class Outer { private partial class Middle { [Id<int>] public partial struct HiddenId; } }"
+    )]
+    public async Task Extension_IdWithInvalidAccessibility_IsExcluded(
+        string declaration,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate("[Id<int>] public partial struct OrderId;\n" + declaration, true, cancellationToken);
+
+        var text = sources.Single(s => s.HintName == HintName).SourceText.ToString();
+        _ = await Assert.That(text).Contains("global::OrderId.EfCoreValueConverter");
+        _ = await Assert.That(text).DoesNotContain("HiddenId");
+    }
+
+    [Test]
     public async Task Context_CallingExtensionOnce_NeedsNoPerPropertyConversion(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

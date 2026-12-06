@@ -14,6 +14,21 @@ public class DeclarationDiagnosticTests
     [Arguments("NEID0004", "class Outer { [Id<int>] partial struct OrderId; }", "OrderId")]
     [Arguments("NEID0004", "partial class Outer { struct Middle { [Id<int>] partial struct OrderId; } }", "OrderId")]
     [Arguments("NEID0005", "[Id<int>] [Id<long>] partial struct OrderId;", "Id<long>")]
+    [Arguments("NEID0007", "partial class Outer { [Id<int>] private partial struct OrderId; }", "OrderId")]
+    [Arguments("NEID0007", "partial class Outer { [Id<int>] partial struct OrderId; }", "OrderId")]
+    [Arguments("NEID0007", "partial class Outer { [Id<int>] protected partial struct OrderId; }", "OrderId")]
+    [Arguments("NEID0007", "partial class Outer { [Id<int>] private protected partial struct OrderId; }", "OrderId")]
+    [Arguments("NEID0007", "partial class Outer { [Id<int>] protected internal partial struct OrderId; }", "OrderId")]
+    [Arguments(
+        "NEID0007",
+        "public partial class Outer { private partial class Middle { [Id<int>] public partial struct OrderId; } }",
+        "OrderId"
+    )]
+    [Arguments(
+        "NEID0007",
+        "public partial class Outer { protected partial class Middle { [Id<int>] public partial struct OrderId; } }",
+        "OrderId"
+    )]
     public async Task Declaration_Invalid_ReportsErrorAtLocationAndGeneratesNoSource(
         string id,
         string declaration,
@@ -41,13 +56,43 @@ public class DeclarationDiagnosticTests
     }
 
     [Test]
-    public async Task Declaration_Valid_ReportsNoDiagnostic(CancellationToken cancellationToken)
+    [Arguments("protected")]
+    [Arguments("private protected")]
+    [Arguments("protected internal")]
+    public async Task Declaration_ProtectedStyle_ReportsOnlyNeid0007(
+        string modifiers,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = $"using NetEvolve.Ids;\npartial class Outer {{ [Id<int>] {modifiers} partial struct OrderId; }}";
+        var (output, driver) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation("DiagnosticTests", source, cancellationToken: cancellationToken),
+            cancellationToken
+        );
+
+        _ = await Assert.That(driver.GetRunResult().Diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0007"]);
+        _ = await Assert
+            .That(output.GetDiagnostics(cancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error))
+            .IsEmpty();
+    }
+
+    [Test]
+    [Arguments("partial class Outer { [Id<int>] internal partial struct OrderId; }")]
+    [Arguments("public partial class Outer { [Id<int>] public partial struct OrderId; }")]
+    [Arguments("[Id<int>] public partial struct OrderId;")]
+    [Arguments("[Id<int>] partial struct OrderId;")]
+    [Arguments("internal partial class Outer { [Id<int>] public partial struct OrderId; }")]
+    [Arguments(
+        "public partial class Outer { internal partial class Middle { [Id<int>] internal partial struct OrderId; } }"
+    )]
+    public async Task Declaration_Valid_ReportsNoDiagnostic(string declaration, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var (_, driver) = GeneratorHarness.Run(
             GeneratorHarness.CreateCompilation(
                 "DiagnosticTests",
-                "using NetEvolve.Ids;\npartial class Outer { [Id<int>] partial struct OrderId; }",
+                "using NetEvolve.Ids;\n" + declaration,
                 cancellationToken: cancellationToken
             ),
             cancellationToken

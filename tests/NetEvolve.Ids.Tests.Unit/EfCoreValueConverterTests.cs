@@ -19,7 +19,7 @@ public class EfCoreValueConverterTests
     [Test]
     public Task Snapshot_Nested(CancellationToken cancellationToken) =>
         Snapshot(
-            "namespace Shop { public partial class Outer { [Id<long>] private partial struct OrderId; } }",
+            "namespace Shop { public partial class Outer { [Id<long>] internal partial struct OrderId; } }",
             cancellationToken
         );
 

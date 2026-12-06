@@ -109,7 +109,10 @@ internal static class EfCoreConventionSourceBuilder
             && declaration.IsPartial
             && declaration.TypeParameterCount == 0
             && containingTypes.All(static t => t.IsPartial && t.TypeParameterCount == 0)
-            && declaration.DuplicateAttributeLocations.AsImmutableArray().IsEmpty;
+            && declaration.DuplicateAttributeLocations.AsImmutableArray().IsEmpty
+            && DeclarationDiagnostics.GetEffectiveAccessibility(declaration)
+                is Accessibility.Public
+                    or Accessibility.Internal;
     }
 
     private static string GetTypeName(IdDeclaration declaration)
