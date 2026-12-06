@@ -2,9 +2,6 @@ name: CI
 
 permissions:
   contents: read
-  actions: read
-  pull-requests: write
-  security-events: write
 
 on:
   push:
@@ -28,6 +25,12 @@ jobs:
   all:
     if: github.run_id != 1
     name: Build & Tests
+    # The shared workflow cannot get more rights than this job grants.
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      security-events: write
     uses: dailydevops/pipelines/.github/workflows/build-dotnet-single.yml@15f46c286a69f930c0202c00a22d17aa225fd3f6 # 2.9.0
     with:
       dotnetLogging: ${{ inputs.dotnet-logging }}
@@ -41,6 +44,8 @@ jobs:
     name: NativeAotTests
     if: github.run_id != 1
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
