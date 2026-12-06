@@ -89,6 +89,10 @@ public partial struct InvoiceId;
 
 `ByteAether.Ulid.Ulid` requires a reference to the `ByteAether.Ulid` package in your project.
 
+An ID backed by `string` or an integer type also implements `IConvertible`, like its raw value, so `Convert.ToInt64(id)`
+and `Convert.ChangeType(id, typeof(long))` work. The members are explicit interface implementations and do not show up
+on the ID itself. `Guid` and `Ulid` do not implement `IConvertible`, so their IDs do not either.
+
 ### Supported backing types
 
 `string`, `byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `System.Guid` and `ByteAether.Ulid.Ulid`.

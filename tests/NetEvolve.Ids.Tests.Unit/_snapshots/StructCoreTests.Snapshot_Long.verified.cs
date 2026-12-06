@@ -7,7 +7,7 @@ namespace Shop
         global::System.IComparable<OrderId>, global::System.IComparable,
         global::System.IParsable<OrderId>, global::System.ISpanParsable<OrderId>,
         global::System.IUtf8SpanParsable<OrderId>, global::System.IFormattable,
-        global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
+        global::System.ISpanFormattable, global::System.IUtf8SpanFormattable, global::System.IConvertible
     {
         private readonly long _value;
 
@@ -140,5 +140,42 @@ namespace Shop
         public static explicit operator OrderId(long value) => new OrderId(value);
 
         public static explicit operator long(OrderId id) => id._value;
+
+        global::System.TypeCode global::System.IConvertible.GetTypeCode() => _value.GetTypeCode();
+
+        bool global::System.IConvertible.ToBoolean(global::System.IFormatProvider? provider) => global::System.Convert.ToBoolean(_value);
+
+        byte global::System.IConvertible.ToByte(global::System.IFormatProvider? provider) => global::System.Convert.ToByte(_value);
+
+        char global::System.IConvertible.ToChar(global::System.IFormatProvider? provider) => global::System.Convert.ToChar(_value);
+
+        global::System.DateTime global::System.IConvertible.ToDateTime(global::System.IFormatProvider? provider) => global::System.Convert.ToDateTime(_value);
+
+        decimal global::System.IConvertible.ToDecimal(global::System.IFormatProvider? provider) => global::System.Convert.ToDecimal(_value);
+
+        double global::System.IConvertible.ToDouble(global::System.IFormatProvider? provider) => global::System.Convert.ToDouble(_value);
+
+        short global::System.IConvertible.ToInt16(global::System.IFormatProvider? provider) => global::System.Convert.ToInt16(_value);
+
+        int global::System.IConvertible.ToInt32(global::System.IFormatProvider? provider) => global::System.Convert.ToInt32(_value);
+
+        long global::System.IConvertible.ToInt64(global::System.IFormatProvider? provider) => global::System.Convert.ToInt64(_value);
+
+        sbyte global::System.IConvertible.ToSByte(global::System.IFormatProvider? provider) => global::System.Convert.ToSByte(_value);
+
+        float global::System.IConvertible.ToSingle(global::System.IFormatProvider? provider) => global::System.Convert.ToSingle(_value);
+
+        ushort global::System.IConvertible.ToUInt16(global::System.IFormatProvider? provider) => global::System.Convert.ToUInt16(_value);
+
+        uint global::System.IConvertible.ToUInt32(global::System.IFormatProvider? provider) => global::System.Convert.ToUInt32(_value);
+
+        ulong global::System.IConvertible.ToUInt64(global::System.IFormatProvider? provider) => global::System.Convert.ToUInt64(_value);
+
+        string global::System.IConvertible.ToString(global::System.IFormatProvider? provider) => _value.ToString(provider);
+
+        object global::System.IConvertible.ToType(global::System.Type conversionType, global::System.IFormatProvider? provider) =>
+            conversionType == typeof(OrderId)
+                ? this
+                : global::System.Convert.ChangeType(_value, conversionType, provider)!;
     }
 }

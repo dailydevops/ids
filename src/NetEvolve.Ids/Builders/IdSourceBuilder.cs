@@ -17,6 +17,25 @@ internal static class IdSourceBuilder
         "ulong",
     ];
 
+    // IConvertible conversions that take only a format provider, with their return type.
+    private static readonly (string Method, string Result)[] ConvertibleMethods =
+    [
+        ("ToBoolean", "bool"),
+        ("ToByte", "byte"),
+        ("ToChar", "char"),
+        ("ToDateTime", "global::System.DateTime"),
+        ("ToDecimal", "decimal"),
+        ("ToDouble", "double"),
+        ("ToInt16", "short"),
+        ("ToInt32", "int"),
+        ("ToInt64", "long"),
+        ("ToSByte", "sbyte"),
+        ("ToSingle", "float"),
+        ("ToUInt16", "ushort"),
+        ("ToUInt32", "uint"),
+        ("ToUInt64", "ulong"),
+    ];
+
     internal static string Build(IdDeclaration declaration) =>
         GeneratedSource.Wrap(declaration, BuildStruct(declaration));
 
@@ -339,8 +358,48 @@ internal static class IdSourceBuilder
             $"public static explicit operator {type}({name} id) => id._value;"
         );
 
+        // Guid and Ulid do not implement IConvertible, so their IDs do not either: an ID converts like its raw value.
+        var isConvertible = isInteger || isString;
+        if (isConvertible)
+        {
+            const string Convertible = "global::System.IConvertible";
+            _ = Add(
+                Key(Convertible + ".GetTypeCode"),
+                isString
+                    ? $"global::System.TypeCode {Convertible}.GetTypeCode() => global::System.TypeCode.String;"
+                    : $"global::System.TypeCode {Convertible}.GetTypeCode() => _value.GetTypeCode();"
+            );
+            foreach (var (method, result) in ConvertibleMethods)
+            {
+                // The typed overloads of Convert are what the raw type itself calls, and they do not box.
+                _ = Add(
+                    Key($"{Convertible}.{method}", Provider),
+                    isString
+                        ? $"{result} {Convertible}.{method}({Provider}? provider) =>\n    global::System.Convert.{method}(_value, provider);"
+                        : $"{result} {Convertible}.{method}({Provider}? provider) => global::System.Convert.{method}(_value);"
+                );
+            }
+
+            _ = Add(
+                Key(Convertible + ".ToString", Provider),
+                isString
+                    ? $"string {Convertible}.ToString({Provider}? provider) => ToString();"
+                    : $"string {Convertible}.ToString({Provider}? provider) => _value.ToString(provider);"
+            );
+            _ = Add(
+                Key(Convertible + ".ToType", "global::System.Type", Provider),
+                $$"""
+                object {{Convertible}}.ToType(global::System.Type conversionType, {{Provider}}? provider) =>
+                    conversionType == typeof({{name}})
+                        ? this
+                        : global::System.Convert.ChangeType(_value, conversionType, provider)!;
+                """
+            );
+        }
+
         var formattable =
-            $"global::System.IUtf8SpanParsable<{name}>, global::System.IFormattable,\n    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable";
+            $"global::System.IUtf8SpanParsable<{name}>, global::System.IFormattable,\n    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable"
+            + (isConvertible ? ", global::System.IConvertible" : string.Empty);
         var text = new StringBuilder();
         _ = text.Append(
                 $$"""
