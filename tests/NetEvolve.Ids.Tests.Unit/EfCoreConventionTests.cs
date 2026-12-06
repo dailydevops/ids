@@ -184,6 +184,7 @@ public class EfCoreConventionTests
     [Arguments("Shop.Domain", "ConfigureShopDomainIds")]
     [Arguments("Acme-Shop.Core_1", "ConfigureAcmeShopCore_1Ids")]
     [Arguments("Consumer", "ConfigureConsumerIds")]
+    [Arguments("---", "ConfigureIds")]
     public async Task Extension_MethodName_CarriesTheReducedAssemblyName(
         string assemblyName,
         string expectedMethod,
