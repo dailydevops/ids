@@ -92,11 +92,15 @@ public class IntegerBackingTypeTests
         cancellationToken.ThrowIfCancellationRequested();
         var generated = Generate(backing, cancellationToken);
 
-        _ = await Assert.That(generated).Contains("operator <(OrderId left, OrderId right) => left._value < right._value;");
+        _ = await Assert
+            .That(generated)
+            .Contains("operator <(OrderId left, OrderId right) => left._value < right._value;");
         _ = await Assert
             .That(generated)
             .Contains("operator <=(OrderId left, OrderId right) => left._value <= right._value;");
-        _ = await Assert.That(generated).Contains("operator >(OrderId left, OrderId right) => left._value > right._value;");
+        _ = await Assert
+            .That(generated)
+            .Contains("operator >(OrderId left, OrderId right) => left._value > right._value;");
         _ = await Assert
             .That(generated)
             .Contains("operator >=(OrderId left, OrderId right) => left._value >= right._value;");
