@@ -23,6 +23,8 @@ internal static class SystemTextJsonRegistrationSourceBuilder
             .Combine(integrations)
             .Where(static pair =>
                 EfCoreConventionSourceBuilder.IsValid(pair.Left)
+                // A converter attribute the user applied wins; registering ours in the options would override it.
+                && !pair.Left.HasJsonConverterAttribute
                 && pair.Right.Resolve(pair.Left).HasFlag(Integrations.SystemTextJson)
             )
             .Select(static (pair, _) => EfCoreConventionSourceBuilder.GetTypeName(pair.Left))
