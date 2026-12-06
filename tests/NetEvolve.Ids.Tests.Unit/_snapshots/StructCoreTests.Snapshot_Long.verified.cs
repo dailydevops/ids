@@ -17,9 +17,9 @@ namespace Shop
 
         public static OrderId Empty => default;
 
-        public bool IsEmpty => global::System.Collections.Generic.EqualityComparer<long>.Default.Equals(_value, default);
+        public bool IsEmpty => _value == default;
 
-        public bool Equals(OrderId other) => global::System.Collections.Generic.EqualityComparer<long>.Default.Equals(_value, other._value);
+        public bool Equals(OrderId other) => _value == other._value;
 
         public int CompareTo(OrderId other) => _value.CompareTo(other._value);
 
@@ -30,7 +30,7 @@ namespace Shop
 
         public override bool Equals(object? obj) => obj is OrderId other && Equals(other);
 
-        public override int GetHashCode() => global::System.Collections.Generic.EqualityComparer<long>.Default.GetHashCode(_value);
+        public override int GetHashCode() => _value.GetHashCode();
 
         public override string ToString() => _value.ToString();
 

@@ -6,6 +6,18 @@ using Microsoft.CodeAnalysis;
 /// <summary>Renders the generated part of an ID struct from its model.</summary>
 internal static class IdSourceBuilder
 {
+    private static readonly HashSet<string> IntegerTypes =
+    [
+        "byte",
+        "sbyte",
+        "short",
+        "ushort",
+        "int",
+        "uint",
+        "long",
+        "ulong",
+    ];
+
     /// <summary>
     /// Whether the declaration is a shape the generator can complete: a non-generic <c>partial struct</c> that is
     /// not a <c>ref struct</c> and sits in non-generic <see langword="partial"/> types only.
@@ -81,6 +93,12 @@ internal static class IdSourceBuilder
         var name = declaration.Name;
         var type = declaration.BackingType;
         var comparer = $"global::System.Collections.Generic.EqualityComparer<{type}>.Default";
+
+        // Integer backing types compare and hash directly; everything else goes through the default comparer.
+        var isInteger = IntegerTypes.Contains(type);
+        var isEmpty = isInteger ? "_value == default" : $"{comparer}.Equals(_value, default)";
+        var equals = isInteger ? "_value == other._value" : $"{comparer}.Equals(_value, other._value)";
+        var hashCode = isInteger ? "_value.GetHashCode()" : $"{comparer}.GetHashCode(_value)";
         var declared = new HashSet<string>(declaration.DeclaredMembers.AsImmutableArray());
         var members = new List<string>();
 
@@ -118,11 +136,8 @@ internal static class IdSourceBuilder
         _ = Add(Key(".ctor", type), $"public {name}({type} value) => _value = value;");
         _ = Add("N:Value", $"public {type} Value => _value;");
         _ = Add("N:Empty", $"public static {name} Empty => default;");
-        _ = Add("N:IsEmpty", $"public bool IsEmpty => {comparer}.Equals(_value, default);");
-        _ = Add(
-            Key("Equals", "@self"),
-            $"public bool Equals({name} other) => {comparer}.Equals(_value, other._value);"
-        );
+        _ = Add("N:IsEmpty", $"public bool IsEmpty => {isEmpty};");
+        _ = Add(Key("Equals", "@self"), $"public bool Equals({name} other) => {equals};");
         _ = Add(Key("CompareTo", "@self"), $"public int CompareTo({name} other) => _value.CompareTo(other._value);");
         _ = Add(
             Key("global::System.IComparable.CompareTo", "object"),
@@ -137,7 +152,7 @@ internal static class IdSourceBuilder
             Key("Equals", "object"),
             $"public override bool Equals(object? obj) => obj is {name} other && Equals(other);"
         );
-        _ = Add(Key("GetHashCode"), $"public override int GetHashCode() => {comparer}.GetHashCode(_value);");
+        _ = Add(Key("GetHashCode"), $"public override int GetHashCode() => {hashCode};");
         _ = Add(Key("ToString"), "public override string ToString() => _value.ToString();");
         _ = Add(
             Key("ToString", "string", Provider),
