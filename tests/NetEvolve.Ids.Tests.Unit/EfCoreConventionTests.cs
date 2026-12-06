@@ -233,6 +233,145 @@ public class EfCoreConventionTests
     }
 
     [Test]
+    public async Task Context_GuidAndUlidKeys_GetAValueOnAddUnlessConfigured(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assemblyName = "Shop.Domain" + Guid.NewGuid().ToString("N");
+        var assembly = Load(
+            assemblyName,
+            """
+            using System.Linq;
+            using Microsoft.EntityFrameworkCore;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<System.Guid>] public partial struct GuidKey;
+                [Id<ByteAether.Ulid.Ulid>] public partial struct UlidKey;
+                [Id<int>] public partial struct IntKey;
+                [Id<string>] public partial struct StringKey;
+                public class Guids { public GuidKey Id { get; set; } }
+                public class Ulids { public UlidKey Id { get; set; } }
+                public class Ints { public IntKey Id { get; set; } }
+                public class Strings { public StringKey Id { get; set; } }
+                public class Never { public GuidKey Id { get; set; } }
+                public class Parent { public GuidKey Id { get; set; } }
+                public class Child { public GuidKey Id { get; set; } public GuidKey ParentId { get; set; } public Parent? Parent { get; set; } }
+                public class Raw { public System.Guid A { get; set; } public System.Guid B { get; set; } }
+                public class Composite { public GuidKey A { get; set; } public UlidKey B { get; set; } }
+                public class Ctx : DbContext
+                {
+                    public DbSet<Guids> Guids => Set<Guids>();
+                    public DbSet<Ulids> Ulids => Set<Ulids>();
+                    protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseSqlite("Data Source=:memory:");
+                    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+                        configurationBuilder.ConfigureIds();
+                    protected override void OnModelCreating(ModelBuilder builder)
+                    {
+                        builder.Entity<Ints>().Property(e => e.Id).ValueGeneratedNever();
+                        builder.Entity<Strings>().HasKey(e => e.Id);
+                        builder.Entity<Never>().Property(e => e.Id).ValueGeneratedNever();
+                        builder.Entity<Child>().HasOne(c => c.Parent).WithMany().HasForeignKey(c => c.ParentId);
+                        builder.Entity<Composite>().HasKey(e => new { e.A, e.B });
+                        builder.Entity<Raw>().HasKey(e => new { e.A, e.B });
+                    }
+                }
+                public static class Probe
+                {
+                    public static string Run()
+                    {
+                        using var context = new Ctx();
+                        context.Database.OpenConnection();
+                        context.Database.EnsureCreated();
+                        var g = new[] { new Guids(), new Guids() };
+                        var u = new[] { new Ulids(), new Ulids() };
+                        context.Guids.AddRange(g);
+                        context.Ulids.AddRange(u);
+                        context.SaveChanges();
+                        var count = context.Guids.Count();
+                        string Of<T>(string name) => context.Model.FindEntityType(typeof(T))!.FindProperty(name)!.ValueGenerated.ToString();
+                        return string.Join("|",
+                            !g[0].Id.IsEmpty && !g[1].Id.IsEmpty && g[0].Id != g[1].Id,
+                            !u[0].Id.IsEmpty && !u[1].Id.IsEmpty && u[0].Id != u[1].Id,
+                            count,
+                            Of<Ints>("Id"), Of<Strings>("Id"), Of<Never>("Id"),
+                            Of<Child>("Id"), Of<Child>("ParentId"),
+                            Of<Composite>("A"), Of<Composite>("B"), Of<Raw>("A"), Of<Raw>("B"));
+                    }
+                }
+            }
+            """.Replace(
+                "ConfigureIds()",
+                "ConfigureShopDomain" + assemblyName["Shop.Domain".Length..] + "Ids()",
+                StringComparison.Ordinal
+            ),
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("True|True|2|Never|Never|Never|OnAdd|Never|Never|Never|Never|Never");
+    }
+
+    [Test]
+    public async Task Context_GuidKeyWithDatabaseDefault_KeepsTheDatabaseValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assemblyName = "Shop.Domain" + Guid.NewGuid().ToString("N");
+        var assembly = Load(
+            assemblyName,
+            """
+            using System.Linq;
+            using Microsoft.EntityFrameworkCore;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<System.Guid>] public partial struct GuidKey
+                {
+                    public static GuidKey New() => new(System.Guid.Parse("7f9619ff-8b86-d011-b42d-00c04fc964ff"));
+                }
+                [Id<System.Guid>] public partial struct PlainKey;
+                public class WithSql { public GuidKey Id { get; set; } }
+                public class WithValue { public GuidKey Id { get; set; } }
+                public class Plain { public PlainKey Id { get; set; } }
+                public class Declared { public GuidKey Id { get; set; } }
+                public class Ctx : DbContext
+                {
+                    protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseSqlite("Data Source=:memory:");
+                    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+                        configurationBuilder.ConfigureIds();
+                    protected override void OnModelCreating(ModelBuilder builder)
+                    {
+                        builder.Entity<WithSql>().Property(e => e.Id).HasDefaultValueSql("lower(hex(randomblob(16)))");
+                        builder.Entity<WithValue>().Property(e => e.Id).HasDefaultValue(default(GuidKey));
+                        _ = builder.Entity<Plain>();
+                        _ = builder.Entity<Declared>();
+                    }
+                }
+                public static class Probe
+                {
+                    public static string Run()
+                    {
+                        using var context = new Ctx();
+                        string Has<T>() => (context.Model.FindEntityType(typeof(T))!.FindProperty("Id")!.GetValueGeneratorFactory() is not null).ToString();
+                        var declared = context.Add(new Declared()).Entity.Id;
+                        return string.Join("|", Has<WithSql>(), Has<WithValue>(), Has<Plain>(), declared.Value);
+                    }
+                }
+            }
+            """.Replace(
+                "ConfigureIds()",
+                "ConfigureShopDomain" + assemblyName["Shop.Domain".Length..] + "Ids()",
+                StringComparison.Ordinal
+            ),
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("False|False|True|7f9619ff-8b86-d011-b42d-00c04fc964ff");
+    }
+
+    [Test]
     [Arguments("Shop.Domain", "ConfigureShopDomainIds")]
     [Arguments("Acme-Shop.Core_1", "ConfigureAcmeShopCore_1Ids")]
     [Arguments("Consumer", "ConfigureConsumerIds")]
@@ -323,7 +462,7 @@ public class EfCoreConventionTests
         var compilation = GeneratorHarness.CreateCompilation(
             assemblyName,
             source,
-            EfCoreReferences(),
+            [.. EfCoreReferences(), MetadataReference.CreateFromFile(typeof(ByteAether.Ulid.Ulid).Assembly.Location)],
             cancellationToken
         );
         var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);

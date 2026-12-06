@@ -24,7 +24,9 @@ internal static class EfCoreConventionSourceBuilder
             .Where(static pair =>
                 IsValid(pair.Left) && pair.Right.Resolve(pair.Left).HasFlag(Integrations.EntityFramework)
             )
-            .Select(static (pair, _) => GeneratedSource.GetTypeName(pair.Left))
+            .Select(
+                static (pair, _) => new ConventionId(GeneratedSource.GetTypeName(pair.Left), GeneratesValue(pair.Left))
+            )
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(
@@ -60,7 +62,13 @@ internal static class EfCoreConventionSourceBuilder
         "global::System.Collections.Generic.IReadOnlyCollection<{0}>",
     ];
 
-    internal static string Build(ImmutableArray<string> typeNames, string assemblyIdentifier)
+    /// <summary>An ID of the convention, and whether EF Core generates its value on add (Guid and Ulid).</summary>
+    internal readonly record struct ConventionId(string Name, bool GeneratesValue);
+
+    private static bool GeneratesValue(IdDeclaration declaration) =>
+        declaration.BackingIsUlid || declaration.BackingType == "global::System.Guid";
+
+    internal static string Build(ImmutableArray<ConventionId> ids, string assemblyIdentifier)
     {
         var source = new StringBuilder(GeneratedSource.Header);
         _ = source
@@ -86,8 +94,8 @@ internal static class EfCoreConventionSourceBuilder
                 """
             );
 
-        var ordered = typeNames.OrderBy(static n => n, StringComparer.Ordinal).ToArray();
-        foreach (var typeName in ordered)
+        var ordered = ids.OrderBy(static n => n.Name, StringComparer.Ordinal).ToArray();
+        foreach (var typeName in ordered.Select(static i => i.Name))
         {
             _ = source
                 .Append("            _ = configurationBuilder.Properties<")
@@ -107,6 +115,7 @@ internal static class EfCoreConventionSourceBuilder
         _ = source.Append(
             """
                         configurationBuilder.Conventions.Add(static _ => new CollectionConvention());
+                        configurationBuilder.Conventions.Add(static _ => new KeyConvention());
                         return configurationBuilder;
                     }
 
@@ -127,7 +136,7 @@ internal static class EfCoreConventionSourceBuilder
         );
 
         var keyword = "if";
-        foreach (var typeName in ordered)
+        foreach (var typeName in ordered.Select(static i => i.Name))
         {
             _ = source
                 .Append("                ")
@@ -140,47 +149,131 @@ internal static class EfCoreConventionSourceBuilder
             keyword = "else if";
         }
 
-        return source
-            .Append(
-                """
-                                if (converter is null)
-                                {
-                                    return;
-                                }
-
-                                // EF Core 11 creates the element type with the primitive collection and obsoletes SetElementType,
-                                // which no longer creates one. EF Core 10 and earlier still need it.
-                #pragma warning disable CS0618
-                                if (propertyBuilder.Metadata.GetElementType() is null)
-                                {
-                                    _ = propertyBuilder.Metadata.SetElementType(element!);
-                                }
-                #pragma warning restore CS0618
-
-                                _ = propertyBuilder.Metadata.GetElementType()?.SetValueConverter(converter);
-                            }
-
-                            private static bool IsCollectionShape(global::System.Type type)
+        _ = source.Append(
+            """
+                            if (converter is null)
                             {
-                                if (!type.IsGenericType)
-                                {
-                                    return false;
-                                }
-
-                                var definition = type.GetGenericTypeDefinition();
-                                return definition == typeof(global::System.Collections.Generic.List<>)
-                                    || definition == typeof(global::System.Collections.Generic.IList<>)
-                                    || definition == typeof(global::System.Collections.Generic.ICollection<>)
-                                    || definition == typeof(global::System.Collections.Generic.IReadOnlyList<>)
-                                    || definition == typeof(global::System.Collections.Generic.IReadOnlyCollection<>);
+                                return;
                             }
+
+                            // EF Core 11 creates the element type with the primitive collection and obsoletes SetElementType,
+                            // which no longer creates one. EF Core 10 and earlier still need it.
+            #pragma warning disable CS0618
+                            if (propertyBuilder.Metadata.GetElementType() is null)
+                            {
+                                _ = propertyBuilder.Metadata.SetElementType(element!);
+                            }
+            #pragma warning restore CS0618
+
+                            _ = propertyBuilder.Metadata.GetElementType()?.SetValueConverter(converter);
+                        }
+
+                        private static bool IsCollectionShape(global::System.Type type)
+                        {
+                            if (!type.IsGenericType)
+                            {
+                                return false;
+                            }
+
+                            var definition = type.GetGenericTypeDefinition();
+                            return definition == typeof(global::System.Collections.Generic.List<>)
+                                || definition == typeof(global::System.Collections.Generic.IList<>)
+                                || definition == typeof(global::System.Collections.Generic.ICollection<>)
+                                || definition == typeof(global::System.Collections.Generic.IReadOnlyList<>)
+                                || definition == typeof(global::System.Collections.Generic.IReadOnlyCollection<>);
                         }
                     }
-                }
 
-                """
-            )
-            .ToString();
+
+                    // EF Core generates the value of a raw Guid key on add but not of a value-converted key. This does the same
+                    // for the Guid and Ulid IDs by calling their New(). An explicit value generation configuration or a database default wins,
+                    // composite keys are left alone, and so is a key that is also a foreign key.
+                    private sealed class KeyConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IModelFinalizingConvention
+                    {
+                        public void ProcessModelFinalizing(
+                            global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionModelBuilder modelBuilder,
+                            global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IConventionContext<global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionModelBuilder> context
+                        )
+                        {
+                            foreach (var entityType in modelBuilder.Metadata.GetEntityTypes())
+                            {
+                                var key = entityType.FindPrimaryKey();
+                                if (key is null || key.Properties.Count != 1 || key.Properties[0].IsForeignKey())
+                                {
+                                    continue;
+                                }
+
+                                var property = key.Properties[0];
+                                global::System.Type? generator = null;
+            """
+        );
+
+        var generating = ordered.Where(static i => i.GeneratesValue).ToArray();
+        keyword = "if";
+        for (var i = 0; i < generating.Length; i++)
+        {
+            _ = source
+                .Append("                    ")
+                .Append(keyword)
+                .Append(" (property.ClrType == typeof(")
+                .Append(generating[i].Name)
+                .Append("))\n                    {\n                        generator = typeof(IdValueGeneratorFactory")
+                .Append(i.ToString(CultureInfo.InvariantCulture))
+                .Append(");\n                    }\n");
+            keyword = "else if";
+        }
+
+        _ = source.Append(
+            """
+                                    // A database default or computed column wins. The relational annotations are checked by name
+                                    // so this code needs no reference to the relational package.
+                                    if (generator is null
+                                        || property.FindAnnotation("Relational:DefaultValueSql")?.Value is not null
+                                        || property.FindAnnotation("Relational:DefaultValue")?.Value is not null
+                                        || property.FindAnnotation("Relational:ComputedColumnSql")?.Value is not null)
+                                    {
+                                        continue;
+                                    }
+
+                                    // Both calls leave an explicit configuration of the user untouched. The generator is only
+                                    // set when the value is generated on add, so ValueGeneratedNever() stays in effect.
+                                    _ = property.Builder.ValueGenerated(global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd);
+                                    if (property.ValueGenerated == global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd)
+                                    {
+                                        _ = property.Builder.HasValueGeneratorFactory(generator);
+                                    }
+                                }
+                            }
+                        }
+
+            """
+        );
+
+        for (var i = 0; i < generating.Length; i++)
+        {
+            var name = generating[i].Name;
+            _ = source
+                .Append("        internal sealed class IdValueGenerator")
+                .Append(i.ToString(CultureInfo.InvariantCulture))
+                .Append(" : global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGenerator<")
+                .Append(name)
+                .Append(
+                    ">\n        {\n            public override bool GeneratesTemporaryValues => false;\n\n            public override "
+                )
+                .Append(name)
+                .Append(" Next(global::Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry) => ")
+                .Append(name)
+                .Append(".New();\n        }\n\n")
+                .Append("        internal sealed class IdValueGeneratorFactory")
+                .Append(i.ToString(CultureInfo.InvariantCulture))
+                .Append(
+                    " : global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGeneratorFactory\n        {\n            public override global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGenerator Create(\n                global::Microsoft.EntityFrameworkCore.Metadata.IProperty property,\n                global::Microsoft.EntityFrameworkCore.Metadata.ITypeBase typeBase\n            ) => new IdValueGenerator"
+                )
+                .Append(i.ToString(CultureInfo.InvariantCulture))
+                .Append("();\n        }\n\n");
+        }
+
+        return source.Append("    }\n}\n").ToString();
     }
 
     // Mirrors the checks of DeclarationDiagnostics, which reports through a SourceProductionContext.

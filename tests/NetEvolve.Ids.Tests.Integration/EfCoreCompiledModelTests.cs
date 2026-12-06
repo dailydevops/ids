@@ -22,12 +22,19 @@ public partial class EfCoreCompiledModelTests
             public CustomerId Customer { get; set; }
         }
 
+        public sealed class Account
+        {
+            public CustomerId Id { get; set; }
+        }
+
         public sealed class ShopContext(DbContextOptions<ShopContext> options) : DbContext(options)
         {
             protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>
                 builder.ConfigureConsumerIds();
 
             public DbSet<Order> Orders => Set<Order>();
+
+            public DbSet<Account> Accounts => Set<Account>();
         }
 
         // Design time only: the design-time services create the context through this factory.
@@ -49,6 +56,13 @@ public partial class EfCoreCompiledModelTests
                 var compiled = context.Model.GetType().Name == "ShopContextModel";
 
                 _ = context.Database.ExecuteSqlRaw("CREATE TABLE Orders (Id INTEGER PRIMARY KEY, Customer TEXT NOT NULL)");
+                _ = context.Database.ExecuteSqlRaw("CREATE TABLE Accounts (Id TEXT PRIMARY KEY)");
+                var first = new Account();
+                var second = new Account();
+                context.Accounts.AddRange(first, second);
+                _ = context.SaveChanges();
+                var generated = !first.Id.IsEmpty && !second.Id.IsEmpty && first.Id != second.Id;
+
                 var customer = new CustomerId(Guid.Parse("7f9619ff-8b86-d011-b42d-00c04fc964ff"));
                 var id = new OrderId(5);
                 _ = context.Orders.Add(new Order { Id = id, Customer = customer });
@@ -56,7 +70,7 @@ public partial class EfCoreCompiledModelTests
                 var found = context.Orders.Where(o => o.Id == id && o.Customer == customer).Single();
 
                 Console.WriteLine(context.Model.GetType().FullName);
-                return compiled && found.Id == id && found.Customer == customer ? 0 : 1;
+                return compiled && generated && found.Id == id && found.Customer == customer ? 0 : 1;
             }
         }
         """;
