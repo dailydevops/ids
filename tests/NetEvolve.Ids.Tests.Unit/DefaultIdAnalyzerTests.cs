@@ -71,6 +71,42 @@ public class DefaultIdAnalyzerTests
     }
 
     [Test]
+    [Arguments("class C { OrderId F() => default(OrderId); }", "default(OrderId)")]
+    [Arguments("class C { OrderId F() => new OrderId(); }", "new OrderId()")]
+    public async Task StringId_WithoutValue_ReportsWarning(
+        string code,
+        string expectedLocationText,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(expectedLocationText);
+        var source = "using NetEvolve.Ids;\n[Id<string>] partial struct OrderId;\n" + code;
+
+        var diagnostics = await AnalyzerHarness.RunAsync(source, cancellationToken);
+
+        var diagnostic = diagnostics.Single(d => d.Id == Id);
+        _ = await Assert
+            .That(diagnostic.Location.SourceSpan.Start)
+            .IsEqualTo(source.LastIndexOf(expectedLocationText, StringComparison.Ordinal));
+    }
+
+    [Test]
+    [Arguments("class C { bool F(OrderId id) => id == default; }")]
+    [Arguments("class C { OrderId F() => OrderId.Empty; }")]
+    public async Task StringId_Allowed_ReportsNothing(string code, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var diagnostics = await AnalyzerHarness.RunAsync(
+            "using NetEvolve.Ids;\n[Id<string>] partial struct OrderId;\n" + code,
+            cancellationToken
+        );
+
+        _ = await Assert.That(diagnostics.Where(d => d.Id == Id)).IsEmpty();
+    }
+
+    [Test]
     public async Task ComparisonInSameStatement_NonComparisonDefaultStillReports(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
