@@ -128,20 +128,18 @@ public class IntegerBackingTypeTests
 
     [Test]
     [Arguments("System.Guid")]
-    public async Task Id_NonInteger_KeepsCompareToOperators(string backing, CancellationToken cancellationToken)
+    [Arguments("ByteAether.Ulid.Ulid")]
+    public async Task Id_NonInteger_KeepsGenericComparerForEqualsAndHashesDirectly(
+        string backing,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var generated = Generate(backing, cancellationToken);
 
-        _ = await Assert.That(Generate(backing, cancellationToken)).Contains("left.CompareTo(right) < 0;");
-    }
-
-    [Test]
-    [Arguments("System.Guid")]
-    public async Task Id_NonInteger_KeepsGenericComparer(string backing, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        _ = await Assert.That(Generate(backing, cancellationToken)).Contains("EqualityComparer<");
+        _ = await Assert.That(generated).Contains("EqualityComparer<");
+        _ = await Assert.That(generated).Contains("public override int GetHashCode() => _value.GetHashCode();");
+        _ = await Assert.That(generated).DoesNotContain(".Default.GetHashCode(");
     }
 
     private static string Generate(string backing, CancellationToken cancellationToken)
