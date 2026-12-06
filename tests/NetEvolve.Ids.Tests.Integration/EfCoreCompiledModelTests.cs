@@ -90,9 +90,7 @@ public partial class EfCoreCompiledModelTests
                     <EnableAotAnalyzer>true</EnableAotAnalyzer>
                   </PropertyGroup>
                   <ItemGroup>
-                    <ProjectReference Include="{NativeAotTests.Metadata(
-                    "GeneratorVariantProject"
-                )}" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssembly")}" />
                     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="{efVersion}" />
                     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="{efVersion}" PrivateAssets="all" />
                   </ItemGroup>

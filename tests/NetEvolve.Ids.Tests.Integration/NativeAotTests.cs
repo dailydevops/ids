@@ -86,9 +86,7 @@ public partial class NativeAotTests
                     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                   </PropertyGroup>
                   <ItemGroup>
-                    <ProjectReference Include="{Metadata(
-                    "GeneratorVariantProject"
-                )}" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+                    <Analyzer Include="{Metadata("GeneratorVariantAssembly")}" />
                   </ItemGroup>
                 </Project>
                 """,
