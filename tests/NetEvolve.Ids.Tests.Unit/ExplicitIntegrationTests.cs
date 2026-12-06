@@ -375,6 +375,34 @@ public class ExplicitIntegrationTests
     }
 
     [Test]
+    [Arguments("IdSupportEntityFramework")]
+    [Arguments("IdSupportSystemTextJson")]
+    [Arguments("IdSupportTypeConverter")]
+    [Arguments("IdSupportOpenApi")]
+    public async Task IdLevel_RequestedByAssemblyToo_LibraryNotReferenced_ReportsErrorOnBothAttributes(
+        string attribute,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(attribute);
+        var source =
+            $"using NetEvolve.Ids;\n[assembly: IdAutoGeneration(false)]\n[assembly: {attribute}]\n[Id<int>] [{attribute}] partial struct OrderId;";
+
+        var (_, diagnostics) = Run(source, [], cancellationToken);
+
+        _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009", "NEID0009"]);
+        var starts = diagnostics.Select(d => d.Location.SourceSpan.Start).Order().ToList();
+        _ = await Assert
+            .That(starts)
+            .IsEquivalentTo([
+                source.IndexOf(attribute, StringComparison.Ordinal),
+                source.LastIndexOf(attribute, StringComparison.Ordinal),
+            ]);
+        _ = await Assert.That(diagnostics.All(d => d.Location.SourceSpan.Length == attribute.Length)).IsTrue();
+    }
+
+    [Test]
     public async Task Assembly_MissingLibraryForOneIntegration_DoesNotAffectOthers(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
