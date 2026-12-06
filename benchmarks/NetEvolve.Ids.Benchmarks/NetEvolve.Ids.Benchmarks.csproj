@@ -2,13 +2,16 @@
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <!-- Matches the Roslyn API version of the generator variant referenced below. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.0.*" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="BenchmarkDotNet.Attributes" />
     <Using Include="BenchmarkDotNet.Configs" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Runs the generator on this project, so the benchmarks use generated IDs. -->
-    <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <!-- Runs the generator on this project, so the benchmarks use generated IDs. The assembly is referenced as well,
+         so the generator benchmarks can load the generator type by reflection and drive it directly. -->
+    <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
   </ItemGroup>
 </Project>
