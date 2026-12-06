@@ -15,6 +15,10 @@ using Microsoft.CodeAnalysis;
 /// <param name="IsRefLike">Whether the type is a <c>ref struct</c>.</param>
 /// <param name="TypeParameterCount">Number of type parameters, zero for a non-generic type.</param>
 /// <param name="BackingType">Fully qualified display string of the attribute's type argument.</param>
+/// <param name="BackingIsReferenceType">Whether the backing type is a reference type, which no ID can be backed by.</param>
+/// <param name="MissingBackingInterfaces">Display names of the required interfaces a custom backing type lacks; empty for built-in backing types.</param>
+/// <param name="BackingSupportsUtf8">Whether the backing type implements <c>IUtf8SpanParsable</c> and <c>IUtf8SpanFormattable</c>.</param>
+/// <param name="BackingTypeLocation">Location of the type argument of the attribute.</param>
 /// <param name="DeclaredMembers">Signature keys of the members the user declared explicitly, without compiler-generated ones: <c>M:name(parameter types)</c> for methods, constructors and operators, <c>N:name</c> for everything else.</param>
 /// <param name="HasJsonConverterAttribute">Whether any part of the declaration already carries <c>[JsonConverter]</c>.</param>
 /// <param name="HasTypeConverterAttribute">Whether any part of the declaration already carries <c>[TypeConverter]</c>.</param>
@@ -31,6 +35,10 @@ internal sealed record IdDeclaration(
     bool IsRefLike,
     int TypeParameterCount,
     string BackingType,
+    bool BackingIsReferenceType,
+    EquatableArray<string> MissingBackingInterfaces,
+    bool BackingSupportsUtf8,
+    SourceLocation BackingTypeLocation,
     EquatableArray<string> DeclaredMembers,
     bool HasJsonConverterAttribute,
     bool HasTypeConverterAttribute,

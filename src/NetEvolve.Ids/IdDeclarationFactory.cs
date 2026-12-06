@@ -56,6 +56,10 @@ internal static class IdDeclarationFactory
                 .Attributes[0]
                 .AttributeClass!.TypeArguments[0]
                 .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            false,
+            default,
+            true,
+            new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span),
             new EquatableArray<string>(GetDeclaredMembers(symbol)),
             HasAttribute(
                 symbol,

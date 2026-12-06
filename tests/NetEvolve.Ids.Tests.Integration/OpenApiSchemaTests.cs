@@ -14,6 +14,7 @@ public class OpenApiSchemaTests
     [Arguments("long", "rawLong")]
     [Arguments("guid", "rawGuid")]
     [Arguments("nullableInt", "rawNullableInt")]
+    [Arguments("revision", "rawRevision")]
     public async Task Property_OfId_HasTheSchemaOfTheRawType(
         string idProperty,
         string rawProperty,
@@ -124,13 +125,26 @@ public class OpenApiSchemaTests
         LongBoundId Long,
         GuidBoundId Guid,
         IntBoundId? NullableInt,
+        RevisionBoundId Revision,
         int RawInt,
         long RawLong,
         Guid RawGuid,
-        int? RawNullableInt
+        int? RawNullableInt,
+        Revision RawRevision
     )
     {
         internal static Payload Empty { get; } =
-            new(IntBoundId.Empty, LongBoundId.Empty, GuidBoundId.Empty, null, 0, 0, System.Guid.Empty, null);
+            new(
+                IntBoundId.Empty,
+                LongBoundId.Empty,
+                GuidBoundId.Empty,
+                null,
+                RevisionBoundId.Empty,
+                0,
+                0,
+                System.Guid.Empty,
+                null,
+                default
+            );
     }
 }
