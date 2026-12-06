@@ -1,0 +1,306 @@
+namespace NetEvolve.Ids.Tests.Unit;
+
+using System.Reflection;
+using Microsoft.CodeAnalysis;
+
+public class SystemTextJsonConverterTests
+{
+    private const string HintSuffix = ".SystemTextJson.g.cs";
+
+    [Test]
+    public Task Snapshot_Int(CancellationToken cancellationToken) =>
+        Snapshot("namespace Shop { [Id<int>] public partial struct OrderId; }", cancellationToken);
+
+    [Test]
+    public Task Snapshot_Guid(CancellationToken cancellationToken) =>
+        Snapshot("namespace Shop { [Id<System.Guid>] internal partial struct OrderId; }", cancellationToken);
+
+    [Test]
+    public Task Snapshot_Nested(CancellationToken cancellationToken) =>
+        Snapshot(
+            "namespace Shop { public partial class Outer { [Id<long>] internal partial struct OrderId; } }",
+            cancellationToken
+        );
+
+    [Test]
+    public async Task Converter_JsonNotReferenced_IsNotGenerated(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate("[Id<int>] partial struct OrderId;", withJson: false, cancellationToken);
+
+        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert.That(sources).HasSingleItem();
+    }
+
+    [Test]
+    public async Task Converter_AutoGenerationDisabled_IsNotGenerated(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(
+            "[assembly: IdAutoGeneration(false)]\n[Id<int>] partial struct OrderId;",
+            withJson: true,
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert.That(sources).HasSingleItem();
+    }
+
+    [Test]
+    public async Task Converter_InvalidDeclaration_IsNotGenerated(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate("[Id<int>] partial class OrderId;", withJson: true, cancellationToken);
+
+        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("int", "42")]
+    [Arguments("long", "42L")]
+    [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
+    public async Task Json_IsByteIdenticalToTheRawValue(
+        string backing,
+        string value,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = LoadProbe(backing, value, cancellationToken);
+
+        var pairs = (string[][])probe.GetMethod("Compare")!.Invoke(null, null)!;
+
+        _ = await Assert.That(pairs.Length).IsGreaterThan(0);
+        foreach (var pair in pairs)
+        {
+            _ = await Assert.That(pair[0]).IsEqualTo(pair[1]);
+        }
+
+        // Guard against a vacuous comparison: the ID is the bare value, not an object.
+        _ = await Assert.That(pairs[0][0]).DoesNotStartWith("{");
+    }
+
+    [Test]
+    [Arguments("int", "42")]
+    [Arguments("long", "42L")]
+    [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
+    public async Task Json_RoundTrips(string backing, string value, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = LoadProbe(backing, value, cancellationToken);
+
+        var result = (bool)probe.GetMethod("RoundTrip")!.Invoke(null, null)!;
+
+        _ = await Assert.That(result).IsTrue();
+    }
+
+    [Test]
+    [Arguments("int", "42")]
+    [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
+    public async Task Json_AllocatesNoMoreThanTheRawValue(
+        string backing,
+        string value,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = LoadProbe(backing, value, cancellationToken);
+
+        var bytes = (long[])probe.GetMethod("Allocations")!.Invoke(null, null)!;
+
+        // [id write, raw write, id read, raw read]
+        _ = await Assert.That(bytes[0]).IsLessThanOrEqualTo(bytes[1]);
+        _ = await Assert.That(bytes[2]).IsLessThanOrEqualTo(bytes[3]);
+    }
+
+    [Test]
+    public async Task Converter_UserDeclaredNestedType_Wins(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            """
+            using System;
+            using System.Text.Json;
+            using System.Text.Json.Serialization;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<int>]
+                public partial struct OrderId
+                {
+                    public sealed class SystemTextJsonConverter : JsonConverter<OrderId>
+                    {
+                        public override OrderId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+                            new OrderId(reader.GetInt32() - 1000);
+
+                        public override void Write(Utf8JsonWriter writer, OrderId value, JsonSerializerOptions options) =>
+                            writer.WriteNumberValue(value.Value + 1000);
+                    }
+                }
+                public static class Probe
+                {
+                    public static string Run() =>
+                        JsonSerializer.Serialize(new OrderId(5)) + "|" + JsonSerializer.Deserialize<OrderId>("1007").Value;
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var result = assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+
+        _ = await Assert.That(result).IsEqualTo("1005|7");
+    }
+
+    private static Type LoadProbe(string backing, string value, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using System;
+            using System.Buffers;
+            using System.Collections.Generic;
+            using System.Text;
+            using System.Text.Json;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<{{backing}}>] public partial struct OrderId;
+                public sealed class Holder { public OrderId Id { get; set; } public OrderId? Parent { get; set; } }
+                public sealed class RawHolder { public {{backing}} Id { get; set; } public {{backing}}? Parent { get; set; } }
+                public static class Probe
+                {
+                    private static string J<T>(T value) => JsonSerializer.Serialize(value);
+
+                    public static string[][] Compare()
+                    {
+                        var raw = {{value}};
+                        var id = new OrderId(raw);
+                        return
+                        [
+                            [J(id), J(raw)],
+                            [J((OrderId?)id), J(({{backing}}?)raw)],
+                            [J((OrderId?)null), J(({{backing}}?)null)],
+                            [J(new[] { id, id }), J(new[] { raw, raw })],
+                            [J(new List<OrderId?> { id, null }), J(new List<{{backing}}?> { raw, null })],
+                            [J(new Dictionary<OrderId, int> { [id] = 1 }), J(new Dictionary<{{backing}}, int> { [raw] = 1 })],
+                            [J(new Holder { Id = id, Parent = id }), J(new RawHolder { Id = raw, Parent = raw })],
+                            [J(new Holder { Id = id }), J(new RawHolder { Id = raw })],
+                        ];
+                    }
+
+                    public static bool RoundTrip()
+                    {
+                        var raw = {{value}};
+                        var id = new OrderId(raw);
+                        var dictionary = JsonSerializer.Deserialize<Dictionary<OrderId, int>>(J(new Dictionary<OrderId, int> { [id] = 7 }))!;
+                        var holder = JsonSerializer.Deserialize<Holder>(J(new Holder { Id = id, Parent = null }))!;
+                        return JsonSerializer.Deserialize<OrderId>(J(id)) == id
+                            && JsonSerializer.Deserialize<OrderId?>("null") is null
+                            && dictionary[id] == 7
+                            && holder.Id == id
+                            && holder.Parent is null;
+                    }
+
+                    public static long[] Allocations()
+                    {
+                        var raw = {{value}};
+                        var id = new OrderId(raw);
+                        var json = Encoding.UTF8.GetBytes(J(new Dictionary<{{backing}}, {{backing}}> { [raw] = raw }));
+                        var buffer = new ArrayBufferWriter<byte>(256);
+                        using var writer = new Utf8JsonWriter(buffer);
+                        var idMap = new Dictionary<OrderId, OrderId> { [id] = id };
+                        var rawMap = new Dictionary<{{backing}}, {{backing}}> { [raw] = raw };
+                        return
+                        [
+                            Measure(() => { buffer.Clear(); writer.Reset(buffer); JsonSerializer.Serialize(writer, idMap); }),
+                            Measure(() => { buffer.Clear(); writer.Reset(buffer); JsonSerializer.Serialize(writer, rawMap); }),
+                            Measure(() => JsonSerializer.Deserialize<Dictionary<OrderId, OrderId>>(json)),
+                            Measure(() => JsonSerializer.Deserialize<Dictionary<{{backing}}, {{backing}}>>(json)),
+                        ];
+                    }
+
+                    // Generic serializer code over a user-defined struct boxes while it is unoptimized, and the test project
+                    // disables tiered compilation so that every method is fully optimized when first jitted. Without that,
+                    // tier-up is starved while other tests jit new code and the measurement depends on timing.
+                    // One warm-up round absorbs one-time caches and initialization.
+                    private static long Measure(Action action)
+                    {
+                        for (var i = 0; i < 100; i++) { action(); }
+                        var before = GC.GetAllocatedBytesForCurrentThread();
+                        for (var i = 0; i < 100; i++) { action(); }
+                        return GC.GetAllocatedBytesForCurrentThread() - before;
+                    }
+                }
+            }
+            """,
+            cancellationToken
+        );
+        return assembly.GetType("Shop.Probe", throwOnError: true)!;
+    }
+
+    private static async Task Snapshot(string declaration, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(declaration, withJson: true, cancellationToken);
+
+        // Verify does not fail on missing content when the generator emits nothing, so guard explicitly.
+        var generated = sources.Single(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal));
+        _ = await Assert.That(generated.SourceText.ToString()).IsNotEmpty();
+        _ = await Verify(generated.SourceText.ToString(), "cs");
+    }
+
+    private static List<GeneratedSourceResult> Generate(
+        string source,
+        bool withJson,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            "using NetEvolve.Ids;\n" + source,
+            withJson ? JsonReferences() : [],
+            cancellationToken
+        );
+        var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+        return
+        [
+            .. driver
+                .GetRunResult()
+                .Results.Single()
+                .GeneratedSources.Where(s => s.HintName != MarkerAttributes.HintName),
+        ];
+    }
+
+    private static Assembly Load(string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer" + Guid.NewGuid().ToString("N"),
+            source,
+            JsonReferences(),
+            cancellationToken
+        );
+        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
+        return GeneratorHarness.Load(updated);
+    }
+
+    private static IEnumerable<MetadataReference> JsonReferences() =>
+        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(path =>
+                Path.GetFileName(path)
+                    is "System.Text.Json.dll"
+                        or "System.Collections.dll"
+                        or "System.Memory.dll"
+                        or "System.Linq.dll"
+                        or "System.Runtime.InteropServices.dll"
+                        or "System.Text.Encodings.Web.dll"
+            )
+            .Select(path => MetadataReference.CreateFromFile(path));
+}

@@ -40,6 +40,12 @@ internal static class DeclarationDiagnostics
         "The type '{0}' has more than one Id attribute, only one is allowed"
     );
 
+    internal static readonly DiagnosticDescriptor NotPublicOrInternal = Create(
+        "NEID0007",
+        "ID type must be public or internal",
+        "The type '{0}' has an effective accessibility of '{1}', but an ID must be public or internal"
+    );
+
     /// <summary>Reports every diagnostic of the declaration.</summary>
     /// <returns><see langword="true"/> when at least one diagnostic was reported, so no source must be generated.</returns>
     internal static bool Report(SourceProductionContext context, IdDeclaration declaration)
@@ -78,6 +84,12 @@ internal static class DeclarationDiagnostics
             Report(ContainingTypeNotPartial, location, declaration.Name, containingType.Name);
         }
 
+        var narrowest = GetEffectiveAccessibility(declaration);
+        if (narrowest is not (Accessibility.Public or Accessibility.Internal))
+        {
+            Report(NotPublicOrInternal, location, declaration.Name, Describe(narrowest));
+        }
+
         foreach (var duplicate in declaration.DuplicateAttributeLocations.AsImmutableArray())
         {
             Report(DuplicateAttribute, ToLocation(duplicate), declaration.Name);
@@ -85,6 +97,30 @@ internal static class DeclarationDiagnostics
 
         return reported;
     }
+
+    /// <summary>The narrowest accessibility along the declaration and its containing types.</summary>
+    internal static Accessibility GetEffectiveAccessibility(IdDeclaration declaration)
+    {
+        var narrowest = declaration.Accessibility;
+        foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
+        {
+            if (containingType.Accessibility is not (Accessibility.Public or Accessibility.Internal))
+            {
+                narrowest = containingType.Accessibility;
+            }
+        }
+
+        return narrowest;
+    }
+
+    private static string Describe(Accessibility accessibility) =>
+        accessibility switch
+        {
+            Accessibility.ProtectedOrInternal => "protected internal",
+            Accessibility.ProtectedAndInternal => "private protected",
+            Accessibility.Protected => "protected",
+            _ => "private",
+        };
 
     private static Location ToLocation(SourceLocation location) =>
         Location.Create(location.FilePath, location.Span, location.LineSpan);

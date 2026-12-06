@@ -7,7 +7,7 @@ namespace Shop
     {
         internal partial struct Middle
         {
-            private readonly partial struct OrderId : global::System.IEquatable<OrderId>,
+            internal readonly partial struct OrderId : global::System.IEquatable<OrderId>,
                 global::System.IComparable<OrderId>, global::System.IComparable,
                 global::System.IParsable<OrderId>, global::System.ISpanParsable<OrderId>,
                 global::System.IUtf8SpanParsable<OrderId>, global::System.IFormattable,
