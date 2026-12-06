@@ -129,13 +129,13 @@ namespace Shop
 
         public static bool operator !=(OrderId left, OrderId right) => !left.Equals(right);
 
-        public static bool operator <(OrderId left, OrderId right) => left.CompareTo(right) < 0;
+        public static bool operator <(OrderId left, OrderId right) => left._value < right._value;
 
-        public static bool operator <=(OrderId left, OrderId right) => left.CompareTo(right) <= 0;
+        public static bool operator <=(OrderId left, OrderId right) => left._value <= right._value;
 
-        public static bool operator >(OrderId left, OrderId right) => left.CompareTo(right) > 0;
+        public static bool operator >(OrderId left, OrderId right) => left._value > right._value;
 
-        public static bool operator >=(OrderId left, OrderId right) => left.CompareTo(right) >= 0;
+        public static bool operator >=(OrderId left, OrderId right) => left._value >= right._value;
 
         public static explicit operator OrderId(long value) => new OrderId(value);
 

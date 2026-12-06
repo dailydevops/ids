@@ -79,6 +79,59 @@ public class IntegerBackingTypeTests
     }
 
     [Test]
+    [Arguments("byte")]
+    [Arguments("sbyte")]
+    [Arguments("short")]
+    [Arguments("ushort")]
+    [Arguments("int")]
+    [Arguments("uint")]
+    [Arguments("long")]
+    [Arguments("ulong")]
+    public async Task Id_Integer_UsesDirectRelationalOperators(string backing, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var generated = Generate(backing, cancellationToken);
+
+        _ = await Assert.That(generated).Contains("operator <(OrderId left, OrderId right) => left._value < right._value;");
+        _ = await Assert
+            .That(generated)
+            .Contains("operator <=(OrderId left, OrderId right) => left._value <= right._value;");
+        _ = await Assert.That(generated).Contains("operator >(OrderId left, OrderId right) => left._value > right._value;");
+        _ = await Assert
+            .That(generated)
+            .Contains("operator >=(OrderId left, OrderId right) => left._value >= right._value;");
+    }
+
+    [Test]
+    public async Task Id_Integer_WithUserCompareTo_KeepsCompareToOperators(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            "using NetEvolve.Ids;\n[Id<int>] public partial struct OrderId { public int CompareTo(OrderId other) => 0; }",
+            cancellationToken: cancellationToken
+        );
+        var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+        var generated = driver
+            .GetRunResult()
+            .Results.Single()
+            .GeneratedSources.Single(s => s.HintName != MarkerAttributes.HintName)
+            .SourceText.ToString();
+
+        _ = await Assert.That(generated).Contains("left.CompareTo(right) < 0;");
+        _ = await Assert.That(generated).DoesNotContain("left._value < right._value");
+    }
+
+    [Test]
+    [Arguments("System.Guid")]
+    public async Task Id_NonInteger_KeepsCompareToOperators(string backing, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _ = await Assert.That(Generate(backing, cancellationToken)).Contains("left.CompareTo(right) < 0;");
+    }
+
+    [Test]
     [Arguments("System.Guid")]
     public async Task Id_NonInteger_KeepsGenericComparer(string backing, CancellationToken cancellationToken)
     {
