@@ -2,6 +2,7 @@ namespace NetEvolve.Ids;
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>Turns a discovered <c>[Id&lt;T&gt;]</c> declaration into its symbol-free model.</summary>
@@ -108,7 +109,7 @@ internal static class IdDeclarationFactory
         return new IdDeclaration(
             symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
             new EquatableArray<ContainingType>(containingTypes.ToImmutable()),
-            symbol.Name,
+            Escape(symbol.Name),
             symbol.DeclaredAccessibility,
             GetKeyword(symbol),
             IsPartial(symbol, cancellationToken),
@@ -129,6 +130,10 @@ internal static class IdDeclarationFactory
             hasNewtonsoftJsonConverter
         );
     }
+
+    // The stored names are emitted as code, so a name that is a keyword keeps its escape; GeneratedSource.GetHintName removes it.
+    internal static string Escape(string name) =>
+        SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : "@" + name;
 
     internal static SourceLocation ToSourceLocation(SyntaxNode node)
     {
@@ -243,7 +248,7 @@ internal static class IdDeclarationFactory
 
     private static ContainingType CreateContainingType(INamedTypeSymbol symbol, CancellationToken cancellationToken) =>
         new(
-            symbol.Name,
+            Escape(symbol.Name),
             GetKeyword(symbol),
             symbol.DeclaredAccessibility,
             IsPartial(symbol, cancellationToken),

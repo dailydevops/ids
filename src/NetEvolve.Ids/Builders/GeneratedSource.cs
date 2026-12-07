@@ -101,7 +101,7 @@ internal static class GeneratedSource
     /// one entity (namespace or type), and the suffix keeps it apart from the other generated files of the same ID.
     /// </summary>
     internal static string GetHintName(IdDeclaration declaration, string suffix) =>
-        GetQualifiedName(declaration).Append('.').Append(suffix).Append(".g.cs").ToString();
+        GetQualifiedName(declaration).Replace("@", "").Append('.').Append(suffix).Append(".g.cs").ToString();
 
     /// <summary>Fully qualified type name of the ID, for example <c>global::Shop.Outer.OrderId</c>.</summary>
     internal static string GetTypeName(IdDeclaration declaration) =>
@@ -134,7 +134,7 @@ internal static class GeneratedSource
 
     // One class per foreign ID; the dotted path of the ID makes the name unique. An underscore of the path is doubled, so A.B_C and A_B.C stay apart.
     private static string GetHolderName(IdDeclaration declaration) =>
-        GetQualifiedName(declaration).Replace("_", "__").Replace('.', '_').ToString();
+        GetQualifiedName(declaration).Replace("@", "").Replace("_", "__").Replace('.', '_').ToString();
 
     private static StringBuilder GetQualifiedName(IdDeclaration declaration)
     {
