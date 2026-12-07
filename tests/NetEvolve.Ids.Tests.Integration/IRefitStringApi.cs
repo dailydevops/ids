@@ -5,26 +5,35 @@ using Refit;
 public interface IRefitStringApi
 {
     [Get("/items/{id}")]
-    Task RouteAsync(RefitStringId id);
+    Task RouteAsync(RefitStringId id, CancellationToken cancellationToken = default);
 
     [Get("/items")]
-    Task QueryAsync(RefitStringId id);
+    Task QueryAsync(RefitStringId id, CancellationToken cancellationToken = default);
 
     [Get("/items")]
-    Task QueryWithFormatAsync([Query(Format = "N")] RefitStringId id);
+    Task QueryWithFormatAsync([Query(Format = "N")] RefitStringId id, CancellationToken cancellationToken = default);
 
     [Get("/items")]
-    Task HeaderAsync([Header("X-Item-Id")] RefitStringId id);
+    Task HeaderAsync([Header("X-Item-Id")] RefitStringId id, CancellationToken cancellationToken = default);
 
     [Get("/items")]
-    Task MultiAsync([Query(CollectionFormat.Multi)] IEnumerable<RefitStringId> ids);
+    Task MultiAsync(
+        [Query(CollectionFormat.Multi)] IEnumerable<RefitStringId> ids,
+        CancellationToken cancellationToken = default
+    );
 
     [Get("/items")]
-    Task CsvAsync([Query(CollectionFormat.Csv)] IEnumerable<RefitStringId> ids);
+    Task CsvAsync(
+        [Query(CollectionFormat.Csv)] IEnumerable<RefitStringId> ids,
+        CancellationToken cancellationToken = default
+    );
 
     [Get("/items")]
-    Task QueryObjectAsync([Query] RefitQuery<RefitStringId> query);
+    Task QueryObjectAsync([Query] RefitQuery<RefitStringId> query, CancellationToken cancellationToken = default);
 
     [Post("/items")]
-    Task<RefitBody<RefitStringId>> BodyAsync([Body] RefitBody<RefitStringId> body);
+    Task<RefitBody<RefitStringId>> BodyAsync(
+        [Body] RefitBody<RefitStringId> body,
+        CancellationToken cancellationToken = default
+    );
 }

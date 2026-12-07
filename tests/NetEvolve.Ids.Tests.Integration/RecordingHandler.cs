@@ -15,6 +15,7 @@ internal sealed class RecordingHandler(string responseJson = "{}") : HttpMessage
         CancellationToken cancellationToken
     )
     {
+        cancellationToken.ThrowIfCancellationRequested();
         Request = request;
         RequestBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
         return new HttpResponseMessage(HttpStatusCode.OK)
