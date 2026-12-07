@@ -112,6 +112,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
         SystemTextJsonRegistrationSourceBuilder.Register(context, resolvedModels);
         OpenApiSchemaSourceBuilder.Register(context, resolvedModels);
         NSwagSchemaSourceBuilder.Register(context, resolvedModels);
+        SwashbuckleSchemaSourceBuilder.Register(context, resolvedModels);
         JsonSchemaSourceBuilder.Register(context, resolvedModels);
     }
 }
