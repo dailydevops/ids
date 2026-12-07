@@ -3,6 +3,9 @@
     <!-- Build order only: the packaging tests pack with no-build. -->
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <ItemGroup Label="IDs declared in a referenced project, without a reference to any integration library">
+    <ProjectReference Include="../NetEvolve.Ids.Tests.Integration.Domain/NetEvolve.Ids.Tests.Integration.Domain.csproj" />
+  </ItemGroup>
   <ItemGroup Label="Benchmark coverage tests">
     <ProjectReference Include="../../benchmarks/NetEvolve.Ids.Benchmarks/NetEvolve.Ids.Benchmarks.csproj" />
   </ItemGroup>
