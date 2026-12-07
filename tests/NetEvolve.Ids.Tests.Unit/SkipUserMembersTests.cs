@@ -84,6 +84,40 @@ public class SkipUserMembersTests
     }
 
     [Test]
+    public async Task Id_GuidUserDeclaredGetHashCode_IsTheOneThatRuns(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            """
+            using NetEvolve.Ids;
+
+            namespace Shop;
+
+            [Id<System.Guid>]
+            public partial struct OrderId
+            {
+                public override int GetHashCode() => 7;
+            }
+            """,
+            cancellationToken: cancellationToken
+        );
+        var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+
+        _ = await Assert.That(updated.GetDiagnostics(cancellationToken)).IsEmpty();
+        var generated = driver
+            .GetRunResult()
+            .Results.Single()
+            .GeneratedSources.Single(source => source.HintName != MarkerAttributes.HintName)
+            .SourceText.ToString();
+        _ = await Assert.That(generated).DoesNotContain("GetHashCode");
+
+        var id = GeneratorHarness.Load(updated).GetType("Shop.OrderId", throwOnError: true)!;
+        var instance = Activator.CreateInstance(id, [Guid.NewGuid()])!;
+        _ = await Assert.That(instance.GetHashCode()).IsEqualTo(7);
+    }
+
+    [Test]
     public async Task Id_UserDeclaredOverload_OnlySkipsTheSameSignature(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

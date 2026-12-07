@@ -30,7 +30,8 @@ internal static class IdSourceBuilder
         var isInteger = IntegerTypes.Contains(type);
         var isEmpty = isInteger ? "_value == default" : $"{comparer}.Equals(_value, default)";
         var equals = isInteger ? "_value == other._value" : $"{comparer}.Equals(_value, other._value)";
-        var hashCode = isInteger ? "_value.GetHashCode()" : $"{comparer}.GetHashCode(_value)";
+        // A non-nullable struct hashes directly; the comparer indirection only makes the JIT spill the value.
+        var hashCode = "_value.GetHashCode()";
 
         // A string is a reference type: null is rejected, comparison is ordinal and
         // only default(TId) holds a null value.

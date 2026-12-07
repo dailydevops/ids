@@ -32,7 +32,7 @@ namespace Shop.Orders
 
         public override bool Equals(object? obj) => obj is OrderId other && Equals(other);
 
-        public override int GetHashCode() => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.GetHashCode(_value);
+        public override int GetHashCode() => _value.GetHashCode();
 
         public override string ToString() => _value.ToString();
 
