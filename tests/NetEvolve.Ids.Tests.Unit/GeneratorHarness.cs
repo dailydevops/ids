@@ -16,6 +16,7 @@ internal static class GeneratorHarness
         ("class JsonConverter<", "System.Text.Json"),
         ("class TypeConverter", "System.ComponentModel.TypeConverter"),
         ("class OpenApiOptions", "Microsoft.AspNetCore.OpenApi"),
+        ("class JsonSchemaGeneratorSettings", "NJsonSchema"),
     ];
 
     public static IEnumerable<MetadataReference> EfCoreReferences() =>

@@ -9,5 +9,6 @@ internal enum Integrations
     SystemTextJson = 2,
     TypeConverter = 4,
     OpenApi = 8,
-    All = EntityFramework | SystemTextJson | TypeConverter | OpenApi,
+    NSwag = 16,
+    All = EntityFramework | SystemTextJson | TypeConverter | OpenApi | NSwag,
 }

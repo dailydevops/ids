@@ -29,6 +29,8 @@ internal static class IntegrationDetector
         ),
         // Only Microsoft.AspNetCore.OpenApi is supported; the Microsoft.OpenApi library alone also ships with other stacks.
         (Integrations.OpenApi, "Microsoft.AspNetCore.OpenApi.OpenApiOptions", ["Microsoft.AspNetCore.OpenApi"]),
+        // NJsonSchema is the schema generator of NSwag and of FastEndpoints.Swagger.
+        (Integrations.NSwag, "NJsonSchema.Generation.JsonSchemaGeneratorSettings", ["NJsonSchema"]),
     ];
 
     internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)

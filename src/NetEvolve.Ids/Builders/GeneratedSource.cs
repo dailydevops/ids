@@ -12,9 +12,18 @@ internal static class GeneratedSource
     /// Wraps <paramref name="declarationText"/>, the declaration of the ID itself, in the namespace and containing
     /// types of <paramref name="declaration"/> and indents it accordingly.
     /// </summary>
-    internal static string Wrap(IdDeclaration declaration, string declarationText)
+    internal static string Wrap(IdDeclaration declaration, string declarationText) =>
+        Wrap(declaration, declarationText.Length, (source, prefix) => AppendIndented(source, prefix, declarationText));
+
+    /// <summary>
+    /// Wraps the declaration that <paramref name="writeBody"/> appends, in the namespace and containing types of
+    /// <paramref name="declaration"/>. The callback receives the builder and the indentation of the declaration and
+    /// writes it complete with that indentation and a trailing line feed.
+    /// </summary>
+    internal static string Wrap(IdDeclaration declaration, int bodyLength, Action<StringBuilder, string> writeBody)
     {
-        var source = new StringBuilder(Header);
+        // The body is indented a few levels at most; the slack covers the indentation and the wrapping.
+        var source = new StringBuilder(Header, Header.Length + bodyLength + bodyLength / 4 + 256);
 
         var indent = 0;
         if (declaration.Namespace is not null)
@@ -40,10 +49,7 @@ internal static class GeneratedSource
         }
 
         var bodyPrefix = new string(' ', indent * 4);
-        foreach (var line in declarationText.Split('\n'))
-        {
-            _ = source.Append(line.Length == 0 ? line : bodyPrefix + line).Append('\n');
-        }
+        writeBody(source, bodyPrefix);
 
         while (indent > 0)
         {
@@ -52,6 +58,32 @@ internal static class GeneratedSource
         }
 
         return source.ToString();
+    }
+
+    /// <summary>
+    /// Appends <paramref name="text"/> line by line, each non-empty line behind <paramref name="prefix"/> and followed
+    /// by a line feed, without splitting the text.
+    /// </summary>
+    internal static void AppendIndented(StringBuilder source, string prefix, string text)
+    {
+        var start = 0;
+        while (true)
+        {
+            var end = text.IndexOf('\n', start);
+            var stop = end < 0 ? text.Length : end;
+            if (stop > start)
+            {
+                _ = source.Append(prefix).Append(text, start, stop - start);
+            }
+
+            _ = source.Append('\n');
+            if (end < 0)
+            {
+                return;
+            }
+
+            start = end + 1;
+        }
     }
 
     /// <summary>

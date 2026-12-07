@@ -224,6 +224,36 @@ public class SystemTextJsonSchemaTests
     }
 
     [Test]
+    public async Task Helpers_WithNSwagAndSchemaExporter_DoNotCollideInOneAssembly(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            """
+            using NetEvolve.Ids;
+            [Id<int>] public partial struct OrderId;
+            public static class Probe
+            {
+                public static void Run(NJsonSchema.Generation.JsonSchemaGeneratorSettings settings)
+                {
+                    _ = settings.AddConsumerIdSchemas();
+                    _ = new System.Text.Json.Schema.JsonSchemaExporterOptions().AddConsumerIdJsonSchemas();
+                }
+            }
+            """,
+            AllReferences(),
+            cancellationToken
+        );
+
+        var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+
+        var hintNames = driver.GetRunResult().Results.Single().GeneratedSources.Select(s => s.HintName).ToList();
+        _ = await Assert.That(hintNames).Contains("IdNSwagSchemaExtensions.g.cs").And.Contains(HintName);
+        // Emitting proves that both extensions exist, are unambiguous and the generated sources compile together.
+        _ = await Assert.That(GeneratorHarness.Load(updated)).IsNotNull();
+    }
+
+    [Test]
     public async Task Helper_WithoutTheSchemaExporterApi_IsNotGenerated(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
