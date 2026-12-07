@@ -3,8 +3,7 @@ namespace NetEvolve.Ids.Tests.Integration;
 using Newtonsoft.Json;
 
 /// <summary>
-/// An ID and its raw value in every shape that does not involve a dictionary key: top level, nullable, collection element and
-/// property. The dictionary key is covered separately because Newtonsoft.Json does not use a converter for it.
+/// An ID and its raw value in every shape: top level, nullable, collection element, property and dictionary key. The dictionary key is covered by its own method because Newtonsoft.Json reads it through the TypeConverter, not the converter.
 /// </summary>
 public sealed class NewtonsoftJsonCase<TId, TRaw>(string name, TId id, TRaw raw) : NewtonsoftJsonCase(name)
     where TId : struct
@@ -48,6 +47,15 @@ public sealed class NewtonsoftJsonCase<TId, TRaw>(string name, TId id, TRaw raw)
         && JsonConvert.DeserializeObject<TId?>("null") is null
         && JsonConvert.DeserializeObject<NewtonsoftJsonNullableHolder<TId>>("{\"Id\":null}")!.Id is null
         && JsonConvert.DeserializeObject<List<TId?>>("[null]") is [null];
+
+    public override bool DictionaryKeyRoundTrips()
+    {
+        var map = new Dictionary<TId, int> { [id] = 1 };
+        var json = Write(map);
+        return json == Write(new Dictionary<TRaw, int> { [raw] = 1 })
+            && JsonConvert.DeserializeObject<Dictionary<TId, int>>(json) is { Count: 1 } back
+            && back[id] == 1;
+    }
 
     private static string Write<T>(T value) => JsonConvert.SerializeObject(value);
 

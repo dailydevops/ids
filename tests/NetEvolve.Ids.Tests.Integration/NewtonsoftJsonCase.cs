@@ -13,4 +13,6 @@ public abstract class NewtonsoftJsonCase(string name)
 
     /// <summary>Whether a JSON null is refused for a non-nullable ID (top level, property and element) and kept as null for a nullable one.</summary>
     public abstract bool HandlesNull();
+
+    public abstract bool DictionaryKeyRoundTrips();
 }

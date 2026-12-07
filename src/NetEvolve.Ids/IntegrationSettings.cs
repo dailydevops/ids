@@ -41,6 +41,14 @@ internal sealed record IntegrationSettings(
             resolved |= request.Integration & Detected;
         }
 
+        // Newtonsoft.Json asks no JsonConverter for a dictionary key; it reads the key through the TypeConverter only. The
+        // converter is therefore generated with it, through the same flag as [IdSupportTypeConverter]. Without the home
+        // assembly of the TypeConverter its code would not compile, so it is then left out.
+        if (resolved.HasFlag(Integrations.NewtonsoftJson))
+        {
+            resolved |= Integrations.TypeConverter & Detected;
+        }
+
         return resolved;
     }
 }

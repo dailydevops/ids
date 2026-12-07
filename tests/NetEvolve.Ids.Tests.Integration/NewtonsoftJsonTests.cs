@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Tests.Integration;
 
+using System.ComponentModel;
 using ByteAether.Ulid;
 using Newtonsoft.Json;
 
@@ -101,7 +102,17 @@ public class NewtonsoftJsonTests
     }
 
     // Newtonsoft.Json asks no JsonConverter for the key of a dictionary: it writes the key as text and reads it through a
-    // TypeConverter, so reading needs [IdSupportTypeConverter] next to the converter.
+    // TypeConverter, which [IdSupportNewtonsoftJson] generates as well.
+    [Test]
+    [MethodDataSource(nameof(Cases))]
+    public async Task DictionaryKey_SurvivesARoundTrip(NewtonsoftJsonCase testCase, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(testCase);
+
+        _ = await Assert.That(testCase.DictionaryKeyRoundTrips()).IsTrue();
+    }
+
     [Test]
     public async Task DictionaryKey_IsWrittenAsTheRawValue(CancellationToken cancellationToken)
     {
@@ -118,22 +129,38 @@ public class NewtonsoftJsonTests
     }
 
     [Test]
-    public async Task DictionaryKey_ReadWithoutTypeConverter_Fails(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        _ = await Assert
-            .That(() => JsonConvert.DeserializeObject<Dictionary<NewtonsoftJsonIntId, int>>("{\"42\":1}"))
-            .Throws<JsonSerializationException>();
-    }
-
-    [Test]
-    public async Task DictionaryKey_ReadWithTypeConverter_Works(CancellationToken cancellationToken)
+    public async Task DictionaryKey_WithBothAttributes_Works(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         var map = JsonConvert.DeserializeObject<Dictionary<NewtonsoftJsonTypeConverterId, int>>("{\"42\":1}")!;
 
         _ = await Assert.That(map[new(42)]).IsEqualTo(1);
+    }
+
+    // Both converters exist, the JsonConverter wins for values: the TypeConverter would write a string.
+    [Test]
+    public async Task Value_WithTypeConverter_IsStillWrittenAsTheRawValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _ = await Assert.That(JsonConvert.SerializeObject(new NewtonsoftJsonIntId(7))).IsEqualTo("7");
+        _ = await Assert.That(JsonConvert.SerializeObject(new[] { new NewtonsoftJsonIntId(7) })).IsEqualTo("[7]");
+        _ = await Assert
+            .That(
+                JsonConvert.SerializeObject(
+                    new NewtonsoftJsonHolder<NewtonsoftJsonIntId> { Id = new(7), Other = new(8) }
+                )
+            )
+            .IsEqualTo("{\"Id\":7,\"Other\":8}");
+        _ = await Assert
+            .That(JsonConvert.SerializeObject(new[] { new NewtonsoftJsonGuidId(new Guid(GuidText)) }))
+            .IsEqualTo($"[\"{GuidText}\"]");
+        _ = await Assert
+            .That(TypeDescriptor.GetConverter(typeof(NewtonsoftJsonIntId)).GetType().Name)
+            .IsEqualTo("TypeConverter");
+        _ = await Assert
+            .That(TypeDescriptor.GetConverter(typeof(NewtonsoftJsonGuidId)).GetType().Name)
+            .IsEqualTo("TypeConverter");
     }
 }

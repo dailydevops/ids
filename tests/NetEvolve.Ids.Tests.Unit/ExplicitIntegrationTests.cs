@@ -525,6 +525,106 @@ public class ExplicitIntegrationTests
         _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.EfCore.g.cs")).IsFalse();
     }
 
+    // Newtonsoft.Json never asks a JsonConverter for a dictionary key, so the attribute brings the TypeConverter that reads it.
+    [Test]
+    [Arguments("[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;", true)]
+    [Arguments("[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;", false)]
+    [Arguments("[assembly: IdSupportNewtonsoftJson]\n[Id<int>] partial struct OrderId;", true)]
+    [Arguments("[assembly: IdSupportNewtonsoftJson]\n[Id<int>] partial struct OrderId;", false)]
+    public async Task NewtonsoftJson_Referenced_AlsoGeneratesTheTypeConverter(
+        string source,
+        bool autoGeneration,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(source);
+
+        var (sources, diagnostics) = Run(
+            $"[assembly: IdAutoGeneration({(autoGeneration ? "true" : "false")})]\n{source}",
+            [NewtonsoftJsonReference, TypeConverterReference],
+            cancellationToken
+        );
+
+        var hintNames = sources.Select(s => s.HintName).ToList();
+        _ = await Assert.That(hintNames).Contains("OrderId.NewtonsoftJson.g.cs");
+        _ = await Assert.That(hintNames.Count(n => n == "OrderId.TypeConverter.g.cs")).IsEqualTo(1);
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    [Test]
+    public async Task NewtonsoftJson_WithTypeConverterAttribute_GeneratesTheTypeConverterOnce(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[Id<int>] [IdSupportNewtonsoftJson] [IdSupportTypeConverter] partial struct OrderId;",
+            [NewtonsoftJsonReference, TypeConverterReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Count(s => s.HintName == "OrderId.TypeConverter.g.cs")).IsEqualTo(1);
+        _ = await Assert.That(sources.Count(s => s.HintName == "OrderId.NewtonsoftJson.g.cs")).IsEqualTo(1);
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    [Test]
+    public async Task NewtonsoftJson_NotRequested_TypeConverterStaysOptIn(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[Id<int>] partial struct OrderId;",
+            [NewtonsoftJsonReference, TypeConverterReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    // Without the library the attribute is reported (NEID0009) and nothing is generated for it, the TypeConverter included:
+    // it is not what the attribute asked for, and it would silently cost build time.
+    [Test]
+    public async Task NewtonsoftJson_NotReferenced_ReportsAndGeneratesNoTypeConverter(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;",
+            [TypeConverterReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009"]);
+        _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
+    }
+
+    // The TypeConverter needs its home assembly (System.ComponentModel.TypeConverter, netstandard or System). When it is
+    // absent, the generated code would not compile, so only the JsonConverter is generated; dictionary keys then cannot be read.
+    [Test]
+    public async Task NewtonsoftJson_WithoutTypeConverterAssembly_GeneratesOnlyTheJsonConverter(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;",
+            [NewtonsoftJsonReference],
+            cancellationToken
+        );
+
+        _ = await Assert
+            .That(sources.Select(s => s.HintName))
+            .IsEquivalentTo(["OrderId.Id.g.cs", "OrderId.NewtonsoftJson.g.cs"]);
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
     private static async Task AssertLocation(Diagnostic diagnostic, string source, string expected)
     {
         var start = source.IndexOf(expected, StringComparison.Ordinal);
