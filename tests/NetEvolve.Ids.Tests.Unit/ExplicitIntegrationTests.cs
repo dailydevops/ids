@@ -12,6 +12,9 @@ public class ExplicitIntegrationTests
     private const string OpenApiReference =
         "namespace Microsoft.AspNetCore.OpenApi { public class OpenApiOptions { } }";
 
+    private const string NSwagReference =
+        "namespace NJsonSchema.Generation { public class JsonSchemaGeneratorSettings { } }";
+
     private const string ConventionHintName = "IdModelConfigurationBuilderExtensions.g.cs";
 
     private static readonly string[] _allReferences =
@@ -20,6 +23,7 @@ public class ExplicitIntegrationTests
         SystemTextJsonReference,
         TypeConverterReference,
         OpenApiReference,
+        NSwagReference,
     ];
 
     [Test]
@@ -87,6 +91,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "OrderId.SystemTextJson.g.cs")]
     [Arguments("IdSupportTypeConverter", TypeConverterReference, "OrderId.TypeConverter.g.cs")]
     [Arguments("IdSupportOpenApi", OpenApiReference, null)]
+    [Arguments("IdSupportNSwag", NSwagReference, null)]
     public async Task Explicit_AutoGenerationActiveAndLibraryDetected_WarnsAndStillGenerates(
         string attribute,
         string reference,
@@ -116,6 +121,8 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportTypeConverter", "OrderId.TypeConverter.g.cs", false)]
     [Arguments("IdSupportOpenApi", null, true)]
     [Arguments("IdSupportOpenApi", null, false)]
+    [Arguments("IdSupportNSwag", null, true)]
+    [Arguments("IdSupportNSwag", null, false)]
     public async Task Explicit_LibraryNotReferenced_ReportsErrorAndGeneratesNothingForIntegration(
         string attribute,
         string? hintName,
@@ -143,6 +150,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference)]
     [Arguments("IdSupportTypeConverter", TypeConverterReference)]
     [Arguments("IdSupportOpenApi", OpenApiReference)]
+    [Arguments("IdSupportNSwag", NSwagReference)]
     public async Task Explicit_AutoGenerationOffAndLibraryDetected_ReportsNothing(
         string attribute,
         string reference,
@@ -292,6 +300,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference)]
     [Arguments("IdSupportTypeConverter", TypeConverterReference)]
     [Arguments("IdSupportOpenApi", OpenApiReference)]
+    [Arguments("IdSupportNSwag", NSwagReference)]
     public async Task Assembly_AutoGenerationActiveAndLibraryDetected_WarnsRedundant(
         string attribute,
         string reference,
@@ -325,6 +334,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference)]
     [Arguments("IdSupportTypeConverter", TypeConverterReference)]
     [Arguments("IdSupportOpenApi", OpenApiReference)]
+    [Arguments("IdSupportNSwag", NSwagReference)]
     public async Task IdLevel_AlreadyRequestedByAssembly_WarnsRedundantOnIdAttribute(
         string attribute,
         string reference,
@@ -354,6 +364,8 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportTypeConverter", false)]
     [Arguments("IdSupportOpenApi", true)]
     [Arguments("IdSupportOpenApi", false)]
+    [Arguments("IdSupportNSwag", true)]
+    [Arguments("IdSupportNSwag", false)]
     public async Task Assembly_LibraryNotReferenced_ReportsErrorOnceAndSkipsOnlyThatIntegration(
         string attribute,
         bool autoGeneration,
@@ -379,6 +391,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson")]
     [Arguments("IdSupportTypeConverter")]
     [Arguments("IdSupportOpenApi")]
+    [Arguments("IdSupportNSwag")]
     public async Task IdLevel_RequestedByAssemblyToo_LibraryNotReferenced_ReportsErrorOnBothAttributes(
         string attribute,
         CancellationToken cancellationToken

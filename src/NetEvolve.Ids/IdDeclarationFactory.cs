@@ -131,6 +131,7 @@ internal static class IdDeclarationFactory
             "IdSupportSystemTextJsonAttribute" => Integrations.SystemTextJson,
             "IdSupportTypeConverterAttribute" => Integrations.TypeConverter,
             "IdSupportOpenApiAttribute" => Integrations.OpenApi,
+            "IdSupportNSwagAttribute" => Integrations.NSwag,
             _ => Integrations.None,
         };
         return integration != Integrations.None && type.ContainingNamespace?.ToDisplayString() == "NetEvolve.Ids";
