@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Tests.Integration;
 
+using System.Data;
 using Dapper;
 using Microsoft.Data.Sqlite;
 
@@ -51,6 +52,34 @@ public sealed class DapperCase<TId>(string name, string sqlType, TId first, TId 
             )
         );
         _ = await Assert.That(withValue).IsEqualTo(first);
+
+        // NULL read on its own as a nullable ID returns null on every scalar path.
+        const string selectNull = "SELECT other FROM items WHERE id = @id";
+        var nullScalar = await connection.QuerySingleAsync<TId?>(
+            new CommandDefinition(selectNull, new { id = first }, cancellationToken: cancellationToken)
+        );
+        var nullList = (
+            await connection.QueryAsync<TId?>(
+                new CommandDefinition(selectNull, new { id = first }, cancellationToken: cancellationToken)
+            )
+        ).ToList();
+        var nullExecuteScalar = await connection.ExecuteScalarAsync<TId?>(
+            new CommandDefinition(selectNull, new { id = first }, cancellationToken: cancellationToken)
+        );
+        _ = await Assert.That(nullScalar).IsNull();
+        _ = await Assert.That(nullList.Count).IsEqualTo(1);
+        _ = await Assert.That(nullList[0]).IsNull();
+        _ = await Assert.That(nullExecuteScalar).IsNull();
+
+        // NULL read as the non-nullable ID still fails: Dapper wraps the InvalidCastException of the handler.
+        var failure = await Assert
+            .That(async () =>
+                await connection.QuerySingleAsync<TId>(
+                    new CommandDefinition(selectNull, new { id = first }, cancellationToken: cancellationToken)
+                )
+            )
+            .Throws<DataException>();
+        _ = await Assert.That(failure!.InnerException).IsTypeOf<InvalidCastException>();
 
         // The properties of a row, a nullable one with a value and as NULL (the NULL parameter was written above).
         var row = await connection.QuerySingleAsync<DapperRow<TId>>(

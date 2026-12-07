@@ -151,15 +151,42 @@ internal static class DapperTypeHandlerSourceBuilder
 
         foreach (var typeName in typeNames.OrderBy(static n => n, StringComparer.Ordinal))
         {
-            _ = source
-                .Append("            global::Dapper.SqlMapper.AddTypeHandler(new ")
-                .Append(typeName)
-                .Append(".DapperTypeHandler());\n");
+            _ = source.Append("            Add(new ").Append(typeName).Append(".DapperTypeHandler());\n");
         }
 
         return source
             .Append(
                 """
+                        }
+
+                        // The nullable handler is registered after the ID handler: Dapper registers the ID handler for
+                        // Nullable<ID> too, and that one receives DBNull for a NULL column read on its own but cannot return null.
+                        private static void Add<T>(global::Dapper.SqlMapper.TypeHandler<T> handler)
+                            where T : struct
+                        {
+                            global::Dapper.SqlMapper.AddTypeHandler(handler);
+                            global::Dapper.SqlMapper.AddTypeHandler(new NullableHandler<T>(handler));
+                        }
+
+                        // Maps NULL to null for Nullable<TId> and delegates every other value to the handler of the ID.
+                        private sealed class NullableHandler<T>(global::Dapper.SqlMapper.TypeHandler<T> inner)
+                            : global::Dapper.SqlMapper.TypeHandler<T?>
+                            where T : struct
+                        {
+                            public override void SetValue(global::System.Data.IDbDataParameter parameter, T? value)
+                            {
+                                if (value is { } id)
+                                {
+                                    inner.SetValue(parameter, id);
+                                }
+                                else
+                                {
+                                    parameter.Value = global::System.DBNull.Value;
+                                }
+                            }
+
+                            public override T? Parse(object value) =>
+                                value is null or global::System.DBNull ? null : inner.Parse(value);
                         }
                     }
                 }

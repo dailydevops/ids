@@ -567,6 +567,10 @@ it: any integer type, `decimal` and `string` for an integer ID (MSSQL returns `S
 `string` or `byte[]` for a `Guid` ID, and `byte[]` or `string` for a `Ulid` ID. A value that does not fit, for example 300 for a `byte` ID, throws an
 `OverflowException`. The `string` of a number is parsed with the invariant culture.
 
+`NULL` is `null` for a nullable ID, as a parameter, as the property of a row and read on its own
+(`QuerySingle<OrderId?>`, `Query<OrderId?>`, `ExecuteScalar<OrderId?>`); a string ID is never turned into an empty ID. Reading
+`NULL` as the non-nullable ID fails with a `DataException` that wraps an `InvalidCastException`.
+
 Limits:
 
 - Dapper hands values over as `object`, so the raw value is boxed on this path. The zero-overhead guarantee of the ID does not
@@ -574,9 +578,6 @@ Limits:
 - Collections of IDs cannot be a parameter. `WHERE Id IN @ids` with an array or list of IDs throws an `InvalidOperationException`,
   because Dapper expands the collection without asking the type handlers (the same limit as in other strongly typed ID libraries).
   Pass the raw values instead: `new { ids = ids.Select(id => id.Value) }`.
-- A `NULL` column that is read on its own as a nullable ID (`QuerySingle<OrderId?>`) throws an `InvalidCastException`. A struct
-  handler cannot return `null`, and the generator does not invent an ID for it. A nullable ID as a parameter or as the property of a
-  row works, `NULL` included.
 - Dapper builds its mapping with reflection emit and is not trimming or Native AOT compatible. Whether Dapper.AOT honours custom type
   handlers is not verified, so the handlers are not tested with it.
 - The tests run against SQLite. The type of the column, the database type of the parameter and the conversion of widened values are
