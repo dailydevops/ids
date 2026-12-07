@@ -30,9 +30,24 @@ internal static class SystemTextJsonSourceBuilder
         const string json = "global::System.Text.Json";
         // The raw type's converter does the work, so output, options (for example number handling) and dictionary
         // key format match the raw value by construction. The ID's value is passed on without boxing or conversion.
-        var rawConverter = BuiltInConverters.TryGetValue(type, out var builtIn)
-            ? $"{json}.Serialization.Metadata.JsonMetadataServices.{builtIn}"
-            : $"({json}.Serialization.JsonConverter<{type}>)options.GetConverter(typeof({type}))";
+        var rawType = $"{json}.Serialization.JsonConverter<{type}{(type == "string" ? "?" : "")}>";
+        // Without a built-in converter the lookup is cached per converter instance as one immutable (options, converter)
+        // pair, so a converter the user registered in the options is still the one used, and one instance serves several
+        // options. The pair is replaced with a single reference write, so racing threads never see a torn pair.
+        var rawMember = BuiltInConverters.TryGetValue(type, out var builtIn)
+            ? $"private static {rawType} Raw({json}.JsonSerializerOptions options) =>\n"
+                + $"            {json}.Serialization.Metadata.JsonMetadataServices.{builtIn};"
+            : $"private global::System.Tuple<{json}.JsonSerializerOptions, {rawType}>? _raw;\n\n"
+                + $"        private {rawType} Raw({json}.JsonSerializerOptions options)\n"
+                + "        {\n"
+                + "            var raw = _raw;\n"
+                + "            if (raw is null || !ReferenceEquals(raw.Item1, options))\n"
+                + "            {\n"
+                + $"                raw = global::System.Tuple.Create(options, ({rawType})options.GetConverter(typeof({type})));\n"
+                + "                _raw = raw;\n"
+                + "            }\n\n"
+                + "            return raw.Item2;\n"
+                + "        }";
         // A converter attribute the user applied wins; a second one would be CS0579.
         var attribute = declaration.HasJsonConverterAttribute
             ? string.Empty
@@ -88,10 +103,7 @@ internal static class SystemTextJsonSourceBuilder
                             {{json}}.JsonSerializerOptions options
                         ) => Raw(options).WriteAsPropertyName(writer, value.Value, options);
 
-                        private static {{json}}.Serialization.JsonConverter<{{type}}{{(
-                    type == "string" ? "?" : ""
-                )}}> Raw({{json}}.JsonSerializerOptions options) =>
-                            {{rawConverter}};
+                        {{rawMember}}
                     }
                 """;
 

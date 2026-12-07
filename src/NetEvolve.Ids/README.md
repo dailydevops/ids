@@ -126,7 +126,7 @@ The generator detects the integrations of your project and generates the matchin
 | Integration | Detected when the project references | Generated |
 |-------------|---------------------------------------|-----------|
 | Entity Framework Core | `Microsoft.EntityFrameworkCore` | a nested value converter and `Configure{Assembly}Ids` |
-| System.Text.Json | `System.Text.Json` (part of the shared framework) | a nested `JsonConverter` and `Add{Assembly}IdConverters` |
+| System.Text.Json | `System.Text.Json` (part of the shared framework) | a nested `JsonConverter`, `Add{Assembly}IdConverters` and, on .NET 9 or later, `Add{Assembly}IdJsonSchemas` |
 | TypeConverter | `System.ComponentModel.TypeConverter` (part of the shared framework) | a nested `TypeConverter` |
 | OpenAPI | `Microsoft.AspNetCore.OpenApi` | `Add{Assembly}IdSchemas` |
 | NSwag | `NJsonSchema` (the schema generator of `NSwag.AspNetCore` and `FastEndpoints.Swagger`) | `Add{Assembly}IdSchemas` for the NJsonSchema settings |
@@ -327,6 +327,34 @@ var json = JsonSerializer.Serialize(new OrderId(42), options);
 
 [Id<int>]
 public partial struct OrderId;
+```
+
+`JsonSchemaExporter` (.NET 9 or later) cannot see into a converter and describes an ID as any value (`true`).
+`Add{Assembly}IdJsonSchemas` returns `JsonSchemaExporterOptions` that give every ID the schema of its raw type, in
+properties, collections, dictionary values and as a root type. A nullable ID property has the schema of the nullable raw
+type, for example `{"type":["integer","null"]}`. The schema follows the `NumberHandling` of the serializer options like the
+schema of the raw type does. The exporter has no schema for a `ByteAether.Ulid.Ulid`, so a ULID ID is
+`{"type":"string"}`. A `TransformSchemaNode` you already set on the options is kept and runs after the schema of the ID is set:
+
+```csharp
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Schema;
+using NetEvolve.Ids;
+
+var exporter = new JsonSchemaExporterOptions
+{
+    TransformSchemaNode = (context, schema) => schema,
+}.AddMyShopIdJsonSchemas();
+var schema = JsonSerializerOptions.Default.GetJsonSchemaAsNode(typeof(Order), exporter);
+
+public sealed record Order(OrderId Id, OrderId? Parent, LineId[] Lines);
+
+[Id<int>]
+public partial struct OrderId;
+
+[Id<System.Guid>]
+public partial struct LineId;
 ```
 
 ### TypeConverter

@@ -17,4 +17,6 @@ internal static class TrackingNames
 
     internal const string OpenApiSchemas = nameof(OpenApiSchemas);
     internal const string NSwagSchemas = nameof(NSwagSchemas);
+
+    internal const string JsonSchemas = nameof(JsonSchemas);
 }
