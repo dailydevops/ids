@@ -1,64 +1,60 @@
 namespace NetEvolve.Ids;
 
-using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 
-/// <summary>Detects the integrations of a compilation through well-known type lookup and the auto-generation switch.</summary>
+/// <summary>Detects the integrations of a compilation through a lookup of well-known types in their home assemblies and the auto-generation switch.</summary>
 internal static class IntegrationDetector
 {
     private const string AutoGenerationAttributeName = "NetEvolve.Ids.IdAutoGenerationAttribute";
 
-    private static readonly (Integrations Integration, string[] MetadataNames)[] _wellKnownTypes =
+    // Every type is looked up only in the assemblies that define it, found by name among the references, and in the
+    // source assembly. Compilation.GetTypeByMetadataName would search every reference for every name instead.
+    private static readonly (
+        Integrations Integration,
+        string MetadataName,
+        string[] HomeAssemblies
+    )[] _wellKnownTypes =
     [
-        (Integrations.EntityFramework, ["Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter"]),
-        (Integrations.SystemTextJson, ["System.Text.Json.Serialization.JsonConverter`1"]),
-        (Integrations.TypeConverter, ["System.ComponentModel.TypeConverter"]),
+        (
+            Integrations.EntityFramework,
+            "Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter",
+            ["Microsoft.EntityFrameworkCore"]
+        ),
+        (Integrations.SystemTextJson, "System.Text.Json.Serialization.JsonConverter`1", ["System.Text.Json"]),
+        // The reference assemblies of netstandard2.0 and the .NET Framework define TypeConverter in other assemblies.
+        (
+            Integrations.TypeConverter,
+            "System.ComponentModel.TypeConverter",
+            ["System.ComponentModel.TypeConverter", "netstandard", "System"]
+        ),
         // Only Microsoft.AspNetCore.OpenApi is supported; the Microsoft.OpenApi library alone also ships with other stacks.
-        (Integrations.OpenApi, ["Microsoft.AspNetCore.OpenApi.OpenApiOptions"]),
+        (Integrations.OpenApi, "Microsoft.AspNetCore.OpenApi.OpenApiOptions", ["Microsoft.AspNetCore.OpenApi"]),
     ];
 
-    /// <summary>
-    /// Looks the well-known types up in the referenced assemblies only. The input changes with the references, not with
-    /// every edit, so the expensive scan of all references runs once per reference set instead of once per compilation.
-    /// </summary>
-    internal static Integrations ProbeReferences(
-        ImmutableArray<MetadataReference> references,
-        CancellationToken cancellationToken
-    )
+    internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var probe = CSharpCompilation.Create("NetEvolve.Ids.ReferenceProbe", references: references);
         var detected = Integrations.None;
-        foreach (var (integration, metadataNames) in _wellKnownTypes)
+
+        // One pass over the references, comparing names only.
+        foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
         {
-            if (metadataNames.Any(name => probe.GetTypeByMetadataName(name) is not null))
+            foreach (var (integration, metadataName, homeAssemblies) in _wellKnownTypes)
             {
-                detected |= integration;
+                if (
+                    !detected.HasFlag(integration)
+                    && Array.IndexOf(homeAssemblies, assembly.Name) >= 0
+                    && assembly.GetTypeByMetadataName(metadataName) is not null
+                )
+                {
+                    detected |= integration;
+                }
             }
         }
 
-        return detected;
-    }
-
-    internal static IntegrationSettings Detect(
-        Compilation compilation,
-        Integrations referenceDetected,
-        CancellationToken cancellationToken
-    )
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var detected = Integrations.None;
-        foreach (var (integration, metadataNames) in _wellKnownTypes)
+        foreach (var (integration, metadataName, _) in _wellKnownTypes)
         {
-            // Without a declaration in source the references alone decide. A source declaration can make the lookup
-            // ambiguous with a reference, so that rare case asks the compilation, as the lookup always did.
-            var found = metadataNames.Any(name =>
-                compilation.Assembly.GetTypeByMetadataName(name) is null
-                    ? referenceDetected.HasFlag(integration)
-                    : compilation.GetTypeByMetadataName(name) is not null
-            );
-            if (found)
+            if (!detected.HasFlag(integration) && compilation.Assembly.GetTypeByMetadataName(metadataName) is not null)
             {
                 detected |= integration;
             }

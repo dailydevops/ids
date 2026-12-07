@@ -184,7 +184,5 @@ public class OpenApiSchemaTransformerTests
     }
 
     private static CompilationReference Reference(CancellationToken cancellationToken) =>
-        GeneratorHarness
-            .CreateCompilation(Guid.NewGuid().ToString("N"), OpenApiReference, cancellationToken: cancellationToken)
-            .ToMetadataReference();
+        GeneratorHarness.CreateReference(OpenApiReference, cancellationToken);
 }

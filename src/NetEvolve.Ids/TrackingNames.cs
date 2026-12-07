@@ -7,8 +7,6 @@ internal static class TrackingNames
 
     internal const string Integrations = nameof(Integrations);
 
-    internal const string ReferenceIntegrations = nameof(ReferenceIntegrations);
-
     internal const string GenerationModels = nameof(GenerationModels);
 
     internal const string ResolvedModels = nameof(ResolvedModels);

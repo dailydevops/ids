@@ -151,25 +151,6 @@ public class IntegrationDetectionTests
     }
 
     [Test]
-    public async Task Pipeline_UnrelatedEdit_DoesNotProbeReferencesAgain(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var compilation = Create("", [Reference(EntityFrameworkReference)], cancellationToken)
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
-        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
-        var edited = compilation.ReplaceSyntaxTree(
-            compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
-        );
-
-        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
-
-        var reasons = Reasons(result, TrackingNames.ReferenceIntegrations);
-        _ = await Assert.That(reasons).IsNotEmpty();
-        _ = await Assert.That(reasons.Where(r => r is not IncrementalStepRunReason.Cached)).IsEmpty();
-    }
-
-    [Test]
     public async Task Pipeline_RelevantReferenceAddedAndRemoved_ChangesDetectedIntegrations(
         CancellationToken cancellationToken
     )
@@ -206,16 +187,13 @@ public class IntegrationDetectionTests
         var result = driver.RunGenerators(with, cancellationToken).GetRunResult().Results.Single();
 
         _ = await Assert
-            .That(Reasons(result, TrackingNames.ReferenceIntegrations))
-            .IsEquivalentTo([IncrementalStepRunReason.Unchanged]);
-        _ = await Assert
             .That(Reasons(result, TrackingNames.Integrations))
             .IsEquivalentTo([IncrementalStepRunReason.Unchanged]);
         _ = await Assert.That(DetectedOf(result)).IsEqualTo(Integrations.EntityFramework);
     }
 
     // Every combination of the four referenced libraries and of the same types declared in source must match the
-    // compilation-wide lookup, including the case where source and a reference both declare a type (ambiguous).
+    // compilation-wide lookup, including the case where source and a reference both declare a type.
     [Test]
     [MethodDataSource(nameof(Combinations))]
     public async Task Detection_EveryReferenceAndSourceCombination_MatchesCompilationWideLookup(
@@ -248,6 +226,69 @@ public class IntegrationDetectionTests
             .Results.Single();
 
         _ = await Assert.That(DetectedOf(result)).IsEqualTo(expected);
+    }
+
+    // Behavior change: only the home assembly counts. The same type in an assembly of another name used to be found
+    // by the compilation-wide lookup and is not detected now.
+    [Test]
+    [Arguments(EntityFrameworkReference)]
+    [Arguments(SystemTextJsonReference)]
+    [Arguments(TypeConverterReference)]
+    [Arguments(OpenApiReference)]
+    public async Task Detection_TypeInDifferentlyNamedAssembly_IsNotDetected(
+        string referenceSource,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var reference = GeneratorHarness.CreateReference("Vendor.Copy", referenceSource, cancellationToken);
+
+        var settings = Detect("", [reference], cancellationToken);
+
+        _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.None);
+    }
+
+    // Behavior change: a type that a home assembly only forwards to an assembly of another name is not detected,
+    // although the compilation-wide lookup found it in the assembly that defines it.
+    [Test]
+    public async Task Detection_TypeForwardedFromHomeAssembly_IsNotDetected(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var implementation = GeneratorHarness.CreateReference(
+            "Vendor.Implementation",
+            SystemTextJsonReference,
+            cancellationToken
+        );
+        var facade = GeneratorHarness
+            .CreateCompilation(
+                "System.Text.Json",
+                "[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(System.Text.Json.Serialization.JsonConverter<>))]",
+                [implementation],
+                cancellationToken
+            )
+            .ToMetadataReference();
+
+        var settings = Detect("", [facade, implementation], cancellationToken);
+
+        _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.None);
+    }
+
+    // The reference assemblies of netstandard2.0 and the .NET Framework define TypeConverter outside of its home
+    // assembly, so those names count as well.
+    [Test]
+    [Arguments("netstandard")]
+    [Arguments("System")]
+    public async Task Detection_TypeConverterInFrameworkFacadeAssembly_IsDetected(
+        string assemblyName,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var reference = GeneratorHarness.CreateReference(assemblyName, TypeConverterReference, cancellationToken);
+
+        var settings = Detect("", [reference], cancellationToken);
+
+        _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.TypeConverter);
     }
 
     public static IEnumerable<Func<(int, int)>> Combinations() =>
@@ -286,8 +327,7 @@ public class IntegrationDetectionTests
         _ = await Assert.That(offending).IsEmpty();
     }
 
-    private static CompilationReference Reference(string source) =>
-        GeneratorHarness.CreateCompilation(Guid.NewGuid().ToString("N"), source).ToMetadataReference();
+    private static CompilationReference Reference(string source) => GeneratorHarness.CreateReference(source);
 
     private static CSharpCompilation Create(
         string source,

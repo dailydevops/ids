@@ -8,6 +8,30 @@ internal static class GeneratorHarness
 {
     private static readonly MetadataReference[] _references = [.. GetPlatformReferences()];
 
+    // The detector finds an integration type in its home assembly by name, so a synthetic library that stands in
+    // for one needs that name.
+    private static readonly (string TypeName, string HomeAssembly)[] _homeAssemblies =
+    [
+        ("class ValueConverter", "Microsoft.EntityFrameworkCore"),
+        ("class JsonConverter<", "System.Text.Json"),
+        ("class TypeConverter", "System.ComponentModel.TypeConverter"),
+        ("class OpenApiOptions", "Microsoft.AspNetCore.OpenApi"),
+    ];
+
+    public static CompilationReference CreateReference(string source, CancellationToken cancellationToken = default) =>
+        CreateReference(
+            Array.Find(_homeAssemblies, entry => source.Contains(entry.TypeName, StringComparison.Ordinal)).HomeAssembly
+                ?? Guid.NewGuid().ToString("N"),
+            source,
+            cancellationToken
+        );
+
+    public static CompilationReference CreateReference(
+        string assemblyName,
+        string source,
+        CancellationToken cancellationToken = default
+    ) => CreateCompilation(assemblyName, source, cancellationToken: cancellationToken).ToMetadataReference();
+
     public static CSharpCompilation CreateCompilation(
         string assemblyName,
         string source,
