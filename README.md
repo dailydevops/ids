@@ -32,6 +32,7 @@ The solution consists of one package, its tests and its benchmarks:
 
 - **NetEvolve.Ids.Tests.Unit** - Generator snapshots, analyzer rules, size and allocation checks, README samples
 - **NetEvolve.Ids.Tests.Integration** - EF Core providers in containers, ASP.NET Core and NativeAOT
+- **NetEvolve.Ids.Tests.Integration.Domain** - IDs of a domain project without any integration library, requested by the integration tests
 
 ### Benchmarks
 
@@ -41,7 +42,7 @@ The solution consists of one package, its tests and its benchmarks:
 
 - Generated IDs - constructor, equality, comparison, formatting, parsing and conversions for 11 backing types
 - Time-ordered IDs - `New()` for `Guid` (version 7) and `Ulid` IDs
-- Integrations - Entity Framework Core, System.Text.Json, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack, Orleans and Serilog, detected automatically; TypeConverter and Newtonsoft.Json on request with `[IdSupportTypeConverter]` and `[IdSupportNewtonsoftJson]` (which includes the TypeConverter)
+- Integrations - Entity Framework Core, System.Text.Json, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack, Orleans and Serilog, detected automatically; TypeConverter and Newtonsoft.Json on request with `[IdSupportTypeConverter]` and `[IdSupportNewtonsoftJson]` (which includes the TypeConverter); for IDs declared in a referenced project, the integration is requested with `[assembly: IdSupportEntityFramework<T>]` and its siblings
 - Build cost - the generated converters cost compile time per ID, measured in [docs/benchmarks.md](docs/benchmarks.md#build-cost-buildcostbenchmarks)
 - Analyzer - ten rules for declaration mistakes, documented in [docs/rules/usage](docs/rules/usage)
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
@@ -123,7 +124,8 @@ src/                   # Production code
 
 tests/                 # Test projects
 ├── NetEvolve.Ids.Tests.Unit/
-└── NetEvolve.Ids.Tests.Integration/
+├── NetEvolve.Ids.Tests.Integration/
+└── NetEvolve.Ids.Tests.Integration.Domain/
 
 benchmarks/            # BenchmarkDotNet project
 docs/                  # Analyzer rules and benchmark results
@@ -138,6 +140,8 @@ templates/             # Documentation and file templates
   and the SDK loads the highest one its compiler supports
 - **Integration detection**: the generator emits an integration only when the project references its library, or when
   it is requested with an `IdSupport*` attribute
+- **IDs of referenced projects**: `[assembly: IdSupport*<T>]` builds the same model from the referenced type and feeds the
+  same builders, which emit non-nested types into the requesting project
 - **No runtime dependency**: the marker attributes are generated into the consuming project
 
 ## Performance
