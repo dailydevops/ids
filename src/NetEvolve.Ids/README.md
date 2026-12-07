@@ -14,7 +14,7 @@ component only and adds no runtime dependency to the consuming project.
 - Time-ordered IDs - `New()` for `Guid` and `Ulid` IDs
 - Entity Framework Core - value converters registered for every ID with one call
 - System.Text.Json - IDs are written and read as their raw value
-- TypeConverter - model binding and configuration binding work out of the box
+- TypeConverter - opt-in with `[IdSupportTypeConverter]`, for configuration binding and other `TypeDescriptor` consumers
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
 - Analyzer - declaration mistakes are reported at compile time
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
@@ -122,13 +122,14 @@ Declaration mistakes are reported at compile time:
 
 ### Integrations
 
-The generator detects the integrations of your project and generates the matching code for every ID:
+The generator detects the integrations of your project and generates the matching code for every ID. The TypeConverter is the
+exception, it is generated only on request, see [TypeConverter](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#typeconverter):
 
 | Integration | Detected when the project references | Generated |
 |-------------|---------------------------------------|-----------|
 | Entity Framework Core | `Microsoft.EntityFrameworkCore` | a nested value converter and `Configure{Assembly}Ids` |
 | System.Text.Json | `System.Text.Json` (part of the shared framework) | a nested `JsonConverter`, `Add{Assembly}IdConverters` and, on .NET 9 or later, `Add{Assembly}IdJsonSchemas` |
-| TypeConverter | `System.ComponentModel.TypeConverter` (part of the shared framework) | a nested `TypeConverter` |
+| TypeConverter | only on request with `IdSupportTypeConverter` (the library is part of the shared framework) | a nested `TypeConverter` |
 | OpenAPI | `Microsoft.AspNetCore.OpenApi` | `Add{Assembly}IdSchemas` |
 | NSwag | `NJsonSchema` (the schema generator of `NSwag.AspNetCore` and `FastEndpoints.Swagger`) | `Add{Assembly}IdSchemas` for the NJsonSchema settings |
 | Swashbuckle | `Swashbuckle.AspNetCore.SwaggerGen` 10 or later (Microsoft.OpenApi 2 or later) | `Add{Assembly}IdSchemas` for `SwaggerGenOptions` |
@@ -266,6 +267,54 @@ public class ShopContext : DbContext
 Leave the key unset on new entities. After `SaveChanges` it carries the generated value, and foreign keys
 of related entities added in the same unit of work are resolved.
 
+##### HiLo and sequences
+
+An `int` or `long` ID key also works with a HiLo sequence or a database sequence. Both are tested against SQL Server and
+PostgreSQL.
+
+`UseHiLo` is a provider method (`UseHiLo` of the SQL Server or the Npgsql package). It marks the key as generated on
+add by itself, so `.ValueGeneratedOnAdd()` is not needed. EF Core wraps the HiLo generator of the raw type in a
+converting generator, which produces the ID. Declare the sequence type to match the key if you name it yourself
+(`HasSequence<int>` for an `int` ID); the default is `long`, which fits both:
+
+```cs
+protected override void OnModelCreating(ModelBuilder builder) =>
+    builder.Entity<Order>().Property(o => o.Id).UseHiLo("OrderIds");
+```
+
+A sequence default is the model-wide `HasSequence` plus `HasDefaultValueSql` on the key. `HasDefaultValueSql` makes the
+key generated on add, so `.ValueGeneratedOnAdd()` is not needed here either. The SQL differs per provider
+(`NEXT VALUE FOR [OrderSeq]` on SQL Server, `nextval('"OrderSeq"')` on PostgreSQL):
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using NetEvolve.Ids;
+
+[Id<long>]
+public partial struct OrderId;
+
+public class Order
+{
+    public OrderId Id { get; set; }
+}
+
+public class ShopContext : DbContext
+{
+    public DbSet<Order> Orders => Set<Order>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        configurationBuilder.ConfigureMyShopIds();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        builder.HasSequence<long>("OrderSeq");
+        builder.Entity<Order>().Property(o => o.Id).HasDefaultValueSql("NEXT VALUE FOR [OrderSeq]");
+    }
+}
+```
+
+As with identity keys, leave the key unset on new entities.
+
 #### Queries
 
 A query by an ID translates to the same SQL as a query by the raw value. Build the ID once and use the variable in the
@@ -362,12 +411,29 @@ public partial struct LineId;
 
 ### TypeConverter
 
-Every ID gets a `TypeConverter` that converts from and to `string` and the raw type. MVC model binding and
-configuration binding use it:
+An ID gets a `TypeConverter` that converts from and to `string` and the raw type only when you ask for it with
+`[assembly: IdSupportTypeConverter]` (all IDs) or `[IdSupportTypeConverter]` on a single ID. Without the attribute no
+converter is generated, even though `System.ComponentModel.TypeConverter` is referenced by practically every project:
+the converter costs build time for every ID, see [Build cost](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#build-cost). Ask for it when something reads IDs through
+`TypeDescriptor`:
+
+| Scenario | Needs the opt-in |
+|----------|------------------|
+| Configuration binding (`IConfiguration.Get<T>()`, `Bind`, options binding) of an ID property | yes |
+| Windows Forms and WPF (property grid, data binding, XAML attribute values) | yes |
+| Other libraries that call `TypeDescriptor.GetConverter` | yes |
+| Minimal API route and query binding | no, uses `TryParse` |
+| MVC model binding of route and query values | no, the existing integration tests bind without it on .NET 10 |
+| System.Text.Json | no, has its own converter |
+
+Only the configuration, MVC and Minimal API rows are covered by tests of this repository; the other rows describe how
+those libraries are documented to work.
 
 ```csharp
 using System.ComponentModel;
 using NetEvolve.Ids;
+
+[assembly: IdSupportTypeConverter]
 
 var converter = TypeDescriptor.GetConverter(typeof(OrderId));
 var id = (OrderId?)converter.ConvertFromString("42");
@@ -490,9 +556,18 @@ var ids = JsonSerializer.Deserialize<List<LineId>>("[\"1\",\"2\"]", options);
 public partial struct LineId;
 ```
 
+## Build cost
+
+The cost of an ID at build time is mostly the C# compiler binding and emitting the generated code, not the generator.
+Each integration adds one source file per ID, so the cost grows linearly with the number of IDs. The TypeConverter is
+therefore opt-in, and `[assembly: IdAutoGeneration(false)]` with targeted `IdSupport*` attributes (see
+[Configuration](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#configuration)) switches off every other integration you do not use. The measured cost of the
+TypeConverter output is in [docs/benchmarks.md](https://github.com/dailydevops/ids/blob/main/docs/benchmarks.md#build-cost-buildcostbenchmarks).
+
 ## Configuration
 
-By default the generator creates every integration it detects (`[assembly: IdAutoGeneration(true)]`).
+By default the generator creates every integration it detects, except the opt-in TypeConverter
+(`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
 attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag` and `IdSupportSwashbuckle`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:

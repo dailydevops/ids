@@ -92,7 +92,6 @@ public class ExplicitIntegrationTests
     [Test]
     [Arguments("IdSupportEntityFramework", EntityFrameworkReference, "OrderId.EfCore.g.cs")]
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "OrderId.SystemTextJson.g.cs")]
-    [Arguments("IdSupportTypeConverter", TypeConverterReference, "OrderId.TypeConverter.g.cs")]
     [Arguments("IdSupportOpenApi", OpenApiReference, null)]
     [Arguments("IdSupportNSwag", NSwagReference, null)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference, null)]
@@ -305,7 +304,6 @@ public class ExplicitIntegrationTests
     [Test]
     [Arguments("IdSupportEntityFramework", EntityFrameworkReference)]
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference)]
-    [Arguments("IdSupportTypeConverter", TypeConverterReference)]
     [Arguments("IdSupportOpenApi", OpenApiReference)]
     [Arguments("IdSupportNSwag", NSwagReference)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
@@ -332,9 +330,27 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (_, diagnostics) = Run("[assembly: IdSupportTypeConverter]", [TypeConverterReference], cancellationToken);
+        var (_, diagnostics) = Run("[assembly: IdSupportSystemTextJson]", [SystemTextJsonReference], cancellationToken);
 
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0008"]);
+    }
+
+    // The TypeConverter is opt-in, so its attribute is never redundant while auto generation is on.
+    [Test]
+    [Arguments("[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;")]
+    [Arguments("[Id<int>] [IdSupportTypeConverter] partial struct OrderId;")]
+    public async Task TypeConverter_AutoGenerationActive_IsNotRedundant(
+        string source,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(source);
+
+        var (sources, diagnostics) = Run(source, [TypeConverterReference], cancellationToken);
+
+        _ = await Assert.That(diagnostics).IsEmpty();
+        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.TypeConverter.g.cs")).IsTrue();
     }
 
     [Test]

@@ -44,6 +44,10 @@ internal static class ProviderDatabases
             recorder
         );
 
+    /// <summary>The connection string of the shared server, for tests that need a database of their own.</summary>
+    public static async Task<string> ConnectionStringAsync(Provider provider, CancellationToken cancellationToken) =>
+        await (provider == Provider.SqlServer ? SqlServerConnection : PostgreSqlConnection).GetAsync(cancellationToken);
+
     /// <summary>No database needed: <c>ToQueryString</c> only translates.</summary>
     public static ProviderContext CreateOffline(Provider provider) =>
         Create(
