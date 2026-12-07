@@ -12,7 +12,7 @@ public class DiagnosticDocumentationTests
     {
         var ids = GetDescriptors().Select(d => d.Id).Order(StringComparer.Ordinal).ToArray();
 
-        _ = await Assert.That(ids).IsEquivalentTo(Enumerable.Range(1, 10).Select(i => $"NEID{i:0000}"));
+        _ = await Assert.That(ids).IsEquivalentTo(Enumerable.Range(1, 11).Select(i => $"NEID{i:0000}"));
     }
 
     [Test]

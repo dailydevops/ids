@@ -100,7 +100,7 @@ internal sealed class DefaultIdAnalyzer : DiagnosticAnalyzer
     private static bool IsParameterless(IObjectCreationOperation creation) =>
         creation.Arguments.IsEmpty && (creation.Constructor is null || creation.Constructor.Parameters.IsEmpty);
 
-    private static bool HasIdAttribute(INamedTypeSymbol type, INamedTypeSymbol attribute)
+    internal static bool HasIdAttribute(INamedTypeSymbol type, INamedTypeSymbol attribute)
     {
         foreach (var data in type.GetAttributes())
         {
