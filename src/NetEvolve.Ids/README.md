@@ -4,7 +4,7 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/NetEvolve.Ids.svg)](https://www.nuget.org/packages/NetEvolve.Ids/)
 [![License](https://img.shields.io/github/license/dailydevops/ids.svg)](https://github.com/dailydevops/ids/blob/main/LICENSE)
 
-Source generator for strongly typed IDs with zero overhead compared to the raw value. An ID is a `readonly partial struct`
+Source generator for strongly typed IDs with low overhead compared to the raw value. An ID is a `readonly partial struct`
 that wraps one raw value, so an `OrderId` can no longer be mixed up with a `CustomerId`. The package ships as a Roslyn
 component only and adds no runtime dependency to the consuming project.
 
@@ -25,7 +25,7 @@ component only and adds no runtime dependency to the consuming project.
 - Dapper - a type handler per ID, registered with one call, for parameters and result columns
 - Layered solutions - the project that references an integration library requests it for the IDs of a referenced project with `[assembly: IdSupportEntityFramework<T>]` and its siblings
 - Analyzer - declaration mistakes are reported at compile time
-- Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
+- Low overhead - same size as the raw value and no additional allocations for the core operations, verified by tests and benchmarks; measured exceptions are documented in [benchmarks](https://github.com/dailydevops/ids/blob/main/docs/benchmarks.md)
 
 ## Installation
 
@@ -502,7 +502,7 @@ What Newtonsoft.Json does without this converter, measured with Newtonsoft.Json 
   or `System`). Without it only the `JsonConverter` is generated, and a `Dictionary<OrderId, T>` cannot be read. Without a reference to
   Newtonsoft.Json nothing is generated for the attribute, the TypeConverter included.
 - The converter API of Newtonsoft.Json is based on `object`, so an ID is boxed on this path, and Newtonsoft.Json is not compatible
-  with Native AOT. The zero-overhead and Native AOT goals of the other integrations do not apply here. The converter is not
+  with Native AOT. The low-overhead and Native AOT goals of the other integrations do not apply here. The converter is not
   tested with Native AOT.
 - A `Ulid` ID is written as the text of the `Ulid`, because Newtonsoft.Json has no notion of a `Ulid`.
 - An ID that has a `[JsonConverter]` attribute of Newtonsoft.Json of its own gets no second attribute. A nested type named
@@ -639,7 +639,7 @@ it: any integer type, `decimal` and `string` for an integer ID (MSSQL returns `S
 
 Limits:
 
-- Dapper hands values over as `object`, so the raw value is boxed on this path. The zero-overhead guarantee of the ID does not
+- Dapper hands values over as `object`, so the raw value is boxed on this path. The no-additional-allocation property of the ID does not
   hold for Dapper, which is inherent to its handler API.
 - Collections of IDs cannot be a parameter. `WHERE Id IN @ids` with an array or list of IDs throws an `InvalidOperationException`,
   because Dapper expands the collection without asking the type handlers (the same limit as in other strongly typed ID libraries).

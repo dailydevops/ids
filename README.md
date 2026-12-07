@@ -4,7 +4,7 @@
 [![Build Status](https://img.shields.io/github/actions/workflow/status/dailydevops/ids/cicd.yml?branch=main)](https://github.com/dailydevops/ids/actions)
 [![Contributors](https://img.shields.io/github/contributors/dailydevops/ids.svg)](https://github.com/dailydevops/ids/graphs/contributors)
 
-A source generator for strongly typed IDs in .NET with zero overhead compared to the raw value. It turns a
+A source generator for strongly typed IDs in .NET with low overhead compared to the raw value. It turns a
 `partial struct` marked with `[Id<T>]` into a complete ID type, so IDs of different entities can no longer be mixed up.
 The generated code integrates with Entity Framework Core, System.Text.Json, TypeConverter, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack, Orleans, Newtonsoft.Json and Serilog. The package ships
 as a Roslyn component only and adds no runtime dependency to the consuming project.
@@ -45,7 +45,7 @@ The solution consists of one package, its tests and its benchmarks:
 - Integrations - Entity Framework Core, System.Text.Json, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack, Orleans and Serilog, detected automatically; TypeConverter and Newtonsoft.Json on request with `[IdSupportTypeConverter]` and `[IdSupportNewtonsoftJson]` (which includes the TypeConverter); for IDs declared in a referenced project, the integration is requested with `[assembly: IdSupportEntityFramework<T>]` and its siblings
 - Build cost - the generated converters cost compile time per ID, measured in [docs/benchmarks.md](docs/benchmarks.md#build-cost-buildcostbenchmarks)
 - Analyzer - ten rules for declaration mistakes, documented in [docs/rules/usage](docs/rules/usage)
-- Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
+- Low overhead - same size as the raw value and no additional allocations for the core operations, verified by tests and benchmarks; measured exceptions are documented in [docs/benchmarks.md](docs/benchmarks.md)
 
 ## Getting Started
 
