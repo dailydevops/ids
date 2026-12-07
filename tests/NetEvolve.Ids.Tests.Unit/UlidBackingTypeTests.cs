@@ -124,6 +124,102 @@ public class UlidBackingTypeTests
         _ = await Assert.That((bool)Call("JsonRoundTrip")!).IsTrue();
     }
 
+    private const string CustomConverters = """
+        public sealed class UpperUlidConverter : System.Text.Json.Serialization.JsonConverter<ByteAether.Ulid.Ulid>
+        {
+            public override ByteAether.Ulid.Ulid Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options) =>
+                ByteAether.Ulid.Ulid.Parse(reader.GetString()!.Substring(1), null);
+            public override void Write(System.Text.Json.Utf8JsonWriter writer, ByteAether.Ulid.Ulid value, System.Text.Json.JsonSerializerOptions options) =>
+                writer.WriteStringValue("U" + value.ToString());
+        }
+        """;
+
+    [Test]
+    public async Task Json_UserRegisteredUlidConverter_IsStillUsed(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = Load(
+                $$"""
+                {{Declaration}}
+                {{CustomConverters}}
+                public static class Probe
+                {
+                    private const string Text = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+                    public static string Write()
+                    {
+                        var options = new System.Text.Json.JsonSerializerOptions();
+                        options.Converters.Add(new UpperUlidConverter());
+                        return System.Text.Json.JsonSerializer.Serialize(OrderId.Parse(Text, null), options);
+                    }
+                    public static bool Read()
+                    {
+                        var options = new System.Text.Json.JsonSerializerOptions();
+                        options.Converters.Add(new UpperUlidConverter());
+                        return System.Text.Json.JsonSerializer.Deserialize<OrderId>("\"U" + Text + "\"", options) == OrderId.Parse(Text, null);
+                    }
+                }
+                """,
+                cancellationToken
+            )
+            .GetType("Probe")!;
+
+        _ = await Assert
+            .That(probe.GetMethod("Write")!.Invoke(null, null))
+            .IsEqualTo("\"U01ARZ3NDEKTSV4RRFFQ69G5FAV\"");
+        _ = await Assert.That((bool)probe.GetMethod("Read")!.Invoke(null, null)!).IsTrue();
+    }
+
+    [Test]
+    public async Task Json_OneConverterWithTwoOptions_UsesTheConverterOfEachOptions(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = Load(
+                $$"""
+                {{Declaration}}
+                {{CustomConverters}}
+                public static class Probe
+                {
+                    private const string Text = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+                    public static int Run()
+                    {
+                        var converter = new OrderId.SystemTextJsonConverter();
+                        var plain = new System.Text.Json.JsonSerializerOptions();
+                        plain.Converters.Add(converter);
+                        var custom = new System.Text.Json.JsonSerializerOptions();
+                        custom.Converters.Add(new UpperUlidConverter());
+                        custom.Converters.Add(converter);
+                        var id = OrderId.Parse(Text, null);
+                        var wrong = 0;
+                        System.Threading.Tasks.Parallel.For(0, 2000, i =>
+                        {
+                            var useCustom = i % 2 == 0;
+                            var text = System.Text.Json.JsonSerializer.Serialize(id, useCustom ? custom : plain);
+                            if (text != (useCustom ? "\"U" + Text + "\"" : "\"" + Text + "\"")) { System.Threading.Interlocked.Increment(ref wrong); }
+                        });
+                        return wrong;
+                    }
+                }
+                """,
+                cancellationToken
+            )
+            .GetType("Probe")!;
+
+        _ = await Assert.That(probe.GetMethod("Run")!.Invoke(null, null)).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Json_Converter_CachesTheRawConverterPerInstance(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var converter = Load(Declaration, cancellationToken)
+            .GetType("OrderId")!
+            .GetNestedType("SystemTextJsonConverter")!;
+
+        var fields = converter.GetFields(BindingFlags.Instance | BindingFlags.NonPublic);
+
+        _ = await Assert.That(fields.Length).IsEqualTo(1);
+    }
+
     private static Assembly Load(string source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -139,6 +235,7 @@ public class UlidBackingTypeTests
                     typeof(System.ComponentModel.TypeDescriptor),
                     typeof(System.ComponentModel.ITypeDescriptorContext),
                     typeof(System.Collections.ObjectModel.ObservableCollection<>),
+                    typeof(System.Threading.Tasks.Parallel),
                 }.Select(type => MetadataReference.CreateFromFile(type.Assembly.Location)),
             ],
             cancellationToken
