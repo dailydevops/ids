@@ -30,9 +30,20 @@ internal sealed class IdGenerator : IIncrementalGenerator
             .Select(static (declaration, _) => declaration!)
             .WithTrackingName(TrackingNames.Declarations);
 
+        // Scans the references once per reference set; an edit that leaves the references alone keeps it cached.
+        var referenceIntegrations = context
+            .CompilationProvider.Select(static (compilation, _) => compilation.ExternalReferences)
+            .WithComparer(ReferenceSetComparer.Instance)
+            .Select(
+                static (references, cancellationToken) =>
+                    IntegrationDetector.ProbeReferences(references, cancellationToken)
+            )
+            .WithTrackingName(TrackingNames.ReferenceIntegrations);
+
         var integrations = context
-            .CompilationProvider.Select(
-                static (compilation, cancellationToken) => IntegrationDetector.Detect(compilation, cancellationToken)
+            .CompilationProvider.Combine(referenceIntegrations)
+            .Select(
+                static (pair, cancellationToken) => IntegrationDetector.Detect(pair.Left, pair.Right, cancellationToken)
             )
             .WithTrackingName(TrackingNames.Integrations);
 

@@ -151,6 +151,127 @@ public class IntegrationDetectionTests
     }
 
     [Test]
+    public async Task Pipeline_UnrelatedEdit_DoesNotProbeReferencesAgain(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = Create("", [Reference(EntityFrameworkReference)], cancellationToken)
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.Last(),
+            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        var reasons = Reasons(result, TrackingNames.ReferenceIntegrations);
+        _ = await Assert.That(reasons).IsNotEmpty();
+        _ = await Assert.That(reasons.Where(r => r is not IncrementalStepRunReason.Cached)).IsEmpty();
+    }
+
+    [Test]
+    public async Task Pipeline_RelevantReferenceAddedAndRemoved_ChangesDetectedIntegrations(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var reference = Reference(SystemTextJsonReference);
+        var without = Create("", [], cancellationToken);
+        var with = without.AddReferences(reference);
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(without, cancellationToken);
+
+        driver = driver.RunGenerators(with, cancellationToken);
+        var added = driver.GetRunResult().Results.Single();
+        driver = driver.RunGenerators(without, cancellationToken);
+        var removed = driver.GetRunResult().Results.Single();
+
+        _ = await Assert.That(DetectedOf(added)).IsEqualTo(Integrations.SystemTextJson);
+        _ = await Assert
+            .That(Reasons(added, TrackingNames.Integrations))
+            .IsEquivalentTo([IncrementalStepRunReason.Modified]);
+        _ = await Assert.That(DetectedOf(removed)).IsEqualTo(Integrations.None);
+        _ = await Assert
+            .That(Reasons(removed, TrackingNames.Integrations))
+            .IsEquivalentTo([IncrementalStepRunReason.Modified]);
+    }
+
+    [Test]
+    public async Task Pipeline_IrrelevantReferenceAdded_KeepsIntegrationsUnchanged(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var without = Create("", [Reference(EntityFrameworkReference)], cancellationToken);
+        var with = without.AddReferences(Reference(MicrosoftOpenApiLibraryReference));
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(without, cancellationToken);
+
+        var result = driver.RunGenerators(with, cancellationToken).GetRunResult().Results.Single();
+
+        _ = await Assert
+            .That(Reasons(result, TrackingNames.ReferenceIntegrations))
+            .IsEquivalentTo([IncrementalStepRunReason.Unchanged]);
+        _ = await Assert
+            .That(Reasons(result, TrackingNames.Integrations))
+            .IsEquivalentTo([IncrementalStepRunReason.Unchanged]);
+        _ = await Assert.That(DetectedOf(result)).IsEqualTo(Integrations.EntityFramework);
+    }
+
+    // Every combination of the four referenced libraries and of the same types declared in source must match the
+    // compilation-wide lookup, including the case where source and a reference both declare a type (ambiguous).
+    [Test]
+    [MethodDataSource(nameof(Combinations))]
+    public async Task Detection_EveryReferenceAndSourceCombination_MatchesCompilationWideLookup(
+        int referenced,
+        int declaredInSource,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var references = _all.Where(entry => ((Integrations)referenced).HasFlag(entry.Flag))
+            .Select(entry => Reference(entry.Source))
+            .ToArray();
+        var source = string.Concat(
+            _all.Where(entry => ((Integrations)declaredInSource).HasFlag(entry.Flag)).Select(entry => entry.Source)
+        );
+        var compilation = Create(source, references, cancellationToken);
+        var expected = Integrations.None;
+        foreach (var (flag, name) in _names)
+        {
+            if (compilation.GetTypeByMetadataName(name) is not null)
+            {
+                expected |= flag;
+            }
+        }
+
+        var result = GeneratorHarness
+            .CreateTrackingDriver()
+            .RunGenerators(compilation, cancellationToken)
+            .GetRunResult()
+            .Results.Single();
+
+        _ = await Assert.That(DetectedOf(result)).IsEqualTo(expected);
+    }
+
+    public static IEnumerable<Func<(int, int)>> Combinations() =>
+        from referenced in Enumerable.Range(0, 16)
+        from declared in _declaredCombinations
+        select (Func<(int, int)>)(() => (referenced, declared));
+
+    private static readonly int[] _declaredCombinations = [0, 1, 2, 5, 15];
+
+    private static readonly (Integrations Flag, string Name)[] _names =
+    [
+        (Integrations.EntityFramework, "Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter"),
+        (Integrations.SystemTextJson, "System.Text.Json.Serialization.JsonConverter`1"),
+        (Integrations.TypeConverter, "System.ComponentModel.TypeConverter"),
+        (Integrations.OpenApi, "Microsoft.AspNetCore.OpenApi.OpenApiOptions"),
+    ];
+
+    private static List<IncrementalStepRunReason> Reasons(GeneratorRunResult result, string step) =>
+        [.. result.TrackedSteps[step].SelectMany(s => s.Outputs).Select(o => o.Reason)];
+
+    private static Integrations DetectedOf(GeneratorRunResult result) =>
+        ((IntegrationSettings)result.TrackedSteps[TrackingNames.Integrations].Single().Outputs.Single().Value).Detected;
+
+    [Test]
     public async Task Model_HoldsNoRoslynReferences()
     {
         var offending = typeof(IntegrationSettings)

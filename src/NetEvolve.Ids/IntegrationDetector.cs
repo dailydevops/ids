@@ -1,6 +1,8 @@
 namespace NetEvolve.Ids;
 
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 /// <summary>Detects the integrations of a compilation through well-known type lookup and the auto-generation switch.</summary>
 internal static class IntegrationDetector
@@ -16,13 +18,47 @@ internal static class IntegrationDetector
         (Integrations.OpenApi, ["Microsoft.AspNetCore.OpenApi.OpenApiOptions"]),
     ];
 
-    internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)
+    /// <summary>
+    /// Looks the well-known types up in the referenced assemblies only. The input changes with the references, not with
+    /// every edit, so the expensive scan of all references runs once per reference set instead of once per compilation.
+    /// </summary>
+    internal static Integrations ProbeReferences(
+        ImmutableArray<MetadataReference> references,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = CSharpCompilation.Create("NetEvolve.Ids.ReferenceProbe", references: references);
+        var detected = Integrations.None;
+        foreach (var (integration, metadataNames) in _wellKnownTypes)
+        {
+            if (metadataNames.Any(name => probe.GetTypeByMetadataName(name) is not null))
+            {
+                detected |= integration;
+            }
+        }
+
+        return detected;
+    }
+
+    internal static IntegrationSettings Detect(
+        Compilation compilation,
+        Integrations referenceDetected,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var detected = Integrations.None;
         foreach (var (integration, metadataNames) in _wellKnownTypes)
         {
-            if (metadataNames.Any(name => compilation.GetTypeByMetadataName(name) is not null))
+            // Without a declaration in source the references alone decide. A source declaration can make the lookup
+            // ambiguous with a reference, so that rare case asks the compilation, as the lookup always did.
+            var found = metadataNames.Any(name =>
+                compilation.Assembly.GetTypeByMetadataName(name) is null
+                    ? referenceDetected.HasFlag(integration)
+                    : compilation.GetTypeByMetadataName(name) is not null
+            );
+            if (found)
             {
                 detected |= integration;
             }
