@@ -20,6 +20,8 @@ public class ExplicitIntegrationTests
     private const string DapperReference = DapperReferences.Current;
     private const string MessagePackReference = MessagePackReferences.Current;
     private const string OrleansReference = OrleansReferences.Current;
+    private const string NewtonsoftJsonReference =
+        "namespace Newtonsoft.Json { public abstract class JsonConverter { } }";
 
     private const string ConventionHintName = "IdModelConfigurationBuilderExtensions.g.cs";
 
@@ -34,12 +36,14 @@ public class ExplicitIntegrationTests
         DapperReference,
         MessagePackReference,
         OrleansReference,
+        NewtonsoftJsonReference,
     ];
 
     [Test]
     [Arguments("IdSupportEntityFramework", EntityFrameworkReference, "EfCore")]
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "SystemTextJson")]
     [Arguments("IdSupportTypeConverter", TypeConverterReference, "TypeConverter")]
+    [Arguments("IdSupportNewtonsoftJson", NewtonsoftJsonReference, "NewtonsoftJson")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
     [Arguments("IdSupportOrleans", OrleansReference, "Orleans")]
     public async Task Explicit_AutoGenerationOff_GeneratesIntegrationForThatIdOnly(
@@ -133,7 +137,9 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson", "OrderId.SystemTextJson.g.cs", true)]
     [Arguments("IdSupportSystemTextJson", "OrderId.SystemTextJson.g.cs", false)]
     [Arguments("IdSupportTypeConverter", "OrderId.TypeConverter.g.cs", true)]
+    [Arguments("IdSupportNewtonsoftJson", "OrderId.NewtonsoftJson.g.cs", true)]
     [Arguments("IdSupportTypeConverter", "OrderId.TypeConverter.g.cs", false)]
+    [Arguments("IdSupportNewtonsoftJson", "OrderId.NewtonsoftJson.g.cs", false)]
     [Arguments("IdSupportOpenApi", null, true)]
     [Arguments("IdSupportOpenApi", null, false)]
     [Arguments("IdSupportNSwag", null, true)]
@@ -172,6 +178,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportEntityFramework", EntityFrameworkReference)]
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference)]
     [Arguments("IdSupportTypeConverter", TypeConverterReference)]
+    [Arguments("IdSupportNewtonsoftJson", NewtonsoftJsonReference)]
     [Arguments("IdSupportOpenApi", OpenApiReference)]
     [Arguments("IdSupportNSwag", NSwagReference)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
@@ -234,6 +241,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportEntityFramework", EntityFrameworkReference, "EfCore")]
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "SystemTextJson")]
     [Arguments("IdSupportTypeConverter", TypeConverterReference, "TypeConverter")]
+    [Arguments("IdSupportNewtonsoftJson", NewtonsoftJsonReference, "NewtonsoftJson")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
     [Arguments("IdSupportOrleans", OrleansReference, "Orleans")]
     public async Task Assembly_AutoGenerationOff_GeneratesIntegrationForEveryId(
@@ -361,28 +369,45 @@ public class ExplicitIntegrationTests
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0008"]);
     }
 
-    // The TypeConverter is opt-in, so its attribute is never redundant while auto generation is on.
+    // TypeConverter and Newtonsoft.Json are opt-in, so their attributes are never redundant while auto generation is on.
     [Test]
-    [Arguments("[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;")]
-    [Arguments("[Id<int>] [IdSupportTypeConverter] partial struct OrderId;")]
-    public async Task TypeConverter_AutoGenerationActive_IsNotRedundant(
+    [Arguments(
+        "[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;",
+        TypeConverterReference,
+        "TypeConverter"
+    )]
+    [Arguments("[Id<int>] [IdSupportTypeConverter] partial struct OrderId;", TypeConverterReference, "TypeConverter")]
+    [Arguments(
+        "[assembly: IdSupportNewtonsoftJson]\n[Id<int>] partial struct OrderId;",
+        NewtonsoftJsonReference,
+        "NewtonsoftJson"
+    )]
+    [Arguments(
+        "[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;",
+        NewtonsoftJsonReference,
+        "NewtonsoftJson"
+    )]
+    public async Task OptIn_AutoGenerationActive_IsNotRedundant(
         string source,
+        string reference,
+        string suffix,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(source);
 
-        var (sources, diagnostics) = Run(source, [TypeConverterReference], cancellationToken);
+        var (sources, diagnostics) = Run(source, [reference], cancellationToken);
 
         _ = await Assert.That(diagnostics).IsEmpty();
-        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.TypeConverter.g.cs")).IsTrue();
+        _ = await Assert.That(sources.Any(s => s.HintName == $"OrderId.{suffix}.g.cs")).IsTrue();
     }
 
     [Test]
     [Arguments("IdSupportEntityFramework", EntityFrameworkReference)]
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference)]
     [Arguments("IdSupportTypeConverter", TypeConverterReference)]
+    [Arguments("IdSupportNewtonsoftJson", NewtonsoftJsonReference)]
     [Arguments("IdSupportOpenApi", OpenApiReference)]
     [Arguments("IdSupportNSwag", NSwagReference)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
@@ -415,7 +440,9 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson", true)]
     [Arguments("IdSupportSystemTextJson", false)]
     [Arguments("IdSupportTypeConverter", true)]
+    [Arguments("IdSupportNewtonsoftJson", true)]
     [Arguments("IdSupportTypeConverter", false)]
+    [Arguments("IdSupportNewtonsoftJson", false)]
     [Arguments("IdSupportOpenApi", true)]
     [Arguments("IdSupportOpenApi", false)]
     [Arguments("IdSupportNSwag", true)]
@@ -452,6 +479,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportEntityFramework")]
     [Arguments("IdSupportSystemTextJson")]
     [Arguments("IdSupportTypeConverter")]
+    [Arguments("IdSupportNewtonsoftJson")]
     [Arguments("IdSupportOpenApi")]
     [Arguments("IdSupportNSwag")]
     [Arguments("IdSupportSwashbuckle")]
@@ -495,6 +523,106 @@ public class ExplicitIntegrationTests
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009"]);
         _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.TypeConverter.g.cs")).IsTrue();
         _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.EfCore.g.cs")).IsFalse();
+    }
+
+    // Newtonsoft.Json never asks a JsonConverter for a dictionary key, so the attribute brings the TypeConverter that reads it.
+    [Test]
+    [Arguments("[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;", true)]
+    [Arguments("[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;", false)]
+    [Arguments("[assembly: IdSupportNewtonsoftJson]\n[Id<int>] partial struct OrderId;", true)]
+    [Arguments("[assembly: IdSupportNewtonsoftJson]\n[Id<int>] partial struct OrderId;", false)]
+    public async Task NewtonsoftJson_Referenced_AlsoGeneratesTheTypeConverter(
+        string source,
+        bool autoGeneration,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(source);
+
+        var (sources, diagnostics) = Run(
+            $"[assembly: IdAutoGeneration({(autoGeneration ? "true" : "false")})]\n{source}",
+            [NewtonsoftJsonReference, TypeConverterReference],
+            cancellationToken
+        );
+
+        var hintNames = sources.Select(s => s.HintName).ToList();
+        _ = await Assert.That(hintNames).Contains("OrderId.NewtonsoftJson.g.cs");
+        _ = await Assert.That(hintNames.Count(n => n == "OrderId.TypeConverter.g.cs")).IsEqualTo(1);
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    [Test]
+    public async Task NewtonsoftJson_WithTypeConverterAttribute_GeneratesTheTypeConverterOnce(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[Id<int>] [IdSupportNewtonsoftJson] [IdSupportTypeConverter] partial struct OrderId;",
+            [NewtonsoftJsonReference, TypeConverterReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Count(s => s.HintName == "OrderId.TypeConverter.g.cs")).IsEqualTo(1);
+        _ = await Assert.That(sources.Count(s => s.HintName == "OrderId.NewtonsoftJson.g.cs")).IsEqualTo(1);
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    [Test]
+    public async Task NewtonsoftJson_NotRequested_TypeConverterStaysOptIn(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[Id<int>] partial struct OrderId;",
+            [NewtonsoftJsonReference, TypeConverterReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    // Without the library the attribute is reported (NEID0009) and nothing is generated for it, the TypeConverter included:
+    // it is not what the attribute asked for, and it would silently cost build time.
+    [Test]
+    public async Task NewtonsoftJson_NotReferenced_ReportsAndGeneratesNoTypeConverter(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;",
+            [TypeConverterReference],
+            cancellationToken
+        );
+
+        _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009"]);
+        _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
+    }
+
+    // The TypeConverter needs its home assembly (System.ComponentModel.TypeConverter, netstandard or System). When it is
+    // absent, the generated code would not compile, so only the JsonConverter is generated; dictionary keys then cannot be read.
+    [Test]
+    public async Task NewtonsoftJson_WithoutTypeConverterAssembly_GeneratesOnlyTheJsonConverter(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (sources, diagnostics) = Run(
+            "[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;",
+            [NewtonsoftJsonReference],
+            cancellationToken
+        );
+
+        _ = await Assert
+            .That(sources.Select(s => s.HintName))
+            .IsEquivalentTo(["OrderId.Id.g.cs", "OrderId.NewtonsoftJson.g.cs"]);
+        _ = await Assert.That(diagnostics).IsEmpty();
     }
 
     private static async Task AssertLocation(Diagnostic diagnostic, string source, string expected)

@@ -129,6 +129,13 @@ internal sealed class IdGenerator : IIncrementalGenerator
                         MessagePackFormatterSourceBuilder.Build(declaration)
                     );
                 }
+                if (integrationsToGenerate.HasFlag(Integrations.NewtonsoftJson))
+                {
+                    output.AddSource(
+                        GeneratedSource.GetHintName(declaration, "NewtonsoftJson"),
+                        NewtonsoftJsonSourceBuilder.Build(declaration)
+                    );
+                }
                 // The Orleans generator emits its own codec for a type with [GenerateSerializer]; a second codec would be ambiguous.
                 if (integrationsToGenerate.HasFlag(Integrations.Orleans) && !declaration.HasOrleansSerializerAttribute)
                 {

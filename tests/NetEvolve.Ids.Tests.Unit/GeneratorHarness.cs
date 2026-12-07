@@ -21,6 +21,7 @@ internal static class GeneratorHarness
         ("class TypeHandler<", "Dapper"),
         ("interface IMessagePackFormatter<", "MessagePack"),
         ("interface IFieldCodec<", "Orleans.Serialization"),
+        ("class JsonConverter ", "Newtonsoft.Json"),
     ];
 
     public static IEnumerable<MetadataReference> EfCoreReferences() =>
