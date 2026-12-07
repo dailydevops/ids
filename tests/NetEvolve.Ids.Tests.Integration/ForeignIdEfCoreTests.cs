@@ -116,6 +116,7 @@ public class ForeignIdEfCoreTests
 
     private static async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync(cancellationToken);
         return connection;

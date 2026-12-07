@@ -198,6 +198,7 @@ public class ForeignIdRecognitionTests
         CancellationToken cancellationToken
     )
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var domain = GeneratorHarness.EmitDomain(
             "Domain" + Guid.NewGuid().ToString("N"),
             domainSource,

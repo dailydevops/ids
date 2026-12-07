@@ -70,22 +70,23 @@ public class ForeignIdIntegrationsTests
     }
 
     [Test]
-    public async Task MessagePack_WritesTheBytesOfTheRawValue()
+    public async Task MessagePack_WritesTheBytesOfTheRawValue(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var options = MessagePackSerializerOptions.Standard.AddNetEvolveIdsTestsIntegrationIdFormatters();
 
+        var order = MessagePackSerializer.Serialize(new ForeignOrderId(5), options, cancellationToken);
+        var customer = MessagePackSerializer.Serialize(new ForeignCustomerId(_guid), options, cancellationToken);
+        var code = MessagePackSerializer.Serialize("alpha", cancellationToken: cancellationToken);
+
         _ = await Assert
-            .That(MessagePackSerializer.Serialize(new ForeignOrderId(5), options))
-            .IsEquivalentTo(MessagePackSerializer.Serialize(5));
+            .That(order)
+            .IsEquivalentTo(MessagePackSerializer.Serialize(5, cancellationToken: cancellationToken));
         _ = await Assert
-            .That(MessagePackSerializer.Serialize(new ForeignCustomerId(_guid), options))
-            .IsEquivalentTo(MessagePackSerializer.Serialize(_guid));
+            .That(customer)
+            .IsEquivalentTo(MessagePackSerializer.Serialize(_guid, cancellationToken: cancellationToken));
         _ = await Assert
-            .That(
-                MessagePackSerializer
-                    .Deserialize<ForeignCodeId>(MessagePackSerializer.Serialize("alpha"), options)
-                    .Value
-            )
+            .That(MessagePackSerializer.Deserialize<ForeignCodeId>(code, options, cancellationToken).Value)
             .IsEqualTo("alpha");
     }
 
