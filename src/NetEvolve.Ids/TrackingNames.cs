@@ -16,4 +16,6 @@ internal static class TrackingNames
     internal const string JsonConverters = nameof(JsonConverters);
 
     internal const string OpenApiSchemas = nameof(OpenApiSchemas);
+
+    internal const string JsonSchemas = nameof(JsonSchemas);
 }
