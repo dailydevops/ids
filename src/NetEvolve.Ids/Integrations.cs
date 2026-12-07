@@ -11,5 +11,6 @@ internal enum Integrations
     OpenApi = 8,
     NSwag = 16,
     Swashbuckle = 32,
-    All = EntityFramework | SystemTextJson | TypeConverter | OpenApi | NSwag | Swashbuckle,
+    MessagePack = 64,
+    All = EntityFramework | SystemTextJson | TypeConverter | OpenApi | NSwag | Swashbuckle | MessagePack,
 }

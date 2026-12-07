@@ -105,6 +105,19 @@ internal sealed class IdGenerator : IIncrementalGenerator
                         TypeConverterSourceBuilder.Build(declaration)
                     );
                 }
+                // A formatter attribute the user applied wins: a second attribute would be CS0579, and a second formatter
+                // for the same type is reported by the analyzer of MessagePack (MsgPack009).
+                // A nested type of the same name declared by the user wins; the builder then only emits the attribute for it.
+                if (
+                    integrationsToGenerate.HasFlag(Integrations.MessagePack)
+                    && !declaration.HasMessagePackFormatterAttribute
+                )
+                {
+                    output.AddSource(
+                        GeneratedSource.GetHintName(declaration, "MessagePack"),
+                        MessagePackFormatterSourceBuilder.Build(declaration)
+                    );
+                }
             }
         });
 
@@ -114,5 +127,6 @@ internal sealed class IdGenerator : IIncrementalGenerator
         NSwagSchemaSourceBuilder.Register(context, resolvedModels);
         SwashbuckleSchemaSourceBuilder.Register(context, resolvedModels);
         JsonSchemaSourceBuilder.Register(context, resolvedModels);
+        MessagePackFormatterSourceBuilder.Register(context, resolvedModels);
     }
 }

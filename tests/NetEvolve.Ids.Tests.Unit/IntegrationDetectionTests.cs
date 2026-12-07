@@ -15,6 +15,7 @@ public class IntegrationDetectionTests
     private const string NSwagReference =
         "namespace NJsonSchema.Generation { public class JsonSchemaGeneratorSettings { } }";
     private const string SwashbuckleReference = SwashbuckleReferences.Current;
+    private const string MessagePackReference = MessagePackReferences.Current;
     private const string MicrosoftOpenApiLibraryReference =
         "namespace Microsoft.OpenApi { public class OpenApiSchema { } }";
     private const string LegacyMicrosoftOpenApiLibraryReference =
@@ -28,6 +29,7 @@ public class IntegrationDetectionTests
         (Integrations.OpenApi, OpenApiReference),
         (Integrations.NSwag, NSwagReference),
         (Integrations.Swashbuckle, SwashbuckleReference),
+        (Integrations.MessagePack, MessagePackReference),
     ];
 
     [Test]
@@ -48,6 +50,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.SystemTextJson, SystemTextJsonReference)]
     [Arguments((int)Integrations.OpenApi, OpenApiReference)]
     [Arguments((int)Integrations.NSwag, NSwagReference)]
+    [Arguments((int)Integrations.MessagePack, MessagePackReference)]
     public async Task Detection_ReferencedLibrary_EnablesIntegration(
         int expectedValue,
         string referenceSource,
@@ -94,6 +97,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.OpenApi)]
     [Arguments((int)Integrations.NSwag)]
     [Arguments((int)Integrations.Swashbuckle)]
+    [Arguments((int)Integrations.MessagePack)]
     public async Task Detection_OtherLibrariesReferenced_LeavesIntegrationOff(
         int notReferencedValue,
         CancellationToken cancellationToken
@@ -118,6 +122,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.OpenApi)]
     [Arguments((int)Integrations.NSwag)]
     [Arguments((int)Integrations.Swashbuckle)]
+    [Arguments((int)Integrations.MessagePack)]
     public async Task Detection_AutoGenerationDisabled_EnablesNoIntegration(
         int referencedValue,
         CancellationToken cancellationToken
@@ -261,6 +266,7 @@ public class IntegrationDetectionTests
     [Arguments(OpenApiReference)]
     [Arguments(NSwagReference)]
     [Arguments(SwashbuckleReference)]
+    [Arguments(MessagePackReference)]
     public async Task Detection_TypeInDifferentlyNamedAssembly_IsNotDetected(
         string referenceSource,
         CancellationToken cancellationToken
@@ -343,11 +349,11 @@ public class IntegrationDetectionTests
     }
 
     public static IEnumerable<Func<(int, int)>> Combinations() =>
-        from referenced in Enumerable.Range(0, 64)
+        from referenced in Enumerable.Range(0, 128)
         from declared in _declaredCombinations
         select (Func<(int, int)>)(() => (referenced, declared));
 
-    private static readonly int[] _declaredCombinations = [0, 1, 2, 5, 15, 16, 31, 32, 63];
+    private static readonly int[] _declaredCombinations = [0, 1, 2, 5, 15, 16, 31, 32, 63, 64, 127];
 
     private static readonly (Integrations Flag, string Name)[] _names =
     [
@@ -357,6 +363,7 @@ public class IntegrationDetectionTests
         (Integrations.OpenApi, "Microsoft.AspNetCore.OpenApi.OpenApiOptions"),
         (Integrations.NSwag, "NJsonSchema.Generation.JsonSchemaGeneratorSettings"),
         (Integrations.Swashbuckle, "Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions"),
+        (Integrations.MessagePack, "MessagePack.Formatters.IMessagePackFormatter`1"),
     ];
 
     private static List<IncrementalStepRunReason> Reasons(GeneratorRunResult result, string step) =>

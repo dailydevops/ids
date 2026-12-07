@@ -26,6 +26,7 @@ internal static class IdDeclarationFactory
         var explicitIntegrations = ImmutableArray.CreateBuilder<ExplicitIntegration>();
         var hasJsonConverter = false;
         var hasTypeConverter = false;
+        var hasMessagePackFormatter = false;
         foreach (var candidate in symbol.GetAttributes())
         {
             var candidateClass = candidate.AttributeClass;
@@ -54,6 +55,10 @@ internal static class IdDeclarationFactory
             else if (IsNamed(candidateClass, "System.ComponentModel", "TypeConverterAttribute"))
             {
                 hasTypeConverter = true;
+            }
+            else if (IsNamed(candidateClass, "MessagePack", "MessagePackFormatterAttribute"))
+            {
+                hasMessagePackFormatter = true;
             }
             else if (
                 TryGetIntegration(candidateClass, out var integration)
@@ -108,7 +113,8 @@ internal static class IdDeclarationFactory
             hasTypeConverter,
             identifierLocation,
             new EquatableArray<SourceLocation>(duplicates.ToImmutable()),
-            new EquatableArray<ExplicitIntegration>(explicitIntegrations.ToImmutable())
+            new EquatableArray<ExplicitIntegration>(explicitIntegrations.ToImmutable()),
+            hasMessagePackFormatter
         );
     }
 
@@ -133,6 +139,7 @@ internal static class IdDeclarationFactory
             "IdSupportOpenApiAttribute" => Integrations.OpenApi,
             "IdSupportNSwagAttribute" => Integrations.NSwag,
             "IdSupportSwashbuckleAttribute" => Integrations.Swashbuckle,
+            "IdSupportMessagePackAttribute" => Integrations.MessagePack,
             _ => Integrations.None,
         };
         return integration != Integrations.None && type.ContainingNamespace?.ToDisplayString() == "NetEvolve.Ids";

@@ -42,6 +42,8 @@ internal static class IntegrationDetector
             ["Swashbuckle.AspNetCore.SwaggerGen"],
             HasMapTypeForOpenApi2
         ),
+        // The formatter interface lives in the assembly MessagePack in the versions 2 and 3; the attribute is in MessagePack.Annotations.
+        (Integrations.MessagePack, "MessagePack.Formatters.IMessagePackFormatter`1", ["MessagePack"], null),
     ];
 
     internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)

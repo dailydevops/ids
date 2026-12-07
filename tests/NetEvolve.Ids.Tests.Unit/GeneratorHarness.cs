@@ -18,6 +18,7 @@ internal static class GeneratorHarness
         ("class OpenApiOptions", "Microsoft.AspNetCore.OpenApi"),
         ("class JsonSchemaGeneratorSettings", "NJsonSchema"),
         ("class SwaggerGenOptions", "Swashbuckle.AspNetCore.SwaggerGen"),
+        ("interface IMessagePackFormatter<", "MessagePack"),
     ];
 
     public static IEnumerable<MetadataReference> EfCoreReferences() =>

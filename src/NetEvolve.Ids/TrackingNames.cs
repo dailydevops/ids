@@ -20,4 +20,6 @@ internal static class TrackingNames
     internal const string SwashbuckleSchemas = nameof(SwashbuckleSchemas);
 
     internal const string JsonSchemas = nameof(JsonSchemas);
+
+    internal const string MessagePackFormatters = nameof(MessagePackFormatters);
 }
