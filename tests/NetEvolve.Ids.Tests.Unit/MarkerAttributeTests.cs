@@ -124,6 +124,7 @@ public class MarkerAttributeTests
     [Arguments("NetEvolve.Ids.IdSupportSwashbuckleAttribute", AttributeTargets.Struct | AttributeTargets.Assembly)]
     [Arguments("NetEvolve.Ids.IdSupportDapperAttribute", AttributeTargets.Struct | AttributeTargets.Assembly)]
     [Arguments("NetEvolve.Ids.IdSupportMessagePackAttribute", AttributeTargets.Struct | AttributeTargets.Assembly)]
+    [Arguments("NetEvolve.Ids.IdSupportOrleansAttribute", AttributeTargets.Struct | AttributeTargets.Assembly)]
     public async Task Generator_MarkerAttribute_IsInternalEmbeddedAndRestrictedToTarget(
         string metadataName,
         AttributeTargets expectedTarget,

@@ -24,4 +24,6 @@ internal static class TrackingNames
     internal const string JsonSchemas = nameof(JsonSchemas);
 
     internal const string MessagePackFormatters = nameof(MessagePackFormatters);
+
+    internal const string OrleansTypeManifest = nameof(OrleansTypeManifest);
 }

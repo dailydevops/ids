@@ -67,6 +67,13 @@ public partial class ReadmeTests
                 continue;
             }
 
+            // Orleans is not referenced by this project, and its code generator and hosting are heavy for in-memory compilations.
+            // OrleansReadmeTests in the integration tests builds these blocks against the real packages.
+            if (block.Groups["code"].Value.Contains("using Orleans", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             var expected = new HashSet<string>(
                 block.Groups["expect"].Success ? block.Groups["expect"].Value.Split(',') : []
             );

@@ -13,5 +13,15 @@ internal enum Integrations
     Swashbuckle = 32,
     Dapper = 64,
     MessagePack = 128,
-    All = EntityFramework | SystemTextJson | TypeConverter | OpenApi | NSwag | Swashbuckle | Dapper | MessagePack,
+    Orleans = 256,
+    All =
+        EntityFramework
+        | SystemTextJson
+        | TypeConverter
+        | OpenApi
+        | NSwag
+        | Swashbuckle
+        | Dapper
+        | MessagePack
+        | Orleans,
 }

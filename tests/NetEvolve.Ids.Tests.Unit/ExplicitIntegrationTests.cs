@@ -19,6 +19,7 @@ public class ExplicitIntegrationTests
 
     private const string DapperReference = DapperReferences.Current;
     private const string MessagePackReference = MessagePackReferences.Current;
+    private const string OrleansReference = OrleansReferences.Current;
 
     private const string ConventionHintName = "IdModelConfigurationBuilderExtensions.g.cs";
 
@@ -32,6 +33,7 @@ public class ExplicitIntegrationTests
         SwashbuckleReference,
         DapperReference,
         MessagePackReference,
+        OrleansReference,
     ];
 
     [Test]
@@ -39,6 +41,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "SystemTextJson")]
     [Arguments("IdSupportTypeConverter", TypeConverterReference, "TypeConverter")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
+    [Arguments("IdSupportOrleans", OrleansReference, "Orleans")]
     public async Task Explicit_AutoGenerationOff_GeneratesIntegrationForThatIdOnly(
         string attribute,
         string reference,
@@ -103,6 +106,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference, null)]
     [Arguments("IdSupportDapper", DapperReference, "OrderId.Dapper.g.cs")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "OrderId.MessagePack.g.cs")]
+    [Arguments("IdSupportOrleans", OrleansReference, "OrderId.Orleans.g.cs")]
     public async Task Explicit_AutoGenerationActiveAndLibraryDetected_WarnsAndStillGenerates(
         string attribute,
         string reference,
@@ -136,10 +140,12 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSwashbuckle", null, true)]
     [Arguments("IdSupportDapper", null, true)]
     [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", true)]
+    [Arguments("IdSupportOrleans", "OrderId.Orleans.g.cs", true)]
     [Arguments("IdSupportNSwag", null, false)]
     [Arguments("IdSupportSwashbuckle", null, false)]
     [Arguments("IdSupportDapper", null, false)]
     [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", false)]
+    [Arguments("IdSupportOrleans", "OrderId.Orleans.g.cs", false)]
     public async Task Explicit_LibraryNotReferenced_ReportsErrorAndGeneratesNothingForIntegration(
         string attribute,
         string? hintName,
@@ -171,6 +177,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
+    [Arguments("IdSupportOrleans", OrleansReference)]
     public async Task Explicit_AutoGenerationOffAndLibraryDetected_ReportsNothing(
         string attribute,
         string reference,
@@ -228,6 +235,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "SystemTextJson")]
     [Arguments("IdSupportTypeConverter", TypeConverterReference, "TypeConverter")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
+    [Arguments("IdSupportOrleans", OrleansReference, "Orleans")]
     public async Task Assembly_AutoGenerationOff_GeneratesIntegrationForEveryId(
         string attribute,
         string reference,
@@ -324,6 +332,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
+    [Arguments("IdSupportOrleans", OrleansReference)]
     public async Task Assembly_AutoGenerationActiveAndLibraryDetected_WarnsRedundant(
         string attribute,
         string reference,
@@ -379,6 +388,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
+    [Arguments("IdSupportOrleans", OrleansReference)]
     public async Task IdLevel_AlreadyRequestedByAssembly_WarnsRedundantOnIdAttribute(
         string attribute,
         string reference,
@@ -412,10 +422,12 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSwashbuckle", true)]
     [Arguments("IdSupportDapper", true)]
     [Arguments("IdSupportMessagePack", true)]
+    [Arguments("IdSupportOrleans", true)]
     [Arguments("IdSupportNSwag", false)]
     [Arguments("IdSupportSwashbuckle", false)]
     [Arguments("IdSupportDapper", false)]
     [Arguments("IdSupportMessagePack", false)]
+    [Arguments("IdSupportOrleans", false)]
     public async Task Assembly_LibraryNotReferenced_ReportsErrorOnceAndSkipsOnlyThatIntegration(
         string attribute,
         bool autoGeneration,
@@ -445,6 +457,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportSwashbuckle")]
     [Arguments("IdSupportDapper")]
     [Arguments("IdSupportMessagePack")]
+    [Arguments("IdSupportOrleans")]
     public async Task IdLevel_RequestedByAssemblyToo_LibraryNotReferenced_ReportsErrorOnBothAttributes(
         string attribute,
         CancellationToken cancellationToken

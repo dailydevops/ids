@@ -129,6 +129,14 @@ internal sealed class IdGenerator : IIncrementalGenerator
                         MessagePackFormatterSourceBuilder.Build(declaration)
                     );
                 }
+                // The Orleans generator emits its own codec for a type with [GenerateSerializer]; a second codec would be ambiguous.
+                if (integrationsToGenerate.HasFlag(Integrations.Orleans) && !declaration.HasOrleansSerializerAttribute)
+                {
+                    output.AddSource(
+                        GeneratedSource.GetHintName(declaration, "Orleans"),
+                        OrleansCodecSourceBuilder.Build(declaration)
+                    );
+                }
             }
         });
 
@@ -140,5 +148,6 @@ internal sealed class IdGenerator : IIncrementalGenerator
         DapperTypeHandlerSourceBuilder.Register(context, resolvedModels);
         JsonSchemaSourceBuilder.Register(context, resolvedModels);
         MessagePackFormatterSourceBuilder.Register(context, resolvedModels);
+        OrleansCodecSourceBuilder.Register(context, resolvedModels);
     }
 }

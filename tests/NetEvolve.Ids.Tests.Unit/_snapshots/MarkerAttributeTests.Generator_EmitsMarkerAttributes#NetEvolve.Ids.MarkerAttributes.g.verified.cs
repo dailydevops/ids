@@ -54,4 +54,8 @@ namespace NetEvolve.Ids
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     internal sealed class IdSupportMessagePackAttribute : global::System.Attribute { }
+
+    [global::Microsoft.CodeAnalysis.Embedded]
+    [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    internal sealed class IdSupportOrleansAttribute : global::System.Attribute { }
 }

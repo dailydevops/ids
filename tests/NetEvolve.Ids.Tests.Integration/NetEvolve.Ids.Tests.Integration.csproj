@@ -23,6 +23,7 @@
     <PackageReference Include="Refit" />
     <PackageReference Include="Refit.Reflection" />
     <PackageReference Include="MessagePack" />
+    <PackageReference Include="Microsoft.Orleans.Server" />
     <!-- Infrastructure only: starts the databases in containers, the tests themselves use TUnit. -->
     <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
@@ -46,6 +47,8 @@
     <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
     <!-- The MessagePack application of the NativeAOT test restores the package with the version this repository pins. -->
     <AssemblyMetadata Include="MessagePackVersion" Value="@(PackageVersion->WithMetadataValue('Identity', 'MessagePack')->'%(Version)')" />
+    <!-- The Orleans README blocks restore the package with the version this repository pins. -->
+    <AssemblyMetadata Include="OrleansVersion" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Orleans.Server')->'%(Version)')" />
     <AssemblyMetadata Include="RenovateConfig" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../renovate.json'))" />
   </ItemGroup>
 </Project>
