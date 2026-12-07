@@ -1,11 +1,16 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
+using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
 internal static class GeneratorHarness
 {
+    private static readonly ConcurrentDictionary<string, MetadataReference> _fileReferences = new(
+        StringComparer.Ordinal
+    );
+
     private static readonly MetadataReference[] _references = [.. GetPlatformReferences()];
 
     // The detector finds an integration type in its home assembly by name, so a synthetic library that stands in
@@ -24,6 +29,13 @@ internal static class GeneratorHarness
         ("class JsonConverter ", "Newtonsoft.Json"),
         ("class LoggerConfiguration", "Serilog"),
     ];
+
+    /// <summary>
+    /// One <see cref="MetadataReference"/> per file for the whole run: it is immutable, and creating it again reads and
+    /// parses the assembly every time.
+    /// </summary>
+    public static MetadataReference CreateFileReference(string path) =>
+        _fileReferences.GetOrAdd(path, static p => MetadataReference.CreateFromFile(p));
 
     public static IEnumerable<MetadataReference> EfCoreReferences() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -46,7 +58,7 @@ internal static class GeneratorHarness
                             or "System.Console.dll"
                             or "System.Threading.Tasks.dll";
             })
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(CreateFileReference);
 
     public static CompilationReference CreateReference(string source, CancellationToken cancellationToken = default) =>
         CreateReference(
@@ -147,5 +159,5 @@ internal static class GeneratorHarness
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Where(path => Path.GetFileName(path) is "System.Runtime.dll" or "System.Private.CoreLib.dll")
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(CreateFileReference);
 }

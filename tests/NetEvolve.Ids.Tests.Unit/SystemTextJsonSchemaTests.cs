@@ -507,5 +507,5 @@ public class SystemTextJsonSchemaTests
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Where(path => Path.GetFileName(path) is not ("System.Runtime.dll" or "System.Private.CoreLib.dll"))
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 }

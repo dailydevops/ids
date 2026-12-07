@@ -389,5 +389,5 @@ public class TypeConverterTests
                         or "System.Collections.dll"
                         or "System.Globalization.dll"
             )
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 }

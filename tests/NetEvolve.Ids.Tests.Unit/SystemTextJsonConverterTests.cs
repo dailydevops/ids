@@ -456,5 +456,5 @@ public class SystemTextJsonConverterTests
                         or "System.Runtime.InteropServices.dll"
                         or "System.Text.Encodings.Web.dll"
             )
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 }
