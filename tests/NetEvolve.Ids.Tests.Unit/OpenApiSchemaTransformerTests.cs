@@ -33,6 +33,23 @@ public class OpenApiSchemaTransformerTests
     }
 
     [Test]
+    public async Task Lookup_IsATable_NotAChainPerId(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(
+            "[Id<int>] partial struct OrderId;\n[Id<System.Guid>] partial struct CustomerId;",
+            true,
+            cancellationToken
+        );
+
+        var text = sources.Single(s => s.HintName == HintName).SourceText.ToString();
+        _ = await Assert.That(text).Contains("[typeof(global::OrderId)] =");
+        _ = await Assert.That(text).Contains("[typeof(global::CustomerId)] =");
+        _ = await Assert.That(text).DoesNotContain("if (type == typeof(");
+    }
+
+    [Test]
     public async Task Extension_OpenApiNotReferenced_IsNotGenerated(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
