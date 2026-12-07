@@ -139,6 +139,7 @@ internal static class IdDeclarationFactory
             "IdSupportOpenApiAttribute" => Integrations.OpenApi,
             "IdSupportNSwagAttribute" => Integrations.NSwag,
             "IdSupportSwashbuckleAttribute" => Integrations.Swashbuckle,
+            "IdSupportDapperAttribute" => Integrations.Dapper,
             "IdSupportMessagePackAttribute" => Integrations.MessagePack,
             _ => Integrations.None,
         };

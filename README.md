@@ -6,7 +6,7 @@
 
 A source generator for strongly typed IDs in .NET with zero overhead compared to the raw value. It turns a
 `partial struct` marked with `[Id<T>]` into a complete ID type, so IDs of different entities can no longer be mixed up.
-The generated code integrates with Entity Framework Core, System.Text.Json, TypeConverter, OpenAPI, NSwag, Swashbuckle and MessagePack. The package ships
+The generated code integrates with Entity Framework Core, System.Text.Json, TypeConverter, OpenAPI, NSwag, Swashbuckle, Dapper and MessagePack. The package ships
 as a Roslyn component only and adds no runtime dependency to the consuming project.
 
 The usage documentation is in the [package README](src/NetEvolve.Ids/README.md), which is also shown on
@@ -41,7 +41,7 @@ The solution consists of one package, its tests and its benchmarks:
 
 - Generated IDs - constructor, equality, comparison, formatting, parsing and conversions for 11 backing types
 - Time-ordered IDs - `New()` for `Guid` (version 7) and `Ulid` IDs
-- Integrations - Entity Framework Core, System.Text.Json, OpenAPI, NSwag, Swashbuckle and MessagePack, detected automatically; TypeConverter on request with `[IdSupportTypeConverter]`
+- Integrations - Entity Framework Core, System.Text.Json, OpenAPI, NSwag, Swashbuckle, Dapper and MessagePack, detected automatically; TypeConverter on request with `[IdSupportTypeConverter]`
 - Build cost - the generated converters cost compile time per ID, measured in [docs/benchmarks.md](docs/benchmarks.md#build-cost-buildcostbenchmarks)
 - Analyzer - ten rules for declaration mistakes, documented in [docs/rules/usage](docs/rules/usage)
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
@@ -168,6 +168,19 @@ A System.Text.Json round trip of an ID allocates exactly as much as the raw valu
 JSON. It takes about 3-4 % longer (a few nanoseconds). That remainder comes from the wrapper that
 System.Text.Json puts around every custom converter, which built-in types do not go through. The generated
 converter itself delegates straight to the framework converter of the backing type. The overhead is accepted.
+
+## Dictionary keys (string)
+
+A `Dictionary<StringId, T>` looks up a key in about twice the time of a `Dictionary<string, T>` with the default
+comparer (about 30 ns against 15 ns with 1000 keys of 28 characters, .NET 11), and allocates nothing on either side.
+The cause is not the ID: a `Dictionary<string, T>` with the default comparer uses a non-randomized string comparer that
+is private to the framework, while a `Dictionary<StringId, T>` goes through `GetHashCode()` of the struct, which
+computes the randomized Marvin hash of the string on every lookup. A direct hash of one value takes as long through
+the ID as for the raw string (about 18 ns on .NET 11, see `HashCodeBenchmarks`), and calling `GetHashCode()` without the
+comparison argument makes no difference. There is no public API that reaches the framework comparer from generated
+code, so the difference cannot be removed and is accepted. The ratio shrinks for longer keys, where the comparison
+dominates. Other backing types are not affected: `Dictionary<UlidId, T>` and the integer and `Guid` IDs match the raw
+key. It is covered by `DictionaryLookupBenchmarks`.
 
 ## Parse performance (Guid)
 

@@ -22,7 +22,7 @@ The constant-field `HashCodeBenchmarks` and `EqualityBenchmarks` rows are partly
 `IdHashBenchmarks` iterates over an array of synthetic values and is the reliable hash code measurement.
 
 Accepted differences are explained in the README: [query performance](../README.md#query-performance-ef-core), [change tracking performance](../README.md#change-tracking-performance-ef-core),
-[serialization performance](../README.md#serialization-performance-systemtextjson) and [parse performance](../README.md#parse-performance-guid).
+[serialization performance](../README.md#serialization-performance-systemtextjson), [dictionary keys](../README.md#dictionary-keys-string) and [parse performance](../README.md#parse-performance-guid).
 
 To reproduce:
 
@@ -31,37 +31,59 @@ dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net10.0 -
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*"
 ```
 
+The `String` and `Ulid` rows were added together with a fresh run of the dictionary lookup, EF Core, equality, format,
+hash code, JSON and parse benchmarks (`EfCoreChangeDetectionBenchmarks`, `RelationalBenchmarks` and the sections below were not re-run).
+That run used the .NET SDK 11.0.100-rc.2 build on .NET 11.0.0-rc.2 and .NET 10.0.14 (X64 RyuJIT x86-64-v3), in-process, on the same shared machine.
+Four things to read with care:
+
+- `DictionaryLookupBenchmarks` `StringId` takes about twice as long as `StringRaw` (30.1 ns against 14.7 ns on .NET 11, no allocation). That difference is accepted, see [dictionary keys](../README.md#dictionary-keys-string).
+- A string has nothing to parse and nothing to format: `ParseBenchmarks` and `FormatBenchmarks` return the string itself on both sides, so the `String` rows measure the null check and the call, not work. They sit at the resolution limit of the harness, like the equality and hash code rows of `Ulid`.
+- The `String` rows of `EqualityBenchmarks` and `HashCodeBenchmarks` compare a distinct string instance, so the characters are compared and hashed. They differ between the runtimes (for example 1.25x for the hash on .NET 10, 0.99x on .NET 11), which is within the noise of this machine.
+- The raw `Ulid` of `EfCoreBenchmarks` is mapped to the same 16 bytes as the generated converter, because EF Core has no mapping for it.
+
 ## .NET 10
 
 ### DictionaryLookupBenchmarks
 
 Dictionary lookup by key.
 
-| Method  | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
-|-------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
-| GuidRaw | 12.582 ns | 0.4419 ns | 1.2537 ns | 12.153 ns |  1.01 |    0.14 |         - |          NA |
-| GuidId  |  8.255 ns | 0.8977 ns | 2.6469 ns |  9.623 ns |  0.66 |    0.22 |         - |          NA |
-|         |           |           |           |           |       |         |           |             |
-| IntRaw  |  3.854 ns | 0.1047 ns | 0.1120 ns |  3.843 ns |  1.00 |    0.04 |         - |          NA |
-| IntId   |  3.392 ns | 0.1000 ns | 0.1027 ns |  3.375 ns |  0.88 |    0.04 |         - |          NA |
-|         |           |           |           |           |       |         |           |             |
-| LongRaw |  3.418 ns | 0.1015 ns | 0.1320 ns |  3.362 ns |  1.00 |    0.05 |         - |          NA |
-| LongId  |  3.376 ns | 0.1007 ns | 0.1160 ns |  3.336 ns |  0.99 |    0.05 |         - |          NA |
+| Method    | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
+|---------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
+| GuidRaw   |  4.532 ns | 0.0587 ns | 0.0458 ns |  4.544 ns |  1.00 |    0.01 |         - |          NA |
+| GuidId    |  5.003 ns | 0.0869 ns | 0.0853 ns |  4.963 ns |  1.10 |    0.02 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| IntRaw    |  8.912 ns | 1.6493 ns | 4.8111 ns |  8.030 ns |  1.33 |    1.06 |         - |          NA |
+| IntId     |  3.993 ns | 0.5856 ns | 1.7175 ns |  2.935 ns |  0.59 |    0.42 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| LongRaw   |  3.094 ns | 0.0818 ns | 0.0725 ns |  3.060 ns |  1.00 |    0.03 |         - |          NA |
+| LongId    |  4.222 ns | 0.1048 ns | 0.1247 ns |  4.215 ns |  1.37 |    0.05 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| StringRaw | 15.513 ns | 0.3317 ns | 0.3103 ns | 15.392 ns |  1.00 |    0.03 |         - |          NA |
+| StringId  | 32.938 ns | 2.1772 ns | 6.3509 ns | 29.179 ns |  2.12 |    0.41 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| UlidRaw   |  7.461 ns | 0.9672 ns | 2.7752 ns |  6.488 ns |  1.14 |    0.59 |         - |          NA |
+| UlidId    |  4.565 ns | 0.1234 ns | 0.1094 ns |  4.578 ns |  0.69 |    0.23 |         - |          NA |
 
 ### EfCoreBenchmarks
 
 EF Core query by key (SQLite in-memory).
 
-| Method  | Mean     | Error    | StdDev   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
-|-------- |---------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
-| GuidRaw | 32.77 μs | 0.614 μs | 0.574 μs |  1.00 |    0.02 | 3.9063 |   8.09 KB |        1.00 |
-| GuidId  | 34.04 μs | 0.305 μs | 0.285 μs |  1.04 |    0.02 | 3.9673 |   8.13 KB |        1.00 |
-|         |          |          |          |       |         |        |           |             |
-| IntRaw  | 31.44 μs | 0.383 μs | 0.358 μs |  1.00 |    0.02 | 3.7231 |   7.66 KB |        1.00 |
-| IntId   | 31.97 μs | 0.581 μs | 0.543 μs |  1.02 |    0.02 | 3.7842 |   7.81 KB |        1.02 |
-|         |          |          |          |       |         |        |           |             |
-| LongRaw | 31.61 μs | 0.580 μs | 0.543 μs |  1.00 |    0.02 | 3.7231 |   7.66 KB |        1.00 |
-| LongId  | 32.26 μs | 0.525 μs | 0.491 μs |  1.02 |    0.02 | 3.7842 |   7.82 KB |        1.02 |
+| Method    | Mean     | Error    | StdDev   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|---------- |---------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
+| GuidRaw   | 32.52 μs | 0.203 μs | 0.170 μs |  1.00 |    0.01 | 3.9063 |   8.09 KB |        1.00 |
+| GuidId    | 34.10 μs | 0.177 μs | 0.166 μs |  1.05 |    0.01 | 3.9673 |   8.13 KB |        1.00 |
+|           |          |          |          |       |         |        |           |             |
+| IntRaw    | 31.37 μs | 0.296 μs | 0.277 μs |  1.00 |    0.01 | 3.7231 |   7.66 KB |        1.00 |
+| IntId     | 31.81 μs | 0.133 μs | 0.111 μs |  1.01 |    0.01 | 3.7842 |   7.81 KB |        1.02 |
+|           |          |          |          |       |         |        |           |             |
+| LongRaw   | 31.56 μs | 0.392 μs | 0.367 μs |  1.00 |    0.02 | 3.7231 |   7.66 KB |        1.00 |
+| LongId    | 31.93 μs | 0.256 μs | 0.227 μs |  1.01 |    0.01 | 3.7842 |   7.82 KB |        1.02 |
+|           |          |          |          |       |         |        |           |             |
+| StringRaw | 34.56 μs | 0.292 μs | 0.273 μs |  1.00 |    0.01 | 3.9063 |   7.98 KB |        1.00 |
+| StringId  | 33.64 μs | 0.242 μs | 0.227 μs |  0.97 |    0.01 | 3.8452 |   7.95 KB |        1.00 |
+|           |          |          |          |       |         |        |           |             |
+| UlidRaw   | 34.08 μs | 0.417 μs | 0.390 μs |  1.00 |    0.02 | 3.8452 |   7.92 KB |        1.00 |
+| UlidId    | 33.69 μs | 0.152 μs | 0.135 μs |  0.99 |    0.01 | 3.8452 |   7.93 KB |        1.00 |
 
 ### EfCoreChangeDetectionBenchmarks
 
@@ -80,76 +102,106 @@ EF Core `DetectChanges()` over 1000 tracked entities (SQLite in-memory). The `St
 
 Equality comparison.
 
-| Method  | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
-|-------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
-| GuidRaw | 0.0169 ns | 0.0206 ns | 0.0203 ns | 0.0100 ns |     ? |       ? |         - |           ? |
-| GuidId  | 0.0617 ns | 0.0293 ns | 0.0625 ns | 0.0535 ns |     ? |       ? |         - |           ? |
-|         |           |           |           |           |       |         |           |             |
-| IntRaw  | 0.1101 ns | 0.0477 ns | 0.0835 ns | 0.0946 ns |     ? |       ? |         - |           ? |
-| IntId   | 2.7419 ns | 0.7308 ns | 2.1433 ns | 2.4783 ns |     ? |       ? |         - |           ? |
-|         |           |           |           |           |       |         |           |             |
-| LongRaw | 0.2876 ns | 0.2588 ns | 0.7589 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-| LongId  | 0.2351 ns | 0.2398 ns | 0.7070 ns | 0.0000 ns |     ? |       ? |         - |           ? |
+| Method    | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
+|---------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
+| GuidRaw   | 0.3547 ns | 0.1271 ns | 0.3605 ns | 0.2345 ns |     ? |       ? |         - |           ? |
+| GuidId    | 0.3284 ns | 0.0393 ns | 0.0634 ns | 0.3153 ns |     ? |       ? |         - |           ? |
+|           |           |           |           |           |       |         |           |             |
+| IntRaw    | 0.0326 ns | 0.0305 ns | 0.0386 ns | 0.0155 ns |     ? |       ? |         - |           ? |
+| IntId     | 0.0069 ns | 0.0134 ns | 0.0104 ns | 0.0007 ns |     ? |       ? |         - |           ? |
+|           |           |           |           |           |       |         |           |             |
+| LongRaw   | 0.0000 ns | 0.0000 ns | 0.0000 ns | 0.0000 ns |     ? |       ? |         - |           ? |
+| LongId    | 0.0345 ns | 0.0332 ns | 0.0355 ns | 0.0201 ns |     ? |       ? |         - |           ? |
+|           |           |           |           |           |       |         |           |             |
+| StringRaw | 4.2190 ns | 0.0961 ns | 0.1144 ns | 4.1751 ns |  1.00 |    0.04 |         - |          NA |
+| StringId  | 6.7171 ns | 0.1436 ns | 0.1343 ns | 6.6896 ns |  1.59 |    0.05 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| UlidRaw   | 0.0179 ns | 0.0187 ns | 0.0156 ns | 0.0140 ns |     ? |       ? |         - |           ? |
+| UlidId    | 0.0094 ns | 0.0201 ns | 0.0188 ns | 0.0000 ns |     ? |       ? |         - |           ? |
 
 ### FormatBenchmarks
 
 `ToString()` formatting.
 
-| Method  | Mean     | Error    | StdDev    | Median   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
-|-------- |---------:|---------:|----------:|---------:|------:|--------:|-------:|----------:|------------:|
-| GuidRaw | 51.75 ns | 9.218 ns | 26.449 ns | 48.71 ns |  1.39 |    1.26 | 0.0459 |      96 B |        1.00 |
-| GuidId  | 26.95 ns | 3.551 ns | 10.471 ns | 33.19 ns |  0.72 |    0.59 | 0.0459 |      96 B |        1.00 |
-|         |          |          |           |          |       |         |        |           |             |
-| IntRaw  | 13.42 ns | 0.334 ns |  0.705 ns | 13.35 ns |  1.00 |    0.07 | 0.0191 |      40 B |        1.00 |
-| IntId   | 12.52 ns | 0.313 ns |  0.488 ns | 12.39 ns |  0.94 |    0.06 | 0.0191 |      40 B |        1.00 |
-|         |          |          |           |          |       |         |        |           |             |
-| LongRaw | 20.01 ns | 0.363 ns |  0.321 ns | 20.00 ns |  1.00 |    0.02 | 0.0229 |      48 B |        1.00 |
-| LongId  | 20.56 ns | 0.452 ns |  0.484 ns | 20.49 ns |  1.03 |    0.03 | 0.0229 |      48 B |        1.00 |
+| Method    | Mean       | Error     | StdDev    | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|---------- |-----------:|----------:|----------:|------:|--------:|-------:|----------:|------------:|
+| GuidRaw   | 14.4664 ns | 0.2682 ns | 0.2509 ns |  1.00 |    0.02 | 0.0459 |      96 B |        1.00 |
+| GuidId    | 15.3073 ns | 0.2796 ns | 0.2479 ns |  1.06 |    0.02 | 0.0459 |      96 B |        1.00 |
+|           |            |           |           |       |         |        |           |             |
+| IntRaw    | 12.8775 ns | 0.3146 ns | 0.3864 ns |  1.00 |    0.04 | 0.0191 |      40 B |        1.00 |
+| IntId     | 13.0877 ns | 0.3162 ns | 0.3514 ns |  1.02 |    0.04 | 0.0191 |      40 B |        1.00 |
+|           |            |           |           |       |         |        |           |             |
+| LongRaw   | 19.6092 ns | 0.2804 ns | 0.2486 ns |  1.00 |    0.02 | 0.0229 |      48 B |        1.00 |
+| LongId    | 19.3980 ns | 0.2448 ns | 0.2289 ns |  0.99 |    0.02 | 0.0229 |      48 B |        1.00 |
+|           |            |           |           |       |         |        |           |             |
+| StringRaw |  0.4439 ns | 0.0484 ns | 0.0453 ns |  1.01 |    0.14 |      - |         - |          NA |
+| StringId  |  0.5107 ns | 0.0761 ns | 0.0712 ns |  1.16 |    0.19 |      - |         - |          NA |
+|           |            |           |           |       |         |        |           |             |
+| UlidRaw   | 21.8203 ns | 0.2426 ns | 0.2151 ns |  1.00 |    0.01 | 0.0382 |      80 B |        1.00 |
+| UlidId    | 20.5460 ns | 0.3419 ns | 0.3031 ns |  0.94 |    0.02 | 0.0382 |      80 B |        1.00 |
 
 ### HashCodeBenchmarks
 
 `GetHashCode()`.
 
-| Method  | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
-|-------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
-| GuidRaw | 0.0145 ns | 0.0199 ns | 0.0279 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-| GuidId  | 0.4089 ns | 0.0410 ns | 0.0439 ns | 0.4000 ns |     ? |       ? |         - |           ? |
-|         |           |           |           |           |       |         |           |             |
-| IntRaw  | 0.0281 ns | 0.0249 ns | 0.0341 ns | 0.0176 ns |     ? |       ? |         - |           ? |
-| IntId   | 0.0027 ns | 0.0074 ns | 0.0091 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-|         |           |           |           |           |       |         |           |             |
-| LongRaw | 0.0143 ns | 0.0193 ns | 0.0288 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-| LongId  | 0.0057 ns | 0.0129 ns | 0.0127 ns | 0.0000 ns |     ? |       ? |         - |           ? |
+| Method    | Mean       | Error     | StdDev    | Median     | Ratio | RatioSD | Allocated | Alloc Ratio |
+|---------- |-----------:|----------:|----------:|-----------:|------:|--------:|----------:|------------:|
+| GuidRaw   |  0.0345 ns | 0.0307 ns | 0.0388 ns |  0.0266 ns |     ? |       ? |         - |           ? |
+| GuidId    |  0.3996 ns | 0.0271 ns | 0.0240 ns |  0.3875 ns |     ? |       ? |         - |           ? |
+|           |            |           |           |            |       |         |           |             |
+| IntRaw    |  0.0179 ns | 0.0292 ns | 0.0286 ns |  0.0009 ns |     ? |       ? |         - |           ? |
+| IntId     |  0.0163 ns | 0.0263 ns | 0.0258 ns |  0.0000 ns |     ? |       ? |         - |           ? |
+|           |            |           |           |            |       |         |           |             |
+| LongRaw   |  0.0141 ns | 0.0188 ns | 0.0167 ns |  0.0069 ns |     ? |       ? |         - |           ? |
+| LongId    |  0.0174 ns | 0.0219 ns | 0.0321 ns |  0.0000 ns |     ? |       ? |         - |           ? |
+|           |            |           |           |            |       |         |           |             |
+| StringRaw | 19.6890 ns | 0.1915 ns | 0.1791 ns | 19.6461 ns |  1.00 |    0.01 |         - |          NA |
+| StringId  | 24.6624 ns | 0.0989 ns | 0.0877 ns | 24.6375 ns |  1.25 |    0.01 |         - |          NA |
+|           |            |           |           |            |       |         |           |             |
+| UlidRaw   |  0.0259 ns | 0.0283 ns | 0.0325 ns |  0.0120 ns |     ? |       ? |         - |           ? |
+| UlidId    |  0.4073 ns | 0.0389 ns | 0.0344 ns |  0.3942 ns |     ? |       ? |         - |           ? |
 
 ### JsonBenchmarks
 
 System.Text.Json round trip.
 
-| Method  | Mean     | Error     | StdDev    | Median   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
-|-------- |---------:|----------:|----------:|---------:|------:|--------:|-------:|----------:|------------:|
-| GuidRaw | 164.9 ns |   1.19 ns |   0.99 ns | 165.0 ns |  1.00 |    0.01 | 0.0305 |      64 B |        1.00 |
-| GuidId  | 371.0 ns |  56.32 ns | 164.29 ns | 360.3 ns |  2.25 |    0.99 | 0.0305 |      64 B |        1.00 |
-|         |          |           |           |          |       |         |        |           |             |
-| IntRaw  | 958.7 ns | 188.73 ns | 556.46 ns | 827.3 ns |  1.45 |    1.32 | 0.0153 |      32 B |        1.00 |
-| IntId   | 354.9 ns |  20.75 ns |  55.74 ns | 332.5 ns |  0.54 |    0.34 | 0.0153 |      32 B |        1.00 |
-|         |          |           |           |          |       |         |        |           |             |
-| LongRaw | 355.1 ns |   7.09 ns |  13.14 ns | 354.0 ns |  1.00 |    0.05 | 0.0191 |      40 B |        1.00 |
-| LongId  | 373.1 ns |   7.40 ns |  14.61 ns | 369.6 ns |  1.05 |    0.06 | 0.0191 |      40 B |        1.00 |
+| Method    | Mean     | Error   | StdDev  | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|---------- |---------:|--------:|--------:|------:|--------:|-------:|----------:|------------:|
+| GuidRaw   | 162.9 ns | 1.65 ns | 1.46 ns |  1.00 |    0.01 | 0.0305 |      64 B |        1.00 |
+| GuidId    | 172.9 ns | 1.22 ns | 1.14 ns |  1.06 |    0.01 | 0.0305 |      64 B |        1.00 |
+|           |          |         |         |       |         |        |           |             |
+| IntRaw    | 139.2 ns | 1.56 ns | 1.46 ns |  1.00 |    0.01 | 0.0153 |      32 B |        1.00 |
+| IntId     | 149.6 ns | 1.82 ns | 1.62 ns |  1.08 |    0.02 | 0.0153 |      32 B |        1.00 |
+|           |          |         |         |       |         |        |           |             |
+| LongRaw   | 161.7 ns | 1.75 ns | 1.55 ns |  1.00 |    0.01 | 0.0191 |      40 B |        1.00 |
+| LongId    | 173.7 ns | 2.09 ns | 1.96 ns |  1.07 |    0.02 | 0.0191 |      40 B |        1.00 |
+|           |          |         |         |       |         |        |           |             |
+| StringRaw | 201.8 ns | 1.54 ns | 1.44 ns |  1.00 |    0.01 | 0.0648 |     136 B |        1.00 |
+| StringId  | 202.2 ns | 2.80 ns | 2.48 ns |  1.00 |    0.01 | 0.0648 |     136 B |        1.00 |
+|           |          |         |         |       |         |        |           |             |
+| UlidRaw   | 161.0 ns | 1.45 ns | 1.29 ns |  1.00 |    0.01 | 0.0267 |      56 B |        1.00 |
+| UlidId    | 166.8 ns | 0.85 ns | 0.67 ns |  1.04 |    0.01 | 0.0267 |      56 B |        1.00 |
 
 ### ParseBenchmarks
 
 `Parse`.
 
-| Method  | Mean     | Error    | StdDev   | Ratio | RatioSD | Allocated | Alloc Ratio |
-|-------- |---------:|---------:|---------:|------:|--------:|----------:|------------:|
-| GuidRaw | 54.78 ns | 0.806 ns | 0.673 ns |  1.00 |    0.02 |         - |          NA |
-| GuidId  | 75.51 ns | 1.635 ns | 4.769 ns |  1.38 |    0.09 |         - |          NA |
-|         |          |          |          |       |         |           |             |
-| IntRaw  | 19.08 ns | 0.488 ns | 1.424 ns |  1.01 |    0.10 |         - |          NA |
-| IntId   | 19.24 ns | 0.894 ns | 2.565 ns |  1.01 |    0.15 |         - |          NA |
-|         |          |          |          |       |         |           |             |
-| LongRaw | 30.79 ns | 0.767 ns | 2.225 ns |  1.01 |    0.10 |         - |          NA |
-| LongId  | 31.13 ns | 0.660 ns | 1.287 ns |  1.02 |    0.08 |         - |          NA |
+| Method    | Mean       | Error     | StdDev    | Ratio | RatioSD | Allocated | Alloc Ratio |
+|---------- |-----------:|----------:|----------:|------:|--------:|----------:|------------:|
+| GuidRaw   | 25.9044 ns | 0.2563 ns | 0.2272 ns |  1.00 |    0.01 |         - |          NA |
+| GuidId    | 35.8052 ns | 0.5497 ns | 0.4873 ns |  1.38 |    0.02 |         - |          NA |
+|           |            |           |           |       |         |           |             |
+| IntRaw    |  8.6082 ns | 0.0721 ns | 0.0639 ns |  1.00 |    0.01 |         - |          NA |
+| IntId     |  8.9659 ns | 0.2045 ns | 0.2100 ns |  1.04 |    0.02 |         - |          NA |
+|           |            |           |           |       |         |           |             |
+| LongRaw   | 15.3477 ns | 0.2189 ns | 0.1940 ns |  1.00 |    0.02 |         - |          NA |
+| LongId    | 15.2143 ns | 0.1548 ns | 0.1293 ns |  0.99 |    0.01 |         - |          NA |
+|           |            |           |           |       |         |           |             |
+| StringRaw |  0.4757 ns | 0.0479 ns | 0.0424 ns |  1.01 |    0.12 |         - |          NA |
+| StringId  |  0.4149 ns | 0.0571 ns | 0.0561 ns |  0.88 |    0.14 |         - |          NA |
+|           |            |           |           |       |         |           |             |
+| UlidRaw   | 13.2868 ns | 0.1605 ns | 0.1502 ns |  1.00 |    0.02 |         - |          NA |
+| UlidId    | 13.3808 ns | 0.2530 ns | 0.2367 ns |  1.01 |    0.02 |         - |          NA |
 
 ## .NET 11
 
@@ -157,31 +209,43 @@ System.Text.Json round trip.
 
 Dictionary lookup by key.
 
-| Method  | Mean      | Error     | StdDev     | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
-|-------- |----------:|----------:|-----------:|----------:|------:|--------:|----------:|------------:|
-| GuidRaw | 17.581 ns | 2.6951 ns |  7.9041 ns | 17.018 ns |  1.25 |    0.89 |         - |          NA |
-| GuidId  | 18.057 ns | 3.8231 ns | 11.0304 ns | 14.722 ns |  1.28 |    1.09 |         - |          NA |
-|         |           |           |            |           |       |         |           |             |
-| IntRaw  |  8.514 ns | 0.2310 ns |  0.6516 ns |  8.398 ns |  1.01 |    0.11 |         - |          NA |
-| IntId   |  8.352 ns | 0.2096 ns |  0.5219 ns |  8.293 ns |  0.99 |    0.09 |         - |          NA |
-|         |           |           |            |           |       |         |           |             |
-| LongRaw |  3.342 ns | 0.2250 ns |  0.6347 ns |  3.141 ns |  1.03 |    0.26 |         - |          NA |
-| LongId  |  3.404 ns | 0.1012 ns |  0.1039 ns |  3.427 ns |  1.05 |    0.18 |         - |          NA |
+| Method    | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
+|---------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
+| GuidRaw   |  4.516 ns | 0.5027 ns | 1.4179 ns |  3.769 ns |  1.07 |    0.42 |         - |          NA |
+| GuidId    |  4.928 ns | 0.1303 ns | 0.1648 ns |  4.898 ns |  1.17 |    0.27 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| IntRaw    |  3.943 ns | 0.0981 ns | 0.0870 ns |  3.946 ns |  1.00 |    0.03 |         - |          NA |
+| IntId     |  3.252 ns | 0.0829 ns | 0.0922 ns |  3.239 ns |  0.83 |    0.03 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| LongRaw   |  3.329 ns | 0.0954 ns | 0.0937 ns |  3.322 ns |  1.00 |    0.04 |         - |          NA |
+| LongId    |  3.290 ns | 0.0980 ns | 0.1006 ns |  3.270 ns |  0.99 |    0.04 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| StringRaw | 14.689 ns | 0.2741 ns | 0.2430 ns | 14.607 ns |  1.00 |    0.02 |         - |          NA |
+| StringId  | 30.060 ns | 0.3213 ns | 0.2508 ns | 30.096 ns |  2.05 |    0.04 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| UlidRaw   |  5.057 ns | 0.0954 ns | 0.0846 ns |  5.069 ns |  1.00 |    0.02 |         - |          NA |
+| UlidId    |  4.959 ns | 0.1059 ns | 0.0939 ns |  4.949 ns |  0.98 |    0.02 |         - |          NA |
 
 ### EfCoreBenchmarks
 
 EF Core query by key (SQLite in-memory).
 
-| Method  | Mean     | Error    | StdDev   | Median   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
-|-------- |---------:|---------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
-| GuidRaw | 35.17 μs | 0.701 μs | 1.334 μs | 35.03 μs |  1.00 |    0.05 | 3.9063 |   8.02 KB |        1.00 |
-| GuidId  | 36.29 μs | 0.821 μs | 2.408 μs | 35.25 μs |  1.03 |    0.08 | 3.9063 |   8.06 KB |        1.00 |
-|         |          |          |          |          |       |         |        |           |             |
-| IntRaw  | 32.22 μs | 0.615 μs | 0.604 μs | 32.13 μs |  1.00 |    0.03 | 3.6621 |   7.59 KB |        1.00 |
-| IntId   | 33.09 μs | 0.618 μs | 0.578 μs | 33.04 μs |  1.03 |    0.03 | 3.8452 |   7.87 KB |        1.04 |
-|         |          |          |          |          |       |         |        |           |             |
-| LongRaw | 31.98 μs | 0.623 μs | 0.639 μs | 31.82 μs |  1.00 |    0.03 | 3.6621 |    7.6 KB |        1.00 |
-| LongId  | 32.54 μs | 0.415 μs | 0.347 μs | 32.57 μs |  1.02 |    0.02 | 3.7842 |   7.76 KB |        1.02 |
+| Method    | Mean     | Error    | StdDev   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|---------- |---------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
+| GuidRaw   | 30.40 μs | 0.171 μs | 0.143 μs |  1.00 |    0.01 | 3.9063 |   7.99 KB |        1.00 |
+| GuidId    | 32.41 μs | 0.480 μs | 0.449 μs |  1.07 |    0.02 | 3.9063 |   8.03 KB |        1.00 |
+|           |          |          |          |       |         |        |           |             |
+| IntRaw    | 29.29 μs | 0.297 μs | 0.263 μs |  1.00 |    0.01 | 3.6926 |   7.56 KB |        1.00 |
+| IntId     | 30.25 μs | 0.441 μs | 0.412 μs |  1.03 |    0.02 | 3.7537 |   7.72 KB |        1.02 |
+|           |          |          |          |       |         |        |           |             |
+| LongRaw   | 29.73 μs | 0.589 μs | 0.631 μs |  1.00 |    0.03 | 3.6621 |   7.57 KB |        1.00 |
+| LongId    | 29.97 μs | 0.350 μs | 0.311 μs |  1.01 |    0.02 | 3.7537 |   7.73 KB |        1.02 |
+|           |          |          |          |       |         |        |           |             |
+| StringRaw | 33.01 μs | 0.275 μs | 0.230 μs |  1.00 |    0.01 | 3.9673 |    8.2 KB |        1.00 |
+| StringId  | 32.22 μs | 0.557 μs | 0.494 μs |  0.98 |    0.02 | 3.8452 |   7.86 KB |        0.96 |
+|           |          |          |          |       |         |        |           |             |
+| UlidRaw   | 32.65 μs | 0.646 μs | 0.572 μs |  1.00 |    0.02 | 3.7842 |   7.83 KB |        1.00 |
+| UlidId    | 32.76 μs | 0.647 μs | 0.719 μs |  1.00 |    0.03 | 3.7842 |   7.84 KB |        1.00 |
 
 ### EfCoreChangeDetectionBenchmarks
 
@@ -200,76 +264,106 @@ EF Core `DetectChanges()` over 1000 tracked entities (SQLite in-memory). The `St
 
 Equality comparison.
 
-| Method  | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
-|-------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
-| GuidRaw | 0.0000 ns | 0.0000 ns | 0.0000 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-| GuidId  | 0.0343 ns | 0.0232 ns | 0.0347 ns | 0.0262 ns |     ? |       ? |         - |           ? |
-|         |           |           |           |           |       |         |           |             |
-| IntRaw  | 0.0109 ns | 0.0146 ns | 0.0210 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-| IntId   | 0.0599 ns | 0.0289 ns | 0.0853 ns | 0.0113 ns |     ? |       ? |         - |           ? |
-|         |           |           |           |           |       |         |           |             |
-| LongRaw | 0.0162 ns | 0.0211 ns | 0.0310 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-| LongId  | 0.5824 ns | 0.2228 ns | 0.6427 ns | 0.2196 ns |     ? |       ? |         - |           ? |
+| Method    | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
+|---------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
+| GuidRaw   | 0.0393 ns | 0.0313 ns | 0.0396 ns | 0.0258 ns |     ? |       ? |         - |           ? |
+| GuidId    | 0.3002 ns | 0.0384 ns | 0.0394 ns | 0.2979 ns |     ? |       ? |         - |           ? |
+|           |           |           |           |           |       |         |           |             |
+| IntRaw    | 0.0138 ns | 0.0194 ns | 0.0252 ns | 0.0000 ns |     ? |       ? |         - |           ? |
+| IntId     | 0.0061 ns | 0.0112 ns | 0.0100 ns | 0.0000 ns |     ? |       ? |         - |           ? |
+|           |           |           |           |           |       |         |           |             |
+| LongRaw   | 0.0316 ns | 0.0253 ns | 0.0363 ns | 0.0133 ns |     ? |       ? |         - |           ? |
+| LongId    | 0.0442 ns | 0.0312 ns | 0.0383 ns | 0.0415 ns |     ? |       ? |         - |           ? |
+|           |           |           |           |           |       |         |           |             |
+| StringRaw | 4.4253 ns | 0.1143 ns | 0.1316 ns | 4.4076 ns |  1.00 |    0.04 |         - |          NA |
+| StringId  | 4.2897 ns | 0.1186 ns | 0.1165 ns | 4.2649 ns |  0.97 |    0.04 |         - |          NA |
+|           |           |           |           |           |       |         |           |             |
+| UlidRaw   | 0.2594 ns | 0.0388 ns | 0.0556 ns | 0.2355 ns |  1.04 |    0.29 |         - |          NA |
+| UlidId    | 0.6787 ns | 0.0456 ns | 0.0560 ns | 0.6797 ns |  2.72 |    0.53 |         - |          NA |
 
 ### FormatBenchmarks
 
 `ToString()` formatting.
 
-| Method  | Mean     | Error    | StdDev   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
-|-------- |---------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
-| GuidRaw | 12.78 ns | 0.313 ns | 0.373 ns |  1.00 |    0.04 | 0.0459 |      96 B |        1.00 |
-| GuidId  | 12.63 ns | 0.317 ns | 0.444 ns |  0.99 |    0.04 | 0.0459 |      96 B |        1.00 |
-|         |          |          |          |       |         |        |           |             |
-| IntRaw  | 11.59 ns | 0.293 ns | 0.274 ns |  1.00 |    0.03 | 0.0191 |      40 B |        1.00 |
-| IntId   | 11.85 ns | 0.292 ns | 0.324 ns |  1.02 |    0.04 | 0.0191 |      40 B |        1.00 |
-|         |          |          |          |       |         |        |           |             |
-| LongRaw | 19.11 ns | 0.432 ns | 0.404 ns |  1.00 |    0.03 | 0.0229 |      48 B |        1.00 |
-| LongId  | 18.91 ns | 0.433 ns | 0.532 ns |  0.99 |    0.03 | 0.0229 |      48 B |        1.00 |
+| Method    | Mean       | Error     | StdDev    | Median     | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|---------- |-----------:|----------:|----------:|-----------:|------:|--------:|-------:|----------:|------------:|
+| GuidRaw   | 13.0953 ns | 0.3253 ns | 0.2884 ns | 13.0356 ns |  1.00 |    0.03 | 0.0459 |      96 B |        1.00 |
+| GuidId    | 12.7893 ns | 0.3119 ns | 0.3063 ns | 12.7303 ns |  0.98 |    0.03 | 0.0459 |      96 B |        1.00 |
+|           |            |           |           |            |       |         |        |           |             |
+| IntRaw    | 13.5727 ns | 0.3347 ns | 0.5009 ns | 13.5176 ns |  1.00 |    0.05 | 0.0191 |      40 B |        1.00 |
+| IntId     | 13.1217 ns | 0.2845 ns | 0.3162 ns | 13.0000 ns |  0.97 |    0.04 | 0.0191 |      40 B |        1.00 |
+|           |            |           |           |            |       |         |        |           |             |
+| LongRaw   | 21.2864 ns | 0.3314 ns | 0.2587 ns | 21.2536 ns |  1.00 |    0.02 | 0.0229 |      48 B |        1.00 |
+| LongId    | 18.7772 ns | 0.4366 ns | 0.4671 ns | 18.7205 ns |  0.88 |    0.02 | 0.0229 |      48 B |        1.00 |
+|           |            |           |           |            |       |         |        |           |             |
+| StringRaw |  0.0445 ns | 0.0426 ns | 0.0523 ns |  0.0250 ns |     ? |       ? |      - |         - |           ? |
+| StringId  |  0.0585 ns | 0.0638 ns | 0.0566 ns |  0.0443 ns |     ? |       ? |      - |         - |           ? |
+|           |            |           |           |            |       |         |        |           |             |
+| UlidRaw   | 20.7283 ns | 1.2104 ns | 3.2725 ns | 21.2651 ns |  1.02 |    0.22 | 0.0382 |      80 B |        1.00 |
+| UlidId    | 19.3155 ns | 0.4090 ns | 0.3826 ns | 19.2240 ns |  0.95 |    0.13 | 0.0382 |      80 B |        1.00 |
 
 ### HashCodeBenchmarks
 
 `GetHashCode()`.
 
-| Method  | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
-|-------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
-| GuidRaw | 0.0240 ns | 0.0235 ns | 0.0196 ns | 0.0164 ns |     ? |       ? |         - |           ? |
-| GuidId  | 0.6976 ns | 0.0475 ns | 0.0601 ns | 0.6748 ns |     ? |       ? |         - |           ? |
-|         |           |           |           |           |       |         |           |             |
-| IntRaw  | 0.0165 ns | 0.0199 ns | 0.0244 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-| IntId   | 0.0086 ns | 0.0179 ns | 0.0176 ns | 0.0000 ns |     ? |       ? |         - |           ? |
-|         |           |           |           |           |       |         |           |             |
-| LongRaw | 0.0209 ns | 0.0231 ns | 0.0216 ns | 0.0253 ns |     ? |       ? |         - |           ? |
-| LongId  | 0.0122 ns | 0.0147 ns | 0.0185 ns | 0.0000 ns |     ? |       ? |         - |           ? |
+| Method    | Mean       | Error     | StdDev    | Median     | Ratio | RatioSD | Allocated | Alloc Ratio |
+|---------- |-----------:|----------:|----------:|-----------:|------:|--------:|----------:|------------:|
+| GuidRaw   |  0.0043 ns | 0.0105 ns | 0.0103 ns |  0.0000 ns |     ? |       ? |         - |           ? |
+| GuidId    |  0.4463 ns | 0.0410 ns | 0.0547 ns |  0.4313 ns |     ? |       ? |         - |           ? |
+|           |            |           |           |            |       |         |           |             |
+| IntRaw    |  0.0173 ns | 0.0235 ns | 0.0271 ns |  0.0016 ns |     ? |       ? |         - |           ? |
+| IntId     |  0.0269 ns | 0.0271 ns | 0.0302 ns |  0.0199 ns |     ? |       ? |         - |           ? |
+|           |            |           |           |            |       |         |           |             |
+| LongRaw   |  0.0091 ns | 0.0153 ns | 0.0136 ns |  0.0000 ns |     ? |       ? |         - |           ? |
+| LongId    |  0.0235 ns | 0.0291 ns | 0.0286 ns |  0.0069 ns |     ? |       ? |         - |           ? |
+|           |            |           |           |            |       |         |           |             |
+| StringRaw | 18.4190 ns | 0.2147 ns | 0.1792 ns | 18.4045 ns |  1.00 |    0.01 |         - |          NA |
+| StringId  | 18.2228 ns | 0.3282 ns | 0.3070 ns | 18.1212 ns |  0.99 |    0.02 |         - |          NA |
+|           |            |           |           |            |       |         |           |             |
+| UlidRaw   |  0.8767 ns | 0.3231 ns | 0.9476 ns |  0.3029 ns |     ? |       ? |         - |           ? |
+| UlidId    |  0.0000 ns | 0.0000 ns | 0.0000 ns |  0.0000 ns |     ? |       ? |         - |           ? |
 
 ### JsonBenchmarks
 
 System.Text.Json round trip.
 
-| Method  | Mean     | Error   | StdDev  | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
-|-------- |---------:|--------:|--------:|------:|--------:|-------:|----------:|------------:|
-| GuidRaw | 163.9 ns | 2.76 ns | 2.44 ns |  1.00 |    0.02 | 0.0305 |      64 B |        1.00 |
-| GuidId  | 168.4 ns | 3.07 ns | 2.56 ns |  1.03 |    0.02 | 0.0305 |      64 B |        1.00 |
-|         |          |         |         |       |         |        |           |             |
-| IntRaw  | 141.9 ns | 2.75 ns | 2.70 ns |  1.00 |    0.03 | 0.0153 |      32 B |        1.00 |
-| IntId   | 157.8 ns | 3.17 ns | 6.55 ns |  1.11 |    0.05 | 0.0153 |      32 B |        1.00 |
-|         |          |         |         |       |         |        |           |             |
-| LongRaw | 168.7 ns | 3.14 ns | 4.50 ns |  1.00 |    0.04 | 0.0191 |      40 B |        1.00 |
-| LongId  | 166.2 ns | 2.61 ns | 2.44 ns |  0.99 |    0.03 | 0.0191 |      40 B |        1.00 |
+| Method    | Mean     | Error    | StdDev    | Median   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|---------- |---------:|---------:|----------:|---------:|------:|--------:|-------:|----------:|------------:|
+| GuidRaw   | 157.8 ns |  3.15 ns |   2.95 ns | 157.4 ns |  1.00 |    0.03 | 0.0305 |      64 B |        1.00 |
+| GuidId    | 159.0 ns |  1.12 ns |   0.93 ns | 159.1 ns |  1.01 |    0.02 | 0.0305 |      64 B |        1.00 |
+|           |          |          |           |          |       |         |        |           |             |
+| IntRaw    | 136.8 ns |  1.43 ns |   1.26 ns | 136.5 ns |  1.00 |    0.01 | 0.0153 |      32 B |        1.00 |
+| IntId     | 142.7 ns |  2.88 ns |   3.08 ns | 141.3 ns |  1.04 |    0.02 | 0.0153 |      32 B |        1.00 |
+|           |          |          |           |          |       |         |        |           |             |
+| LongRaw   | 162.6 ns |  1.97 ns |   1.84 ns | 161.6 ns |  1.00 |    0.02 | 0.0191 |      40 B |        1.00 |
+| LongId    | 163.9 ns |  2.20 ns |   3.91 ns | 162.7 ns |  1.01 |    0.03 | 0.0191 |      40 B |        1.00 |
+|           |          |          |           |          |       |         |        |           |             |
+| StringRaw | 212.0 ns | 10.74 ns |  28.86 ns | 199.2 ns |  1.02 |    0.18 | 0.0648 |     136 B |        1.00 |
+| StringId  | 264.4 ns | 37.76 ns | 108.96 ns | 196.5 ns |  1.27 |    0.54 | 0.0648 |     136 B |        1.00 |
+|           |          |          |           |          |       |         |        |           |             |
+| UlidRaw   | 235.0 ns | 23.40 ns |  68.64 ns | 226.5 ns |  1.09 |    0.45 | 0.0267 |      56 B |        1.00 |
+| UlidId    | 154.0 ns |  3.12 ns |   2.61 ns | 153.8 ns |  0.71 |    0.20 | 0.0267 |      56 B |        1.00 |
 
 ### ParseBenchmarks
 
 `Parse`.
 
-| Method  | Mean     | Error    | StdDev   | Ratio | RatioSD | Allocated | Alloc Ratio |
-|-------- |---------:|---------:|---------:|------:|--------:|----------:|------------:|
-| GuidRaw | 22.76 ns | 0.418 ns | 0.391 ns |  1.00 |    0.02 |         - |          NA |
-| GuidId  | 37.63 ns | 0.772 ns | 1.131 ns |  1.65 |    0.06 |         - |          NA |
-|         |          |          |          |       |         |           |             |
-| IntRaw  | 10.59 ns | 0.241 ns | 0.236 ns |  1.00 |    0.03 |         - |          NA |
-| IntId   | 10.64 ns | 0.232 ns | 0.238 ns |  1.00 |    0.03 |         - |          NA |
-|         |          |          |          |       |         |           |             |
-| LongRaw | 16.07 ns | 0.351 ns | 0.514 ns |  1.00 |    0.04 |         - |          NA |
-| LongId  | 15.43 ns | 0.337 ns | 0.449 ns |  0.96 |    0.04 |         - |          NA |
+| Method    | Mean       | Error     | StdDev     | Median     | Ratio | RatioSD | Allocated | Alloc Ratio |
+|---------- |-----------:|----------:|-----------:|-----------:|------:|--------:|----------:|------------:|
+| GuidRaw   | 53.0771 ns | 7.7897 ns | 22.9682 ns | 50.1341 ns |  1.23 |    0.83 |         - |          NA |
+| GuidId    | 56.6558 ns | 6.9504 ns | 20.4935 ns | 47.2506 ns |  1.31 |    0.82 |         - |          NA |
+|           |            |           |            |            |       |         |           |             |
+| IntRaw    | 10.6113 ns | 0.1816 ns |  0.3830 ns | 10.5111 ns |  1.00 |    0.05 |         - |          NA |
+| IntId     | 10.7739 ns | 0.1974 ns |  0.2350 ns | 10.7351 ns |  1.02 |    0.04 |         - |          NA |
+|           |            |           |            |            |       |         |           |             |
+| LongRaw   | 24.0282 ns | 2.7699 ns |  8.1672 ns | 21.5337 ns |  1.11 |    0.51 |         - |          NA |
+| LongId    | 15.2011 ns | 0.2886 ns |  0.2410 ns | 15.1871 ns |  0.70 |    0.21 |         - |          NA |
+|           |            |           |            |            |       |         |           |             |
+| StringRaw |  0.0195 ns | 0.0177 ns |  0.0138 ns |  0.0208 ns |     ? |       ? |         - |           ? |
+| StringId  |  0.0719 ns | 0.0565 ns |  0.0501 ns |  0.0887 ns |     ? |       ? |         - |           ? |
+|           |            |           |            |            |       |         |           |             |
+| UlidRaw   | 13.7024 ns | 0.1362 ns |  0.1063 ns | 13.6893 ns |  1.00 |    0.01 |         - |          NA |
+| UlidId    | 13.7115 ns | 0.2262 ns |  0.1889 ns | 13.6817 ns |  1.00 |    0.02 |         - |          NA |
 
 ### RelationalBenchmarks
 

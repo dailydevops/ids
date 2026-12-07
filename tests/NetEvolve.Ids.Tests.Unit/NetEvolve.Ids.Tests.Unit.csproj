@@ -17,11 +17,15 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <!-- Test-only: the generator itself never depends on it, it detects the type by name. -->
     <PackageReference Include="ByteAether.Ulid" />
+    <PackageReference Include="Refit" />
   </ItemGroup>
   <ItemGroup Label="README samples are compiled against the real OpenAPI integration">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="NSwag.Generation" />
+    <!-- The README sample of the Dapper integration compiles against the real library. Only on net10.0: Dapper references
+         System.Data.Common 10, and on net11.0 every in-memory compilation that loads it reports CS1701. -->
+    <PackageReference Include="Dapper" Condition=" '$(TargetFramework)' == 'net10.0' " />
     <!-- Only where its Microsoft.OpenApi is the one of Microsoft.AspNetCore.OpenApi (net11.0). On net10.0 the versions differ and every
          in-memory compilation with both reports CS1701. The generated code runs against the real library in the integration tests. -->
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Condition=" '$(TargetFramework)' == 'net11.0' " />

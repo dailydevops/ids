@@ -42,6 +42,8 @@ internal static class IntegrationDetector
             ["Swashbuckle.AspNetCore.SwaggerGen"],
             HasMapTypeForOpenApi2
         ),
+        // The type handler base class of Dapper; Dapper is the one assembly that defines it.
+        (Integrations.Dapper, "Dapper.SqlMapper+TypeHandler`1", ["Dapper"], null),
         // The formatter interface lives in the assembly MessagePack in the versions 2 and 3; the attribute is in MessagePack.Annotations.
         (Integrations.MessagePack, "MessagePack.Formatters.IMessagePackFormatter`1", ["MessagePack"], null),
     ];

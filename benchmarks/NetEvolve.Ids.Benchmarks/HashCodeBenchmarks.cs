@@ -10,6 +10,9 @@ public class HashCodeBenchmarks
     private readonly long _long = 42L;
     private readonly Guid _guid = new("7f9619ff-8b86-d011-b42d-00c04fc964ff");
 
+    private readonly string _string = "order-2024-000042-eu-west-1";
+    private readonly ByteAether.Ulid.Ulid _ulid = ByteAether.Ulid.Ulid.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV", null);
+
     /// <summary>Measures HashCode with the raw int.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Int")]
     public int IntRaw() => _int.GetHashCode();
@@ -33,4 +36,20 @@ public class HashCodeBenchmarks
     /// <summary>Measures HashCode with the generated GuidId.</summary>
     [Benchmark, BenchmarkCategory("Guid")]
     public int GuidId() => new GuidId(_guid).GetHashCode();
+
+    /// <summary>Measures HashCode with the raw String.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("String")]
+    public int StringRaw() => _string.GetHashCode(StringComparison.Ordinal);
+
+    /// <summary>Measures HashCode with the generated StringId.</summary>
+    [Benchmark, BenchmarkCategory("String")]
+    public int StringId() => new StringId(_string).GetHashCode();
+
+    /// <summary>Measures HashCode with the raw Ulid.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("Ulid")]
+    public int UlidRaw() => _ulid.GetHashCode();
+
+    /// <summary>Measures HashCode with the generated UlidId.</summary>
+    [Benchmark, BenchmarkCategory("Ulid")]
+    public int UlidId() => new UlidId(_ulid).GetHashCode();
 }
