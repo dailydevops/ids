@@ -37,6 +37,18 @@ internal static class SystemTextJsonSourceBuilder
         var attribute = declaration.HasJsonConverterAttribute
             ? string.Empty
             : $"[{json}.Serialization.JsonConverter(typeof({name}.SystemTextJsonConverter))]\n";
+        // The converter of the framework reads a number from a string only on the serializer's own path, which a call to
+        // its Read bypasses. Without this branch a string such as "7" fails for an ID while the raw value reads it, under
+        // JsonNumberHandling.AllowReadingFromString, which is how FastEndpoints binds a query collection. Anything the
+        // branch does not take, for example malformed text, falls through to the raw converter and fails like the raw value.
+        var styles = type.StartsWith("u", StringComparison.Ordinal) || type == "byte" ? "None" : "AllowLeadingSign";
+        const string pad = "                ";
+        var numberInString = IdSourceBuilder.IntegerTypes.Contains(type)
+            ? $": reader.TokenType == {json}.JsonTokenType.String\n"
+                + $"{pad}    && (options.NumberHandling & {json}.Serialization.JsonNumberHandling.AllowReadingFromString) != 0\n"
+                + $"{pad}    && {type}.TryParse(reader.GetString(), global::System.Globalization.NumberStyles.{styles}, global::System.Globalization.CultureInfo.InvariantCulture, out var number)\n"
+                + $"{pad}    ? new {name}(number)\n{pad}"
+            : string.Empty;
         var header = $$"""
             {{attribute}}{{accessibility}}readonly partial struct {{name}}
             {
@@ -56,7 +68,7 @@ internal static class SystemTextJsonSourceBuilder
                         ) =>
                             reader.TokenType == {{json}}.JsonTokenType.Null
                                 ? throw new {{json}}.JsonException("A JSON null cannot be converted to a non-nullable {{name}}.")
-                                : new {{name}}(Raw(options).Read(ref reader, typeof({{type}}), options)!);
+                                {{numberInString}}: new {{name}}(Raw(options).Read(ref reader, typeof({{type}}), options)!);
 
                         public override void Write(
                             {{json}}.Utf8JsonWriter writer,
