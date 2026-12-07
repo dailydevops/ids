@@ -29,6 +29,7 @@ internal static class IdDeclarationFactory
         var hasMessagePackFormatter = false;
         var hasOrleansSerializer = false;
         var hasNewtonsoftJsonConverter = false;
+        var hasBsonSerializer = false;
         foreach (var candidate in symbol.GetAttributes())
         {
             var candidateClass = candidate.AttributeClass;
@@ -69,6 +70,10 @@ internal static class IdDeclarationFactory
             else if (IsNamed(candidateClass, "Newtonsoft.Json", "JsonConverterAttribute"))
             {
                 hasNewtonsoftJsonConverter = true;
+            }
+            else if (IsNamed(candidateClass, "MongoDB.Bson.Serialization.Attributes", "BsonSerializerAttribute"))
+            {
+                hasBsonSerializer = true;
             }
             else if (
                 TryGetIntegration(candidateClass, out var integration)
@@ -126,7 +131,8 @@ internal static class IdDeclarationFactory
             new EquatableArray<ExplicitIntegration>(explicitIntegrations.ToImmutable()),
             hasMessagePackFormatter,
             hasOrleansSerializer,
-            hasNewtonsoftJsonConverter
+            hasNewtonsoftJsonConverter,
+            hasBsonSerializer
         );
     }
 
@@ -155,6 +161,7 @@ internal static class IdDeclarationFactory
             "IdSupportMessagePackAttribute" => Integrations.MessagePack,
             "IdSupportOrleansAttribute" => Integrations.Orleans,
             "IdSupportNewtonsoftJsonAttribute" => Integrations.NewtonsoftJson,
+            "IdSupportMongoDbAttribute" => Integrations.MongoDb,
             _ => Integrations.None,
         };
         return integration != Integrations.None && type.ContainingNamespace?.ToDisplayString() == "NetEvolve.Ids";

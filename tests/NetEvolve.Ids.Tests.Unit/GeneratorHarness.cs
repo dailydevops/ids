@@ -22,6 +22,7 @@ internal static class GeneratorHarness
         ("interface IMessagePackFormatter<", "MessagePack"),
         ("interface IFieldCodec<", "Orleans.Serialization"),
         ("class JsonConverter ", "Newtonsoft.Json"),
+        ("interface IBsonSerializer<", "MongoDB.Bson"),
     ];
 
     public static IEnumerable<MetadataReference> EfCoreReferences() =>

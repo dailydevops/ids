@@ -20,6 +20,7 @@ public class IntegrationDetectionTests
     private const string OrleansReference = OrleansReferences.Current;
     private const string NewtonsoftJsonReference =
         "namespace Newtonsoft.Json { public abstract class JsonConverter { } }";
+    private const string MongoDbReference = MongoDbReferences.Current;
     private const string MicrosoftOpenApiLibraryReference =
         "namespace Microsoft.OpenApi { public class OpenApiSchema { } }";
     private const string LegacyMicrosoftOpenApiLibraryReference =
@@ -37,6 +38,7 @@ public class IntegrationDetectionTests
         (Integrations.MessagePack, MessagePackReference),
         (Integrations.Orleans, OrleansReference),
         (Integrations.NewtonsoftJson, NewtonsoftJsonReference),
+        (Integrations.MongoDb, MongoDbReference),
     ];
 
     [Test]
@@ -73,6 +75,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.Dapper, DapperReference)]
     [Arguments((int)Integrations.MessagePack, MessagePackReference)]
     [Arguments((int)Integrations.Orleans, OrleansReference)]
+    [Arguments((int)Integrations.MongoDb, MongoDbReference)]
     public async Task Detection_ReferencedLibrary_EnablesIntegration(
         int expectedValue,
         string referenceSource,
@@ -123,6 +126,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.Dapper)]
     [Arguments((int)Integrations.MessagePack)]
     [Arguments((int)Integrations.Orleans)]
+    [Arguments((int)Integrations.MongoDb)]
     public async Task Detection_OtherLibrariesReferenced_LeavesIntegrationOff(
         int notReferencedValue,
         CancellationToken cancellationToken
@@ -156,6 +160,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.Dapper)]
     [Arguments((int)Integrations.MessagePack)]
     [Arguments((int)Integrations.Orleans)]
+    [Arguments((int)Integrations.MongoDb)]
     public async Task Detection_AutoGenerationDisabled_EnablesNoIntegration(
         int referencedValue,
         CancellationToken cancellationToken
@@ -303,6 +308,7 @@ public class IntegrationDetectionTests
     [Arguments(DapperReference)]
     [Arguments(MessagePackReference)]
     [Arguments(OrleansReference)]
+    [Arguments(MongoDbReference)]
     public async Task Detection_TypeInDifferentlyNamedAssembly_IsNotDetected(
         string referenceSource,
         CancellationToken cancellationToken
@@ -400,7 +406,7 @@ public class IntegrationDetectionTests
     }
 
     public static IEnumerable<Func<(int, int)>> Combinations() =>
-        from referenced in Enumerable.Range(0, 1024)
+        from referenced in Enumerable.Range(0, 2048)
         from declared in _declaredCombinations
         select (Func<(int, int)>)(() => (referenced, declared));
 
@@ -423,6 +429,8 @@ public class IntegrationDetectionTests
         511,
         512,
         1023,
+        1024,
+        2047,
     ];
 
     private static readonly (Integrations Flag, string Name)[] _names =
@@ -437,6 +445,7 @@ public class IntegrationDetectionTests
         (Integrations.MessagePack, "MessagePack.Formatters.IMessagePackFormatter`1"),
         (Integrations.Orleans, "Orleans.Serialization.Codecs.IFieldCodec`1"),
         (Integrations.NewtonsoftJson, "Newtonsoft.Json.JsonConverter"),
+        (Integrations.MongoDb, "MongoDB.Bson.Serialization.IBsonSerializer`1"),
     ];
 
     private static List<IncrementalStepRunReason> Reasons(GeneratorRunResult result, string step) =>

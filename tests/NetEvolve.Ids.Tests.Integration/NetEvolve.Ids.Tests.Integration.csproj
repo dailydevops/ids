@@ -25,7 +25,9 @@
     <PackageReference Include="MessagePack" />
     <PackageReference Include="Microsoft.Orleans.Server" />
     <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="MongoDB.Driver" />
     <!-- Infrastructure only: starts the databases in containers, the tests themselves use TUnit. -->
+    <PackageReference Include="Testcontainers.MongoDb" />
     <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>

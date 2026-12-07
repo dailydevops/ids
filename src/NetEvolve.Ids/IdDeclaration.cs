@@ -28,6 +28,7 @@ using Microsoft.CodeAnalysis;
 /// <param name="HasMessagePackFormatterAttribute">Whether any part of the declaration already carries <c>[MessagePackFormatter]</c>.</param>
 /// <param name="HasOrleansSerializerAttribute">Whether any part of the declaration already carries <c>[GenerateSerializer]</c> of Orleans.</param>
 /// <param name="HasNewtonsoftJsonConverterAttribute">Whether any part of the declaration already carries <c>[JsonConverter]</c> of Newtonsoft.Json.</param>
+/// <param name="HasBsonSerializerAttribute">Whether any part of the declaration already carries <c>[BsonSerializer]</c> of MongoDB.Bson.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -49,7 +50,8 @@ internal sealed record IdDeclaration(
     EquatableArray<ExplicitIntegration> ExplicitIntegrations,
     bool HasMessagePackFormatterAttribute = false,
     bool HasOrleansSerializerAttribute = false,
-    bool HasNewtonsoftJsonConverterAttribute = false
+    bool HasNewtonsoftJsonConverterAttribute = false,
+    bool HasBsonSerializerAttribute = false
 )
 {
     /// <summary>Whether the backing type is not supported, so no ID can be generated.</summary>

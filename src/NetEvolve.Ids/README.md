@@ -18,6 +18,7 @@ component only and adds no runtime dependency to the consuming project.
 - Orleans - IDs are written and read with the codec of their raw value, as grain argument, member of a `[GenerateSerializer]` type, collection element and dictionary key
 - TypeConverter - opt-in with `[IdSupportTypeConverter]`, for configuration binding and other `TypeDescriptor` consumers
 - Newtonsoft.Json - opt-in with `[IdSupportNewtonsoftJson]`, IDs are written and read as their raw value, as property, collection element and dictionary key; brings the TypeConverter with it
+- MongoDB - a BSON serializer per ID, registered with one call, as `_id`, property, collection element and dictionary key; an unset Guid or Ulid `_id` gets a value on insert
 - Marten - an ID works as document identity without registration
 - Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body, with limits for query parameters
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
@@ -144,9 +145,10 @@ and [Newtonsoft.Json](https://github.com/dailydevops/ids/blob/main/src/NetEvolve
 | MessagePack | `MessagePack` 2 or 3 (MessagePack-CSharp) | a nested `IMessagePackFormatter<T>` and `Add{Assembly}IdFormatters` |
 | Orleans | `Orleans.Serialization` (`Microsoft.Orleans.Serialization`, part of the Orleans SDK and the server and client packages) | a nested `IFieldCodec<T>` and `IDeepCopier<T>`, registered by a type manifest of the assembly |
 | Newtonsoft.Json | only on request with `IdSupportNewtonsoftJson` (the library is referenced transitively by many projects that do not use it) | a nested `JsonConverter`, attached with `[JsonConverter]`, and the nested `TypeConverter` |
+| MongoDB | `MongoDB.Bson` (referenced by `MongoDB.Driver`) | a nested `SerializerBase<T>`, for `Guid` and `Ulid` IDs also a nested `IIdGenerator`, and `Add{Assembly}IdBsonSerializers` |
 
 The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
-`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper`, `MessagePack`, `Orleans.Serialization` and `Newtonsoft.Json`), and in your own assembly. For
+`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper`, `MessagePack`, `Orleans.Serialization`, `Newtonsoft.Json` and `MongoDB.Bson`), and in your own assembly. For
 `TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
 type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
 integration. Request it with an `IdSupport*` attribute in that case.
@@ -776,6 +778,88 @@ public readonly partial struct OrderId;
   round-trips with Orleans 9.2.1, 8.2.0 and 7.2.7. IDs in a referenced library and in the application are both found. A serializer without a silo finds the manifest by itself since Orleans 9; with 7 and 8
   add the assembly with `AddAssembly(typeof(OrderId).Assembly)`. Native AOT was not verified.
 
+### MongoDB
+
+The MongoDB driver ignores `System.Text.Json` converters and `TypeConverter`, so an ID needs a BSON serializer. The generator emits a
+nested `MongoDbSerializer` for every ID and one `Add{Assembly}IdBsonSerializers()` method that registers all of them with
+`BsonSerializer.TryRegisterSerializer`. Call it once at startup, before the first collection is used, because the driver keeps the
+registry for the whole process. The serializer delegates to the serializer that is registered for the raw type, so the stored BSON
+equals the BSON of the raw value. It does not look that serializer up before it is used, so the application stays free to register one
+for the raw type before or after the call:
+
+```csharp
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Serializers;
+using NetEvolve.Ids;
+
+// The application chooses how a Guid is stored: the ID follows the Guid, a raw Guid fails without this line too.
+BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
+IdMongoDbSerializerRegistration.AddMyShopIdBsonSerializers();
+
+var bson = new Order { Id = OrderId.New(), CustomerId = new CustomerId(7) }.ToBson();
+
+public sealed class Order
+{
+    public OrderId Id { get; set; }
+
+    public CustomerId CustomerId { get; set; }
+}
+
+[Id<System.Guid>]
+public partial struct OrderId;
+
+[Id<int>]
+public partial struct CustomerId;
+```
+
+Use the collection as usual, for example `database.GetCollection<Order>("orders")`; `Order.Id` is the `_id`.
+
+How each backing type is stored:
+
+| Backing type | Stored as |
+|--------------|-----------|
+| `byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `string` | what the driver stores for the raw type |
+| `Guid` | what the driver stores for a raw `Guid`: with the standard representation binary data of the subtype 4. The generator fixes no `GuidRepresentation`; without a registration the ID fails like a raw `Guid` does ("GuidSerializer cannot serialize a Guid when GuidRepresentation is Unspecified") |
+| `Ulid` | binary data of the subtype 0 with the 16 bytes of the ULID, big-endian and starting with the timestamp, as in the Entity Framework Core converter and the Dapper type handler, so the binary order is the chronological order. The driver knows no `Ulid`, so no registration of your own is needed |
+
+An unset `_id` gets a value on insert. For every `Guid` and `Ulid` ID the generator emits a nested `MongoDbIdGenerator` (an
+`IIdGenerator` that calls `New()`) and the registration adds it with `BsonSerializer.RegisterIdGenerator`, which the driver consults for
+a class that has the ID as `_id`. No other backing type gets a generator. The registration keeps a generator your application
+registered for the ID before it, and a generator you register afterwards, set on the class map (`SetIdGenerator`) or named in
+`[BsonId(IdGenerator = ...)]` replaces it. The driver reads the generators when it builds the class map of a document, so a
+class map that exists already does not see a generator registered later: call the registration first.
+
+What the driver does without the serializers (MongoDB.Driver 3.14.1, measured with the generated IDs): an `int` or `string` ID is
+stored as a nested document, `{ "_id" : { "Value" : 42 } }`, and reads back; a `Guid` ID fails like the raw `Guid` ("GuidRepresentation
+is Unspecified"); a `Ulid` ID is stored as an empty document, `{ "_id" : { "Value" : { } } }`, which is data loss, and cannot be
+read back (`FormatException`: no matching creator found). A raw `Ulid` is stored as `{ }` too.
+
+Queries translate like the raw value. `Where(x => x.Id == id)` and `Where(x => ids.Contains(x.Id))` produce the same `$match` stage
+(`{ "_id" : ... }` and `$in`) as the same query with the raw value, for every backing type (a `Ulid` ID like a `byte[]`).
+
+Limits:
+
+- A dictionary follows its key type. The driver stores a dictionary as a BSON document only when the keys are strings, so
+  `Dictionary<OrderId, T>` of a `string` ID is a document, and every other ID, like its raw type, fails with "When using
+  DictionaryRepresentation.Document key values must serialize as strings". Declare the property with
+  `[BsonDictionaryOptions(DictionaryRepresentation.ArrayOfDocuments)]`, which stores a list of `{ k, v }` documents.
+- The member attribute `[BsonGuidRepresentation]` on a property of a `Guid` ID fails with a `NotSupportedException`, because the
+  serializer of the ID is not configurable through the attribute, while a raw `Guid` accepts it. Register a `GuidSerializer` for the
+  whole application instead.
+- `uint` and `ulong` IDs have the range the driver stores: `uint` up to `int.MaxValue` and `ulong` up to `long.MaxValue`; a larger value
+  fails with an overflow, also for the raw type.
+- A string ID refuses `null`. A `default` ID of a string is stored as `null` and cannot be read back (`FormatException`, the driver
+  reports the `ArgumentNullException` of the constructor); a nullable string ID reads `null` as `null`.
+- A `Ulid` is read from binary data only, text is refused.
+- An ID with `[BsonSerializer]` of its own gets no serializer and is left out of the registration, because the registration would
+  override the attribute (its generator is still registered). A nested type named `MongoDbSerializer` or `MongoDbIdGenerator` that you declare
+  replaces the generated one and is registered like it.
+- The driver uses reflection and expression trees and its assemblies carry no trimming or Native AOT annotations; Native AOT is not
+  verified and not tested. The generated serializer itself uses no reflection.
+- Tested with MongoDB.Driver 3.14.1: the serializers through BSON without a server, the translation of queries without a server, and
+  insert, find and read against MongoDB 8.0 in a container.
+
 ### FastEndpoints
 
 FastEndpoints binds a single ID from the route, the query string and the JSON body without any registration. It binds a
@@ -892,7 +976,7 @@ TypeConverter output is in [docs/benchmarks.md](https://github.com/dailydevops/i
 By default the generator creates every integration it detects, except the opt-in TypeConverter and Newtonsoft.Json
 (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
-attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper`, `IdSupportMessagePack`, `IdSupportOrleans` and `IdSupportNewtonsoftJson`.
+attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper`, `IdSupportMessagePack`, `IdSupportOrleans`, `IdSupportNewtonsoftJson` and `IdSupportMongoDb`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:
 
 ```csharp
@@ -918,7 +1002,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
 - Tested with projects targeting .NET 10.0 and .NET 11.0
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3), `Orleans` (7 or later) and `Newtonsoft.Json` for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3), `Orleans` (7 or later), `Newtonsoft.Json` and `MongoDB.Driver` (3 or later) for
   their integrations
 
 ## Documentation

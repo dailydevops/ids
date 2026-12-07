@@ -23,6 +23,8 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="NSwag.Generation" />
+    <!-- The README sample of the MongoDB integration compiles against the real library. -->
+    <PackageReference Include="MongoDB.Bson" />
     <!-- The README sample of the Dapper integration compiles against the real library. Only on net10.0: Dapper references
          System.Data.Common 10, and on net11.0 every in-memory compilation that loads it reports CS1701. -->
     <PackageReference Include="Dapper" Condition=" '$(TargetFramework)' == 'net10.0' " />

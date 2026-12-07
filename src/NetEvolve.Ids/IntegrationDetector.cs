@@ -50,6 +50,8 @@ internal static class IntegrationDetector
         (Integrations.Orleans, "Orleans.Serialization.Codecs.IFieldCodec`1", ["Orleans.Serialization"], null),
         // The base class of every Newtonsoft.Json converter; Newtonsoft.Json is the one assembly that defines it.
         (Integrations.NewtonsoftJson, "Newtonsoft.Json.JsonConverter", ["Newtonsoft.Json"], null),
+        // The serializer interface lives in MongoDB.Bson, which MongoDB.Driver references; the generated code needs nothing else.
+        (Integrations.MongoDb, "MongoDB.Bson.Serialization.IBsonSerializer`1", ["MongoDB.Bson"], null),
     ];
 
     internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)

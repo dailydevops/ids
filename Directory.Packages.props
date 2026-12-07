@@ -48,11 +48,14 @@
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="FastEndpoints" Version="9.0.0" />
     <PackageVersion Include="MessagePack" Version="3.1.12" />
+    <PackageVersion Include="MongoDB.Bson" Version="3.14.1" />
+    <PackageVersion Include="MongoDB.Driver" Version="3.14.1" />
     <PackageVersion Include="Microsoft.Orleans.Server" Version="10.4.2" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.7.1" />
     <PackageVersion Include="NSwag.Generation" Version="14.7.1" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" />
+    <PackageVersion Include="Testcontainers.MongoDb" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="TUnit" Version="1.90.6" />

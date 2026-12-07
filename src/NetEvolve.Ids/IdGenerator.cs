@@ -136,6 +136,17 @@ internal sealed class IdGenerator : IIncrementalGenerator
                         NewtonsoftJsonSourceBuilder.Build(declaration)
                     );
                 }
+                // Nested types of the same name declared by the user win; the registration then refers to them.
+                if (
+                    integrationsToGenerate.HasFlag(Integrations.MongoDb)
+                    && MongoDbSerializerSourceBuilder.Generates(declaration)
+                )
+                {
+                    output.AddSource(
+                        GeneratedSource.GetHintName(declaration, "MongoDb"),
+                        MongoDbSerializerSourceBuilder.Build(declaration)
+                    );
+                }
                 // The Orleans generator emits its own codec for a type with [GenerateSerializer]; a second codec would be ambiguous.
                 if (integrationsToGenerate.HasFlag(Integrations.Orleans) && !declaration.HasOrleansSerializerAttribute)
                 {
@@ -156,5 +167,6 @@ internal sealed class IdGenerator : IIncrementalGenerator
         JsonSchemaSourceBuilder.Register(context, resolvedModels);
         MessagePackFormatterSourceBuilder.Register(context, resolvedModels);
         OrleansCodecSourceBuilder.Register(context, resolvedModels);
+        MongoDbSerializerSourceBuilder.Register(context, resolvedModels);
     }
 }

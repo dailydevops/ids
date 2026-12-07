@@ -20,6 +20,7 @@ public class ExplicitIntegrationTests
     private const string DapperReference = DapperReferences.Current;
     private const string MessagePackReference = MessagePackReferences.Current;
     private const string OrleansReference = OrleansReferences.Current;
+    private const string MongoDbReference = MongoDbReferences.Current;
     private const string NewtonsoftJsonReference =
         "namespace Newtonsoft.Json { public abstract class JsonConverter { } }";
 
@@ -36,6 +37,7 @@ public class ExplicitIntegrationTests
         DapperReference,
         MessagePackReference,
         OrleansReference,
+        MongoDbReference,
         NewtonsoftJsonReference,
     ];
 
@@ -46,6 +48,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNewtonsoftJson", NewtonsoftJsonReference, "NewtonsoftJson")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
     [Arguments("IdSupportOrleans", OrleansReference, "Orleans")]
+    [Arguments("IdSupportMongoDb", MongoDbReference, "MongoDb")]
     public async Task Explicit_AutoGenerationOff_GeneratesIntegrationForThatIdOnly(
         string attribute,
         string reference,
@@ -111,6 +114,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", DapperReference, "OrderId.Dapper.g.cs")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "OrderId.MessagePack.g.cs")]
     [Arguments("IdSupportOrleans", OrleansReference, "OrderId.Orleans.g.cs")]
+    [Arguments("IdSupportMongoDb", MongoDbReference, "OrderId.MongoDb.g.cs")]
     public async Task Explicit_AutoGenerationActiveAndLibraryDetected_WarnsAndStillGenerates(
         string attribute,
         string reference,
@@ -147,11 +151,13 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", null, true)]
     [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", true)]
     [Arguments("IdSupportOrleans", "OrderId.Orleans.g.cs", true)]
+    [Arguments("IdSupportMongoDb", "OrderId.MongoDb.g.cs", true)]
     [Arguments("IdSupportNSwag", null, false)]
     [Arguments("IdSupportSwashbuckle", null, false)]
     [Arguments("IdSupportDapper", null, false)]
     [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", false)]
     [Arguments("IdSupportOrleans", "OrderId.Orleans.g.cs", false)]
+    [Arguments("IdSupportMongoDb", "OrderId.MongoDb.g.cs", false)]
     public async Task Explicit_LibraryNotReferenced_ReportsErrorAndGeneratesNothingForIntegration(
         string attribute,
         string? hintName,
@@ -185,6 +191,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
     [Arguments("IdSupportOrleans", OrleansReference)]
+    [Arguments("IdSupportMongoDb", MongoDbReference)]
     public async Task Explicit_AutoGenerationOffAndLibraryDetected_ReportsNothing(
         string attribute,
         string reference,
@@ -244,6 +251,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNewtonsoftJson", NewtonsoftJsonReference, "NewtonsoftJson")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
     [Arguments("IdSupportOrleans", OrleansReference, "Orleans")]
+    [Arguments("IdSupportMongoDb", MongoDbReference, "MongoDb")]
     public async Task Assembly_AutoGenerationOff_GeneratesIntegrationForEveryId(
         string attribute,
         string reference,
@@ -341,6 +349,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
     [Arguments("IdSupportOrleans", OrleansReference)]
+    [Arguments("IdSupportMongoDb", MongoDbReference)]
     public async Task Assembly_AutoGenerationActiveAndLibraryDetected_WarnsRedundant(
         string attribute,
         string reference,
@@ -414,6 +423,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
     [Arguments("IdSupportOrleans", OrleansReference)]
+    [Arguments("IdSupportMongoDb", MongoDbReference)]
     public async Task IdLevel_AlreadyRequestedByAssembly_WarnsRedundantOnIdAttribute(
         string attribute,
         string reference,
@@ -450,11 +460,13 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", true)]
     [Arguments("IdSupportMessagePack", true)]
     [Arguments("IdSupportOrleans", true)]
+    [Arguments("IdSupportMongoDb", true)]
     [Arguments("IdSupportNSwag", false)]
     [Arguments("IdSupportSwashbuckle", false)]
     [Arguments("IdSupportDapper", false)]
     [Arguments("IdSupportMessagePack", false)]
     [Arguments("IdSupportOrleans", false)]
+    [Arguments("IdSupportMongoDb", false)]
     public async Task Assembly_LibraryNotReferenced_ReportsErrorOnceAndSkipsOnlyThatIntegration(
         string attribute,
         bool autoGeneration,
@@ -486,6 +498,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper")]
     [Arguments("IdSupportMessagePack")]
     [Arguments("IdSupportOrleans")]
+    [Arguments("IdSupportMongoDb")]
     public async Task IdLevel_RequestedByAssemblyToo_LibraryNotReferenced_ReportsErrorOnBothAttributes(
         string attribute,
         CancellationToken cancellationToken
