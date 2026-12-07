@@ -14,6 +14,7 @@ internal enum Integrations
     Dapper = 64,
     MessagePack = 128,
     Orleans = 256,
+    NewtonsoftJson = 512,
     All =
         EntityFramework
         | SystemTextJson
@@ -23,5 +24,6 @@ internal enum Integrations
         | Swashbuckle
         | Dapper
         | MessagePack
-        | Orleans,
+        | Orleans
+        | NewtonsoftJson,
 }

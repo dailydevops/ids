@@ -27,6 +27,7 @@ using Microsoft.CodeAnalysis;
 /// <param name="ExplicitIntegrations">Integrations requested through <c>[IdSupport…]</c> attributes.</param>
 /// <param name="HasMessagePackFormatterAttribute">Whether any part of the declaration already carries <c>[MessagePackFormatter]</c>.</param>
 /// <param name="HasOrleansSerializerAttribute">Whether any part of the declaration already carries <c>[GenerateSerializer]</c> of Orleans.</param>
+/// <param name="HasNewtonsoftJsonConverterAttribute">Whether any part of the declaration already carries <c>[JsonConverter]</c> of Newtonsoft.Json.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -47,7 +48,8 @@ internal sealed record IdDeclaration(
     EquatableArray<SourceLocation> DuplicateAttributeLocations,
     EquatableArray<ExplicitIntegration> ExplicitIntegrations,
     bool HasMessagePackFormatterAttribute = false,
-    bool HasOrleansSerializerAttribute = false
+    bool HasOrleansSerializerAttribute = false,
+    bool HasNewtonsoftJsonConverterAttribute = false
 )
 {
     /// <summary>Whether the backing type is not supported, so no ID can be generated.</summary>

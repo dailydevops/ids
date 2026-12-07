@@ -17,6 +17,7 @@ component only and adds no runtime dependency to the consuming project.
 - MessagePack - IDs are written and read as their raw value, as property, collection element and dictionary key
 - Orleans - IDs are written and read with the codec of their raw value, as grain argument, member of a `[GenerateSerializer]` type, collection element and dictionary key
 - TypeConverter - opt-in with `[IdSupportTypeConverter]`, for configuration binding and other `TypeDescriptor` consumers
+- Newtonsoft.Json - opt-in with `[IdSupportNewtonsoftJson]`, IDs are written and read as their raw value, as property and collection element
 - Marten - an ID works as document identity without registration
 - Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body, with limits for query parameters
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
@@ -127,8 +128,9 @@ Declaration mistakes are reported at compile time:
 
 ### Integrations
 
-The generator detects the integrations of your project and generates the matching code for every ID. The TypeConverter is the
-exception, it is generated only on request, see [TypeConverter](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#typeconverter):
+The generator detects the integrations of your project and generates the matching code for every ID. The TypeConverter and
+Newtonsoft.Json are the exceptions, they are generated only on request, see [TypeConverter](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#typeconverter)
+and [Newtonsoft.Json](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#newtonsoftjson):
 
 | Integration | Detected when the project references | Generated |
 |-------------|---------------------------------------|-----------|
@@ -141,9 +143,10 @@ exception, it is generated only on request, see [TypeConverter](https://github.c
 | Dapper | `Dapper` | a nested `SqlMapper.TypeHandler` and `Add{Assembly}IdTypeHandlers` |
 | MessagePack | `MessagePack` 2 or 3 (MessagePack-CSharp) | a nested `IMessagePackFormatter<T>` and `Add{Assembly}IdFormatters` |
 | Orleans | `Orleans.Serialization` (`Microsoft.Orleans.Serialization`, part of the Orleans SDK and the server and client packages) | a nested `IFieldCodec<T>` and `IDeepCopier<T>`, registered by a type manifest of the assembly |
+| Newtonsoft.Json | only on request with `IdSupportNewtonsoftJson` (the library is referenced transitively by many projects that do not use it) | a nested `JsonConverter`, attached with `[JsonConverter]` |
 
 The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
-`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper`, `MessagePack` and `Orleans.Serialization`), and in your own assembly. For
+`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper`, `MessagePack`, `Orleans.Serialization` and `Newtonsoft.Json`), and in your own assembly. For
 `TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
 type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
 integration. Request it with an `IdSupport*` attribute in that case.
@@ -450,6 +453,53 @@ var id = (OrderId?)converter.ConvertFromString("42");
 [Id<int>]
 public partial struct OrderId;
 ```
+
+### Newtonsoft.Json
+
+An ID gets a `Newtonsoft.Json.JsonConverter` only when you ask for it with `[assembly: IdSupportNewtonsoftJson]` (all IDs) or
+`[IdSupportNewtonsoftJson]` on a single ID. Without the attribute nothing is generated, also when Newtonsoft.Json is referenced:
+many projects reference it transitively without using it, and a converter and an attribute on every ID would only cost build time.
+The converter is nested in the ID and attached with `[JsonConverter]`, so no registration is needed. It writes the raw value
+(`42` for an `int` ID, the text for a `Guid`, `string` and `Ulid` ID) and reads it back:
+
+```csharp
+using Newtonsoft.Json;
+using NetEvolve.Ids;
+
+var json = JsonConvert.SerializeObject(new Order { Id = new OrderId(42) }); // {"Id":42}
+var order = JsonConvert.DeserializeObject<Order>(json)!;
+
+[Id<int>]
+[IdSupportNewtonsoftJson]
+public partial struct OrderId;
+
+public class Order
+{
+    public OrderId Id { get; set; }
+}
+```
+
+What Newtonsoft.Json does without this converter, measured with Newtonsoft.Json 13.0.4 on .NET 10 (`int` and `Guid` IDs):
+
+| Setup | Written | Read back | Dictionary key |
+|-------|---------|-----------|----------------|
+| No converter, no TypeConverter | an object, `{"Value":7,"IsEmpty":false}` | works from that object | written as `7`, reading fails with `JsonSerializationException` |
+| `[IdSupportTypeConverter]` only | a JSON string, also for an `int` ID (`"7"`) | works | written and read |
+| `[IdSupportNewtonsoftJson]` | the raw value (`7` for an `int` ID) | works, a number or a string of a number | written as `7`, reading needs the TypeConverter, see below |
+
+- A JSON `null` is not a valid ID: reading it into a non-nullable ID throws a `JsonSerializationException`, as a property, a
+  collection element and at the top level. A nullable ID maps `null` to `null`, and `null` is written for a nullable ID without a value.
+- Newtonsoft.Json asks no converter for the key of a dictionary. It writes the key as the text of the ID, which equals the text of the raw
+  value, and reads it through a `TypeConverter` only. A `Dictionary<OrderId, T>` is therefore written correctly, but reading it fails
+  unless the ID also has `[IdSupportTypeConverter]`.
+- The converter API of Newtonsoft.Json is based on `object`, so an ID is boxed on this path, and Newtonsoft.Json is not compatible
+  with Native AOT. The zero-overhead and Native AOT goals of the other integrations do not apply here. The converter is not
+  tested with Native AOT.
+- A `Ulid` ID is written as the text of the `Ulid`, because Newtonsoft.Json has no notion of a `Ulid`.
+- An ID that has a `[JsonConverter]` attribute of Newtonsoft.Json of its own gets no second attribute. A nested type named
+  `NewtonsoftJsonConverter` that you declare replaces the generated converter.
+- Tested with Newtonsoft.Json 13.0.4. The attribute without a reference to Newtonsoft.Json is reported as
+  [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0009.md).
 
 ### OpenAPI
 
@@ -827,17 +877,17 @@ with a `NotSupportedException` and to need System.Text.Json type metadata for a 
 ## Build cost
 
 The cost of an ID at build time is mostly the C# compiler binding and emitting the generated code, not the generator.
-Each integration adds one source file per ID, so the cost grows linearly with the number of IDs. The TypeConverter is
-therefore opt-in, and `[assembly: IdAutoGeneration(false)]` with targeted `IdSupport*` attributes (see
+Each integration adds one source file per ID, so the cost grows linearly with the number of IDs. The TypeConverter and the
+Newtonsoft.Json converter are therefore opt-in, and `[assembly: IdAutoGeneration(false)]` with targeted `IdSupport*` attributes (see
 [Configuration](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#configuration)) switches off every other integration you do not use. The measured cost of the
 TypeConverter output is in [docs/benchmarks.md](https://github.com/dailydevops/ids/blob/main/docs/benchmarks.md#build-cost-buildcostbenchmarks).
 
 ## Configuration
 
-By default the generator creates every integration it detects, except the opt-in TypeConverter
+By default the generator creates every integration it detects, except the opt-in TypeConverter and Newtonsoft.Json
 (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
-attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper`, `IdSupportMessagePack` and `IdSupportOrleans`.
+attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper`, `IdSupportMessagePack`, `IdSupportOrleans` and `IdSupportNewtonsoftJson`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:
 
 ```csharp
@@ -863,7 +913,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
 - Tested with projects targeting .NET 10.0 and .NET 11.0
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3) and `Orleans` (7 or later) for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3), `Orleans` (7 or later) and `Newtonsoft.Json` for
   their integrations
 
 ## Documentation

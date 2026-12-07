@@ -28,6 +28,7 @@ internal static class IdDeclarationFactory
         var hasTypeConverter = false;
         var hasMessagePackFormatter = false;
         var hasOrleansSerializer = false;
+        var hasNewtonsoftJsonConverter = false;
         foreach (var candidate in symbol.GetAttributes())
         {
             var candidateClass = candidate.AttributeClass;
@@ -64,6 +65,10 @@ internal static class IdDeclarationFactory
             else if (IsNamed(candidateClass, "Orleans", "GenerateSerializerAttribute"))
             {
                 hasOrleansSerializer = true;
+            }
+            else if (IsNamed(candidateClass, "Newtonsoft.Json", "JsonConverterAttribute"))
+            {
+                hasNewtonsoftJsonConverter = true;
             }
             else if (
                 TryGetIntegration(candidateClass, out var integration)
@@ -120,7 +125,8 @@ internal static class IdDeclarationFactory
             new EquatableArray<SourceLocation>(duplicates.ToImmutable()),
             new EquatableArray<ExplicitIntegration>(explicitIntegrations.ToImmutable()),
             hasMessagePackFormatter,
-            hasOrleansSerializer
+            hasOrleansSerializer,
+            hasNewtonsoftJsonConverter
         );
     }
 
@@ -148,6 +154,7 @@ internal static class IdDeclarationFactory
             "IdSupportDapperAttribute" => Integrations.Dapper,
             "IdSupportMessagePackAttribute" => Integrations.MessagePack,
             "IdSupportOrleansAttribute" => Integrations.Orleans,
+            "IdSupportNewtonsoftJsonAttribute" => Integrations.NewtonsoftJson,
             _ => Integrations.None,
         };
         return integration != Integrations.None && type.ContainingNamespace?.ToDisplayString() == "NetEvolve.Ids";

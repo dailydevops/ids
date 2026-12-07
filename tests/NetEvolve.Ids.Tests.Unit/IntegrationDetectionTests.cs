@@ -18,6 +18,8 @@ public class IntegrationDetectionTests
     private const string DapperReference = DapperReferences.Current;
     private const string MessagePackReference = MessagePackReferences.Current;
     private const string OrleansReference = OrleansReferences.Current;
+    private const string NewtonsoftJsonReference =
+        "namespace Newtonsoft.Json { public abstract class JsonConverter { } }";
     private const string MicrosoftOpenApiLibraryReference =
         "namespace Microsoft.OpenApi { public class OpenApiSchema { } }";
     private const string LegacyMicrosoftOpenApiLibraryReference =
@@ -34,6 +36,7 @@ public class IntegrationDetectionTests
         (Integrations.Dapper, DapperReference),
         (Integrations.MessagePack, MessagePackReference),
         (Integrations.Orleans, OrleansReference),
+        (Integrations.NewtonsoftJson, NewtonsoftJsonReference),
     ];
 
     [Test]
@@ -46,6 +49,19 @@ public class IntegrationDetectionTests
         var settings = Detect("", [Reference(TypeConverterReference)], cancellationToken);
 
         _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.TypeConverter);
+        _ = await Assert.That(settings.Enabled).IsEqualTo(Integrations.None);
+    }
+
+    [Test]
+    public async Task Detection_NewtonsoftJsonReferenced_IsDetectedButNotEnabledAutomatically(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var settings = Detect("", [Reference(NewtonsoftJsonReference)], cancellationToken);
+
+        _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.NewtonsoftJson);
         _ = await Assert.That(settings.Enabled).IsEqualTo(Integrations.None);
     }
 
@@ -100,6 +116,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.EntityFramework)]
     [Arguments((int)Integrations.SystemTextJson)]
     [Arguments((int)Integrations.TypeConverter)]
+    [Arguments((int)Integrations.NewtonsoftJson)]
     [Arguments((int)Integrations.OpenApi)]
     [Arguments((int)Integrations.NSwag)]
     [Arguments((int)Integrations.Swashbuckle)]
@@ -120,13 +137,19 @@ public class IntegrationDetectionTests
         _ = await Assert.That(settings.Enabled.HasFlag((Integrations)notReferencedValue)).IsFalse();
         _ = await Assert
             .That(settings.Enabled)
-            .IsEqualTo(Integrations.All & ~Integrations.TypeConverter & ~(Integrations)notReferencedValue);
+            .IsEqualTo(
+                Integrations.All
+                    & ~Integrations.TypeConverter
+                    & ~Integrations.NewtonsoftJson
+                    & ~(Integrations)notReferencedValue
+            );
     }
 
     [Test]
     [Arguments((int)Integrations.EntityFramework)]
     [Arguments((int)Integrations.SystemTextJson)]
     [Arguments((int)Integrations.TypeConverter)]
+    [Arguments((int)Integrations.NewtonsoftJson)]
     [Arguments((int)Integrations.OpenApi)]
     [Arguments((int)Integrations.NSwag)]
     [Arguments((int)Integrations.Swashbuckle)]
@@ -273,6 +296,7 @@ public class IntegrationDetectionTests
     [Arguments(EntityFrameworkReference)]
     [Arguments(SystemTextJsonReference)]
     [Arguments(TypeConverterReference)]
+    [Arguments(NewtonsoftJsonReference)]
     [Arguments(OpenApiReference)]
     [Arguments(NSwagReference)]
     [Arguments(SwashbuckleReference)]
@@ -376,11 +400,30 @@ public class IntegrationDetectionTests
     }
 
     public static IEnumerable<Func<(int, int)>> Combinations() =>
-        from referenced in Enumerable.Range(0, 512)
+        from referenced in Enumerable.Range(0, 1024)
         from declared in _declaredCombinations
         select (Func<(int, int)>)(() => (referenced, declared));
 
-    private static readonly int[] _declaredCombinations = [0, 1, 2, 5, 15, 16, 31, 32, 63, 64, 127, 128, 255, 256, 511];
+    private static readonly int[] _declaredCombinations =
+    [
+        0,
+        1,
+        2,
+        5,
+        15,
+        16,
+        31,
+        32,
+        63,
+        64,
+        127,
+        128,
+        255,
+        256,
+        511,
+        512,
+        1023,
+    ];
 
     private static readonly (Integrations Flag, string Name)[] _names =
     [
@@ -393,6 +436,7 @@ public class IntegrationDetectionTests
         (Integrations.Dapper, "Dapper.SqlMapper+TypeHandler`1"),
         (Integrations.MessagePack, "MessagePack.Formatters.IMessagePackFormatter`1"),
         (Integrations.Orleans, "Orleans.Serialization.Codecs.IFieldCodec`1"),
+        (Integrations.NewtonsoftJson, "Newtonsoft.Json.JsonConverter"),
     ];
 
     private static List<IncrementalStepRunReason> Reasons(GeneratorRunResult result, string step) =>
