@@ -1,0 +1,90 @@
+namespace NetEvolve.Ids.Tests.Unit;
+
+using Microsoft.CodeAnalysis;
+
+public class EfCoreQueryIdCreationAnalyzerTests
+{
+    private const string Id = "NEID0011";
+
+    private const string Header = """
+        using System.Linq;
+        using Microsoft.EntityFrameworkCore;
+        using NetEvolve.Ids;
+        [Id<int>] partial struct OrderId;
+        class Order { public OrderId Id { get; set; } }
+        class Ctx : DbContext { public DbSet<Order> Orders => Set<Order>(); }
+
+        """;
+
+    [Test]
+    [Arguments("c.Orders.Where(o => o.Id == new OrderId(v))", "new OrderId(v)")]
+    [Arguments("c.Orders.Where(o => o.Id == (OrderId)v)", "(OrderId)v")]
+    [Arguments("c.Orders.Where(o => o.Id == new OrderId(v)).OrderBy(o => o.Id)", "new OrderId(v)")]
+    [Arguments("c.Orders.AsNoTracking().Where(o => o.Id == new OrderId(v))", "new OrderId(v)")]
+    [Arguments("c.Orders.Where(o => new[] { new OrderId(v) }.Contains(o.Id))", "new OrderId(v)")]
+    [Arguments("from o in c.Orders where o.Id == new OrderId(v) select o", "new OrderId(v)")]
+    [Arguments("c.Orders.Single(o => o.Id == new OrderId(v))", "new OrderId(v)")]
+    public async Task IdCreatedInPredicate_ReportsInfoAtCreation(
+        string query,
+        string expectedLocationText,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(expectedLocationText);
+        var source = Header + $"class Q {{ void F(Ctx c, int v) {{ var r = {query}; }} }}";
+
+        var diagnostics = await AnalyzerHarness.RunAsync(
+            source,
+            cancellationToken,
+            GeneratorHarness.EfCoreReferences()
+        );
+
+        var diagnostic = diagnostics.Single(d => d.Id == Id);
+        _ = await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Info);
+        _ = await Assert
+            .That(diagnostic.Location.SourceSpan.Start)
+            .IsEqualTo(source.LastIndexOf(expectedLocationText, StringComparison.Ordinal));
+        _ = await Assert.That(diagnostic.Location.SourceSpan.Length).IsEqualTo(expectedLocationText.Length);
+    }
+
+    [Test]
+    [Arguments("var id = new OrderId(v); var r = c.Orders.Where(o => o.Id == id);")]
+    [Arguments("var r = c.Orders.Where(o => o.Id == OrderId.Empty);")]
+    [Arguments("var r = c.Orders.AsEnumerable().Where(o => o.Id == new OrderId(v));")]
+    [Arguments("var r = c.Orders.ToList().Where(o => o.Id == new OrderId(v));")]
+    [Arguments("var r = new[] { new Order() }.Where(o => o.Id == new OrderId(v));")]
+    [Arguments("var r = new[] { new Order() }.AsQueryable().Where(o => o.Id == new OrderId(v));")]
+    [Arguments("var x = new OrderId(v);")]
+    [Arguments("System.Func<Order, bool> p = o => o.Id == new OrderId(v);")]
+    public async Task IdOutsideQueryExpression_ReportsNothing(string body, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = Header + $"class Q {{ void F(Ctx c, int v) {{ {body} }} }}";
+
+        var diagnostics = await AnalyzerHarness.RunAsync(
+            source,
+            cancellationToken,
+            GeneratorHarness.EfCoreReferences()
+        );
+
+        _ = await Assert.That(diagnostics.Where(d => d.Id == Id)).IsEmpty();
+    }
+
+    [Test]
+    public async Task EfCoreNotReferenced_ReportsNothing(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        const string source = """
+            using System.Linq;
+            using NetEvolve.Ids;
+            [Id<int>] partial struct OrderId;
+            class Order { public OrderId Id { get; set; } }
+            class Q { void F(int v) { var r = new[] { new Order() }.AsQueryable().Where(o => o.Id == new OrderId(v)); } }
+            """;
+
+        var diagnostics = await AnalyzerHarness.RunAsync(source, cancellationToken);
+
+        _ = await Assert.That(diagnostics.Where(d => d.Id == Id)).IsEmpty();
+    }
+}

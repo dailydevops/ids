@@ -118,6 +118,7 @@ Declaration mistakes are reported at compile time:
 - [NEID0008](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0008.md) - Integration attribute is redundant
 - [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0009.md) - Integration library is not referenced
 - [NEID0010](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0010.md) - Backing type is not supported
+- [NEID0011](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0011.md) - ID is created inside an EF Core query
 
 ### Integrations
 
@@ -267,7 +268,8 @@ of related entities added in the same unit of work are resolved.
 
 A query by an ID translates to the same SQL as a query by the raw value. Build the ID once and use the variable in the
 predicate. Constructing it inside the predicate (`e.Id == new OrderId(value)`) makes EF Core evaluate a constructor call
-per query and allocates more.
+per query and allocates more. The analyzer reports it as
+[NEID0011](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0011.md).
 
 ```csharp
 using System.Linq;

@@ -18,6 +18,29 @@ internal static class GeneratorHarness
         ("class OpenApiOptions", "Microsoft.AspNetCore.OpenApi"),
     ];
 
+    public static IEnumerable<MetadataReference> EfCoreReferences() =>
+        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(path =>
+            {
+                var name = Path.GetFileName(path);
+                return name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
+                    || name.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal)
+                    || name
+                        is "System.Linq.Expressions.dll"
+                            or "System.Linq.dll"
+                            or "System.Linq.Queryable.dll"
+                            or "System.Collections.dll"
+                            or "System.ComponentModel.dll"
+                            or "System.ComponentModel.Primitives.dll"
+                            or "System.ComponentModel.TypeConverter.dll"
+                            or "System.ObjectModel.dll"
+                            or "System.Data.Common.dll"
+                            or "System.Console.dll"
+                            or "System.Threading.Tasks.dll";
+            })
+            .Select(path => MetadataReference.CreateFromFile(path));
+
     public static CompilationReference CreateReference(string source, CancellationToken cancellationToken = default) =>
         CreateReference(
             Array.Find(_homeAssemblies, entry => source.Contains(entry.TypeName, StringComparison.Ordinal)).HomeAssembly

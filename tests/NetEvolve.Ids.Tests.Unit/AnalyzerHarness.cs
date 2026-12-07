@@ -8,11 +8,15 @@ using Microsoft.CodeAnalysis.Diagnostics;
 internal static class AnalyzerHarness
 {
     /// <summary>Runs the generator, then every analyzer of the generator assembly on the resulting compilation.</summary>
-    public static async Task<ImmutableArray<Diagnostic>> RunAsync(string source, CancellationToken cancellationToken)
+    public static async Task<ImmutableArray<Diagnostic>> RunAsync(
+        string source,
+        CancellationToken cancellationToken,
+        IEnumerable<MetadataReference>? additionalReferences = null
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var (updated, _) = GeneratorHarness.Run(
-            GeneratorHarness.CreateCompilation("AnalyzerTests", source, cancellationToken: cancellationToken),
+            GeneratorHarness.CreateCompilation("AnalyzerTests", source, additionalReferences, cancellationToken),
             cancellationToken
         );
 
