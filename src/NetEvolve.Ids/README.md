@@ -129,9 +129,10 @@ The generator detects the integrations of your project and generates the matchin
 | System.Text.Json | `System.Text.Json` (part of the shared framework) | a nested `JsonConverter` and `Add{Assembly}IdConverters` |
 | TypeConverter | `System.ComponentModel.TypeConverter` (part of the shared framework) | a nested `TypeConverter` |
 | OpenAPI | `Microsoft.AspNetCore.OpenApi` | `Add{Assembly}IdSchemas` |
+| NSwag | `NJsonSchema` (the schema generator of `NSwag.AspNetCore` and `FastEndpoints.Swagger`) | `Add{Assembly}IdSchemas` for the NJsonSchema settings |
 
 The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
-`System.Text.Json`, `System.ComponentModel.TypeConverter` and `Microsoft.AspNetCore.OpenApi`), and in your own assembly. For
+`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi` and `NJsonSchema`), and in your own assembly. For
 `TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
 type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
 integration. Request it with an `IdSupport*` attribute in that case.
@@ -367,6 +368,31 @@ app.Run();
 public partial struct OrderId;
 ```
 
+### NSwag
+
+NSwag describes every ID as `{"type":"string"}` unless it is told otherwise. `Add{Assembly}IdSchemas` registers a type mapper
+of NJsonSchema for every ID and its `Nullable` form, so an ID has the schema of its raw type (`integer`/`int32`,
+`string`/`uuid`, ...), in properties, parameters, nullable IDs and collections, as in the document of the same API with raw
+types. It extends `JsonSchemaGeneratorSettings`, which NSwag exposes as `SchemaSettings`:
+
+```csharp
+using NetEvolve.Ids;
+using NSwag.Generation;
+
+var settings = new OpenApiDocumentGeneratorSettings();
+settings.SchemaSettings.AddMyShopIdSchemas();
+
+[Id<int>]
+public partial struct OrderId;
+```
+
+With `NSwag.AspNetCore` this is `services.AddOpenApiDocument(settings => settings.SchemaSettings.AddMyShopIdSchemas())`.
+
+`FastEndpoints.Swagger` passes the same settings through `SwaggerDocument(options => options.DocumentSettings = settings => ...)`;
+call `settings.SchemaSettings.AddMyShopIdSchemas()` there. The mapping is registered with static calls, but NJsonSchema itself
+builds the schemas by reflection and is not trimming or Native AOT compatible. The parity with raw types is verified for `int`,
+`long`, `Guid` and `string` IDs; `Ulid` IDs are not covered.
+
 ### FastEndpoints
 
 FastEndpoints binds a single ID from the route, the query string and the JSON body without any registration. It binds a
@@ -392,7 +418,7 @@ public partial struct LineId;
 
 By default the generator creates every integration it detects (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
-attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter` and `IdSupportOpenApi`.
+attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi` and `IdSupportNSwag`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:
 
 ```csharp
@@ -418,7 +444,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
 - Tested with projects targeting .NET 10.0 and .NET 11.0
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi` for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi` and `NSwag.AspNetCore` for
   their integrations
 
 ## Documentation
