@@ -199,6 +199,7 @@ public class StringBackingTypeTests
                 """
                 using System.ComponentModel;
                 using System.Text.Json;
+                [assembly: IdSupportTypeConverter]
                 [Id<string>] public partial struct OrderId;
                 public static class Probe
                 {

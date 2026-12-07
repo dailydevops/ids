@@ -23,6 +23,34 @@ public class TypeConverterTests
         );
 
     [Test]
+    public async Task Converter_ReferencedWithoutOptIn_IsNotGenerated(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate("[Id<int>] partial struct OrderId;", withTypeConverter: true, cancellationToken);
+
+        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert.That(sources).HasSingleItem();
+    }
+
+    [Test]
+    [Arguments("[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;")]
+    [Arguments("[Id<int>, IdSupportTypeConverter] partial struct OrderId;")]
+    [Arguments(
+        "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;"
+    )]
+    public async Task Converter_OptedIn_IsGenerated(string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(source, withTypeConverter: true, cancellationToken);
+
+        _ = await Assert
+            .That(sources.Count(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal)))
+            .IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Converter_TypeConverterNotReferenced_IsNotGenerated(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -289,7 +317,15 @@ public class TypeConverterTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var sources = Generate(declaration, withTypeConverter: true, cancellationToken);
+        var sources = Generate(
+            declaration.Replace(
+                "namespace Shop",
+                "[assembly: IdSupportTypeConverter]\nnamespace Shop",
+                StringComparison.Ordinal
+            ),
+            withTypeConverter: true,
+            cancellationToken
+        );
 
         // Verify does not fail on missing content when the generator emits nothing, so guard explicitly.
         var generated = sources.Single(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal));
@@ -325,7 +361,11 @@ public class TypeConverterTests
         cancellationToken.ThrowIfCancellationRequested();
         var compilation = GeneratorHarness.CreateCompilation(
             "Consumer" + Guid.NewGuid().ToString("N"),
-            source,
+            source.Replace(
+                "namespace Shop",
+                "[assembly: NetEvolve.Ids.IdSupportTypeConverter]\nnamespace Shop",
+                StringComparison.Ordinal
+            ),
             TypeConverterReferences(),
             cancellationToken
         );

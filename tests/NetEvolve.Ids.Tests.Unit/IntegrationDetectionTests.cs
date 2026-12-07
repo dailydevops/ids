@@ -29,9 +29,21 @@ public class IntegrationDetectionTests
     ];
 
     [Test]
+    public async Task Detection_TypeConverterReferenced_IsDetectedButNotEnabledAutomatically(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var settings = Detect("", [Reference(TypeConverterReference)], cancellationToken);
+
+        _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.TypeConverter);
+        _ = await Assert.That(settings.Enabled).IsEqualTo(Integrations.None);
+    }
+
+    [Test]
     [Arguments((int)Integrations.EntityFramework, EntityFrameworkReference)]
     [Arguments((int)Integrations.SystemTextJson, SystemTextJsonReference)]
-    [Arguments((int)Integrations.TypeConverter, TypeConverterReference)]
     [Arguments((int)Integrations.OpenApi, OpenApiReference)]
     [Arguments((int)Integrations.NSwag, NSwagReference)]
     public async Task Detection_ReferencedLibrary_EnablesIntegration(
@@ -91,7 +103,9 @@ public class IntegrationDetectionTests
         var settings = Detect("", [.. references], cancellationToken);
 
         _ = await Assert.That(settings.Enabled.HasFlag((Integrations)notReferencedValue)).IsFalse();
-        _ = await Assert.That(settings.Enabled).IsEqualTo(Integrations.All & ~(Integrations)notReferencedValue);
+        _ = await Assert
+            .That(settings.Enabled)
+            .IsEqualTo(Integrations.All & ~Integrations.TypeConverter & ~(Integrations)notReferencedValue);
     }
 
     [Test]

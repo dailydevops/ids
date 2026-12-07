@@ -82,7 +82,7 @@ internal static class DeclarationDiagnostics
                 request,
                 $"type '{declaration.Name}'",
                 settings,
-                settings.AutoGeneration || settings.IsRequestedByAssembly(request.Integration)
+                settings.Enabled.HasFlag(request.Integration) || settings.IsRequestedByAssembly(request.Integration)
             );
         }
     }
@@ -92,7 +92,7 @@ internal static class DeclarationDiagnostics
     {
         foreach (var request in settings.AssemblyRequests.AsImmutableArray())
         {
-            ReportRequest(context, request, "assembly", settings, settings.AutoGeneration);
+            ReportRequest(context, request, "assembly", settings, settings.Enabled.HasFlag(request.Integration));
         }
     }
 
