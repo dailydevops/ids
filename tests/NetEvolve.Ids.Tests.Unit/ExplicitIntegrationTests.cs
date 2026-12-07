@@ -18,6 +18,7 @@ public class ExplicitIntegrationTests
     private const string SwashbuckleReference = SwashbuckleReferences.Current;
 
     private const string DapperReference = DapperReferences.Current;
+    private const string MessagePackReference = MessagePackReferences.Current;
 
     private const string ConventionHintName = "IdModelConfigurationBuilderExtensions.g.cs";
 
@@ -30,12 +31,14 @@ public class ExplicitIntegrationTests
         NSwagReference,
         SwashbuckleReference,
         DapperReference,
+        MessagePackReference,
     ];
 
     [Test]
     [Arguments("IdSupportEntityFramework", EntityFrameworkReference, "EfCore")]
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "SystemTextJson")]
     [Arguments("IdSupportTypeConverter", TypeConverterReference, "TypeConverter")]
+    [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
     public async Task Explicit_AutoGenerationOff_GeneratesIntegrationForThatIdOnly(
         string attribute,
         string reference,
@@ -99,6 +102,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNSwag", NSwagReference, null)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference, null)]
     [Arguments("IdSupportDapper", DapperReference, "OrderId.Dapper.g.cs")]
+    [Arguments("IdSupportMessagePack", MessagePackReference, "OrderId.MessagePack.g.cs")]
     public async Task Explicit_AutoGenerationActiveAndLibraryDetected_WarnsAndStillGenerates(
         string attribute,
         string reference,
@@ -131,9 +135,11 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNSwag", null, true)]
     [Arguments("IdSupportSwashbuckle", null, true)]
     [Arguments("IdSupportDapper", null, true)]
+    [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", true)]
     [Arguments("IdSupportNSwag", null, false)]
     [Arguments("IdSupportSwashbuckle", null, false)]
     [Arguments("IdSupportDapper", null, false)]
+    [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", false)]
     public async Task Explicit_LibraryNotReferenced_ReportsErrorAndGeneratesNothingForIntegration(
         string attribute,
         string? hintName,
@@ -164,6 +170,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNSwag", NSwagReference)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
     [Arguments("IdSupportDapper", DapperReference)]
+    [Arguments("IdSupportMessagePack", MessagePackReference)]
     public async Task Explicit_AutoGenerationOffAndLibraryDetected_ReportsNothing(
         string attribute,
         string reference,
@@ -220,6 +227,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportEntityFramework", EntityFrameworkReference, "EfCore")]
     [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "SystemTextJson")]
     [Arguments("IdSupportTypeConverter", TypeConverterReference, "TypeConverter")]
+    [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
     public async Task Assembly_AutoGenerationOff_GeneratesIntegrationForEveryId(
         string attribute,
         string reference,
@@ -315,6 +323,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNSwag", NSwagReference)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
     [Arguments("IdSupportDapper", DapperReference)]
+    [Arguments("IdSupportMessagePack", MessagePackReference)]
     public async Task Assembly_AutoGenerationActiveAndLibraryDetected_WarnsRedundant(
         string attribute,
         string reference,
@@ -369,6 +378,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNSwag", NSwagReference)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference)]
     [Arguments("IdSupportDapper", DapperReference)]
+    [Arguments("IdSupportMessagePack", MessagePackReference)]
     public async Task IdLevel_AlreadyRequestedByAssembly_WarnsRedundantOnIdAttribute(
         string attribute,
         string reference,
@@ -401,9 +411,11 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNSwag", true)]
     [Arguments("IdSupportSwashbuckle", true)]
     [Arguments("IdSupportDapper", true)]
+    [Arguments("IdSupportMessagePack", true)]
     [Arguments("IdSupportNSwag", false)]
     [Arguments("IdSupportSwashbuckle", false)]
     [Arguments("IdSupportDapper", false)]
+    [Arguments("IdSupportMessagePack", false)]
     public async Task Assembly_LibraryNotReferenced_ReportsErrorOnceAndSkipsOnlyThatIntegration(
         string attribute,
         bool autoGeneration,
@@ -432,6 +444,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportNSwag")]
     [Arguments("IdSupportSwashbuckle")]
     [Arguments("IdSupportDapper")]
+    [Arguments("IdSupportMessagePack")]
     public async Task IdLevel_RequestedByAssemblyToo_LibraryNotReferenced_ReportsErrorOnBothAttributes(
         string attribute,
         CancellationToken cancellationToken

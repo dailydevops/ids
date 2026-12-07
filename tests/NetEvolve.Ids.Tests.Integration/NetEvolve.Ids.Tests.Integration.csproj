@@ -22,6 +22,7 @@
     <PackageReference Include="Marten" />
     <PackageReference Include="Refit" />
     <PackageReference Include="Refit.Reflection" />
+    <PackageReference Include="MessagePack" />
     <!-- Infrastructure only: starts the databases in containers, the tests themselves use TUnit. -->
     <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
@@ -31,6 +32,9 @@
     <!-- A real database that runs in the process, so the Dapper round trips need no container. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
+  <PropertyGroup Label="The MessagePack allocation tests need the steady state, not a tiered JIT that other tests can starve">
+    <TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
   <PropertyGroup>
     <VariantOutput>../../src/NetEvolve.Ids/bin/NetEvolve.Ids.Roslyn5_0/$(Configuration)/netstandard2.0</VariantOutput>
   </PropertyGroup>
@@ -40,6 +44,8 @@
     <!-- The generated consumers load this build of the generator. A project reference would restore and build the shared project again from every consumer, in parallel. -->
     <AssemblyMetadata Include="GeneratorVariantAssembly" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '$(VariantOutput)/NetEvolve.Ids.dll'))" />
     <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
+    <!-- The MessagePack application of the NativeAOT test restores the package with the version this repository pins. -->
+    <AssemblyMetadata Include="MessagePackVersion" Value="@(PackageVersion->WithMetadataValue('Identity', 'MessagePack')->'%(Version)')" />
     <AssemblyMetadata Include="RenovateConfig" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../renovate.json'))" />
   </ItemGroup>
 </Project>

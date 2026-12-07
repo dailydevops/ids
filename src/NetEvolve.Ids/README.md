@@ -14,6 +14,7 @@ component only and adds no runtime dependency to the consuming project.
 - Time-ordered IDs - `New()` for `Guid` and `Ulid` IDs
 - Entity Framework Core - value converters registered for every ID with one call
 - System.Text.Json - IDs are written and read as their raw value
+- MessagePack - IDs are written and read as their raw value, as property, collection element and dictionary key
 - TypeConverter - opt-in with `[IdSupportTypeConverter]`, for configuration binding and other `TypeDescriptor` consumers
 - Marten - an ID works as document identity without registration
 - Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body, with limits for query parameters
@@ -137,9 +138,10 @@ exception, it is generated only on request, see [TypeConverter](https://github.c
 | NSwag | `NJsonSchema` (the schema generator of `NSwag.AspNetCore` and `FastEndpoints.Swagger`) | `Add{Assembly}IdSchemas` for the NJsonSchema settings |
 | Swashbuckle | `Swashbuckle.AspNetCore.SwaggerGen` 10 or later (Microsoft.OpenApi 2 or later) | `Add{Assembly}IdSchemas` for `SwaggerGenOptions` |
 | Dapper | `Dapper` | a nested `SqlMapper.TypeHandler` and `Add{Assembly}IdTypeHandlers` |
+| MessagePack | `MessagePack` 2 or 3 (MessagePack-CSharp) | a nested `IMessagePackFormatter<T>` and `Add{Assembly}IdFormatters` |
 
 The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
-`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen` and `Dapper`), and in your own assembly. For
+`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper` and `MessagePack`), and in your own assembly. For
 `TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
 type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
 integration. Request it with an `IdSupport*` attribute in that case.
@@ -586,6 +588,67 @@ Limits:
 - The tests run against SQLite. The type of the column, the database type of the parameter and the conversion of widened values are
   covered, the behavior of a specific database driver is not.
 
+### MessagePack
+
+An ID is written and read as its raw value. The bytes equal the bytes of the raw value, and the ID allocates no more than the
+raw value, as a property, a top-level value, a collection element and a dictionary key. The formatter is nested in the ID and attached with
+a `MessagePackFormatter` attribute, so the standard resolver picks it up without any registration (MessagePack-CSharp 2 and 3):
+
+```csharp
+using MessagePack;
+using NetEvolve.Ids;
+
+var bytes = MessagePackSerializer.Serialize(new OrderId(42));
+var id = MessagePackSerializer.Deserialize<OrderId>(bytes);
+
+[Id<int>]
+public partial struct OrderId;
+```
+
+A resolver that does not look up the attribute does not find the formatter. This is the case for the source-generated resolver
+of MessagePack 3 (`[GeneratedMessagePackResolver]`): its generator does not see the formatter or the attribute of another
+generator, and it asks the resolver of the options for the formatter of every ID it meets. `Add{Assembly}IdFormatters`
+returns new options (they are immutable) that know the formatter of every ID and fall back to the resolver you gave. Use it with a
+source-generated resolver, with a composite resolver without the standard ones, and for Native AOT:
+
+```csharp
+using MessagePack;
+using MessagePack.Resolvers;
+using NetEvolve.Ids;
+
+var options = MessagePackSerializerOptions
+    .Standard.WithResolver(CompositeResolver.Create(OrderResolver.Instance, BuiltinResolver.Instance))
+    .AddMyShopIdFormatters();
+var bytes = MessagePackSerializer.Serialize(new Order { Id = new OrderId(42) }, options);
+
+[MessagePackObject]
+public partial class Order
+{
+    [Key(0)]
+    public OrderId Id { get; set; }
+}
+
+[GeneratedMessagePackResolver]
+public partial class OrderResolver { }
+
+[Id<int>]
+public partial struct OrderId;
+```
+
+- Integer IDs use the writer and reader methods of their raw type. A `Guid` ID delegates to the formatter of `Guid` from the
+  resolver of the options, so it writes what a raw `Guid` writes under the same options.
+- MessagePack has no formatter for `ByteAether.Ulid.Ulid`. A raw `Ulid` fails with `FormatterNotRegisteredException` and so does a `Ulid` ID:
+  its formatter delegates to the formatter of `Ulid` from the resolver and adds no storage format of its own. Register a formatter for
+  `Ulid` in your resolver and the IDs use it, with the same bytes as the raw value.
+- A nil is not a valid ID: reading it into a non-nullable ID throws a `MessagePackSerializationException`, for a `string` ID
+  too, where a raw `string` would read `null`. A nullable ID (`OrderId?`) reads a nil as `null`.
+- An ID that has a `[MessagePackFormatter]` attribute of its own gets nothing generated and is left out of
+  `Add{Assembly}IdFormatters`. A nested type named `MessagePackFormatter` that you declare replaces the generated formatter.
+- Tested with MessagePack 2.5.307 and 3.1.12: both find the formatter through the attribute and through `Add{Assembly}IdFormatters`.
+  Native AOT was verified with 3.1.12, its source-generated resolver and `Add{Assembly}IdFormatters`; MessagePack itself reports trim
+  and AOT warnings there, the generated code reports none. AOT with MessagePack 2 was not tested.
+
+
 ### FastEndpoints
 
 FastEndpoints binds a single ID from the route, the query string and the JSON body without any registration. It binds a
@@ -702,7 +765,7 @@ TypeConverter output is in [docs/benchmarks.md](https://github.com/dailydevops/i
 By default the generator creates every integration it detects, except the opt-in TypeConverter
 (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
-attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle` and `IdSupportDapper`.
+attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper` and `IdSupportMessagePack`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:
 
 ```csharp
@@ -728,7 +791,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
 - Tested with projects targeting .NET 10.0 and .NET 11.0
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later) and `Dapper` for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper` and `MessagePack` (2 or 3) for
   their integrations
 
 ## Documentation

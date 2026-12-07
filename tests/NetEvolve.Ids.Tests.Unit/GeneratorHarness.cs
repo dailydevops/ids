@@ -19,6 +19,7 @@ internal static class GeneratorHarness
         ("class JsonSchemaGeneratorSettings", "NJsonSchema"),
         ("class SwaggerGenOptions", "Swashbuckle.AspNetCore.SwaggerGen"),
         ("class TypeHandler<", "Dapper"),
+        ("interface IMessagePackFormatter<", "MessagePack"),
     ];
 
     public static IEnumerable<MetadataReference> EfCoreReferences() =>
