@@ -284,6 +284,9 @@ Measured once on .NET 11 only, with the same environment as above.
 - `ColdRun`: first run on a fresh driver, so every step is computed.
 - `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without IDs.
 - `IncrementalRerunAfterShift`: incremental run after a comment line was inserted above the declarations. Only the position of the declarations changes, so the generation step stays unchanged.
+- `IncrementalRerunAfterFreshUnrelatedEdit`: like `IncrementalRerunAfterUnrelatedEdit`, but every call hands the driver a new compilation, like a keystroke in an IDE.
+
+Every method runs with two reference sets (`References` column): `Runtime` (the 215 trusted platform assemblies of the benchmark process) and `AspNetCore` (the same plus the ASP.NET Core shared framework, 313 references, like an ASP.NET Core and EF Core application). The table below predates this parameter and shows the `Runtime` set only.
 
 | Method                             | Mean     | Error     | StdDev    | Gen0      | Gen1     | Gen2    | Allocated |
 |----------------------------------- |---------:|----------:|----------:|----------:|---------:|--------:|----------:|
