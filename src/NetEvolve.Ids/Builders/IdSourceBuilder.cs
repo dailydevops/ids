@@ -17,10 +17,34 @@ internal static class IdSourceBuilder
         "ulong",
     ];
 
-    internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, BuildStruct(declaration));
+    internal static string Build(IdDeclaration declaration)
+    {
+        var members = BuildMembers(declaration, out var header);
+        var length = header.Length;
+        foreach (var member in members)
+        {
+            length += member.Length + 1;
+        }
 
-    private static string BuildStruct(IdDeclaration declaration)
+        return GeneratedSource.Wrap(declaration, length, (source, prefix) =>
+        {
+            GeneratedSource.AppendIndented(source, prefix, header);
+            var memberPrefix = prefix + "    ";
+            for (var i = 0; i < members.Count; i++)
+            {
+                if (i > 0)
+                {
+                    _ = source.Append('\n');
+                }
+
+                GeneratedSource.AppendIndented(source, memberPrefix, members[i]);
+            }
+
+            _ = source.Append(prefix).Append("}\n");
+        });
+    }
+
+    private static List<string> BuildMembers(IdDeclaration declaration, out string header)
     {
         var name = declaration.Name;
         var type = declaration.BackingType;
@@ -66,13 +90,20 @@ internal static class IdSourceBuilder
         // A private helper must not collide with, or silently reuse, a user member of the same name.
         string Unique(string helperName)
         {
-            while (
-                declared.Any(key =>
-                    key.StartsWith($"M:{helperName}(", StringComparison.Ordinal)
-                    || key.StartsWith($"M:{helperName}`", StringComparison.Ordinal)
-                )
-            )
+            while (true)
             {
+                var plain = "M:" + helperName + "(";
+                var generic = "M:" + helperName + "`";
+                if (
+                    !declared.Any(key =>
+                        key.StartsWith(plain, StringComparison.Ordinal)
+                        || key.StartsWith(generic, StringComparison.Ordinal)
+                    )
+                )
+                {
+                    break;
+                }
+
                 helperName += "_";
             }
 
@@ -106,17 +137,17 @@ internal static class IdSourceBuilder
         _ = Add("N:IsEmpty", $"public bool IsEmpty => {isEmpty};");
         if (type == "global::System.Guid")
         {
-            _ = Add(Key("New"), $"public static {name} New() => new {name}(global::System.Guid.CreateVersion7());");
+            _ = Add("M:New()", $"public static {name} New() => new {name}(global::System.Guid.CreateVersion7());");
         }
         if (declaration.BackingIsUlid)
         {
-            _ = Add(Key("New"), $"public static {name} New() => new {name}(global::ByteAether.Ulid.Ulid.New());");
+            _ = Add("M:New()", $"public static {name} New() => new {name}(global::ByteAether.Ulid.Ulid.New());");
         }
 
-        _ = Add(Key("Equals", "@self"), $"public bool Equals({name} other) => {equals};");
-        _ = Add(Key("CompareTo", "@self"), $"public int CompareTo({name} other) => {compareTo};");
+        _ = Add("M:Equals(@self)", $"public bool Equals({name} other) => {equals};");
+        _ = Add("M:CompareTo(@self)", $"public int CompareTo({name} other) => {compareTo};");
         _ = Add(
-            Key("global::System.IComparable.CompareTo", "object"),
+            "M:global::System.IComparable.CompareTo(object)",
             $$"""
             int global::System.IComparable.CompareTo(object? obj) =>
                 obj is null ? 1
@@ -125,13 +156,13 @@ internal static class IdSourceBuilder
             """
         );
         _ = Add(
-            Key("Equals", "object"),
+            "M:Equals(object)",
             $"public override bool Equals(object? obj) => obj is {name} other && Equals(other);"
         );
-        _ = Add(Key("GetHashCode"), $"public override int GetHashCode() => {hashCode};");
-        _ = Add(Key("ToString"), $"public override string ToString() => {toText};");
+        _ = Add("M:GetHashCode()", $"public override int GetHashCode() => {hashCode};");
+        _ = Add("M:ToString()", $"public override string ToString() => {toText};");
         _ = Add(
-            Key("ToString", "string", Provider),
+            $"M:ToString(string,{Provider})",
             isString
                 ? "public string ToString(string? format, global::System.IFormatProvider? provider) => ToString();"
                 : $"""
@@ -141,7 +172,7 @@ internal static class IdSourceBuilder
         );
         // A string has no span TryFormat of its own: the value is copied (UTF-16) or encoded (UTF-8) directly.
         var needsChars = Add(
-            Key("TryFormat", Chars, "out int", CharsIn, Provider),
+            $"M:TryFormat({Chars},out int,{CharsIn},{Provider})",
             isString
                 ? """
                 public bool TryFormat(
@@ -172,7 +203,7 @@ internal static class IdSourceBuilder
                 """
         );
         var needsBytes = Add(
-            Key("TryFormat", Bytes, "out int", CharsIn, Provider),
+            $"M:TryFormat({Bytes},out int,{CharsIn},{Provider})",
             isString
                 ? """
                 public bool TryFormat(
@@ -238,19 +269,19 @@ internal static class IdSourceBuilder
         }
 
         _ = Add(
-            Key("Parse", "string", Provider),
+            $"M:Parse(string,{Provider})",
             isString
                 ? $"public static {name} Parse(string s, global::System.IFormatProvider? provider) => new {name}(s);"
                 : $"public static {name} Parse(string s, global::System.IFormatProvider? provider) =>\n    new {name}({parse}(s, provider));"
         );
         _ = Add(
-            Key("Parse", CharsIn, Provider),
+            $"M:Parse({CharsIn},{Provider})",
             isString
                 ? $"public static {name} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>\n    new {name}(s.ToString());"
                 : $"public static {name} Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>\n    new {name}({parse}(s, provider));"
         );
         _ = Add(
-            Key("Parse", BytesIn, Provider),
+            $"M:Parse({BytesIn},{Provider})",
             isString
                 ? $$"""
                 public static {{name}} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
@@ -261,7 +292,7 @@ internal static class IdSourceBuilder
                 : $"public static {name} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>\n    new {name}({parse}(utf8Text, provider));"
         );
         _ = Add(
-            Key("TryParse", "string", Provider, "out @self"),
+            $"M:TryParse(string,{Provider},out @self)",
             isString
                 ? """
                 public static bool TryParse(
@@ -277,7 +308,7 @@ internal static class IdSourceBuilder
                 : TryParse(name, tryParse, "[global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s", "s")
         );
         _ = Add(
-            Key("TryParse", CharsIn, Provider, "out @self"),
+            $"M:TryParse({CharsIn},{Provider},out @self)",
             isString
                 ? $$"""
                 public static bool TryParse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider, out {{name}} result)
@@ -289,7 +320,7 @@ internal static class IdSourceBuilder
                 : TryParse(name, tryParse, "global::System.ReadOnlySpan<char> s", "s")
         );
         _ = Add(
-            Key("TryParse", BytesIn, Provider, "out @self"),
+            $"M:TryParse({BytesIn},{Provider},out @self)",
             isString
                 ? $$"""
                 public static bool TryParse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider, out {{name}} result)
@@ -308,72 +339,50 @@ internal static class IdSourceBuilder
         );
 
         // Integers compare directly (branchless-capable) unless the user supplied CompareTo, which the operators must honor.
-        var direct = isInteger && !declared.Contains(Key("CompareTo", "@self"));
+        var direct = isInteger && !declared.Contains("M:CompareTo(@self)");
         var (lhs, rhs) = direct ? ("left._value", "right._value") : ("left.CompareTo(right)", "0");
         _ = Add(
-            Key("op_Equality", "@self", "@self"),
+            "M:op_Equality(@self,@self)",
             $"public static bool operator ==({name} left, {name} right) => left.Equals(right);"
         );
         _ = Add(
-            Key("op_Inequality", "@self", "@self"),
+            "M:op_Inequality(@self,@self)",
             $"public static bool operator !=({name} left, {name} right) => !left.Equals(right);"
         );
         _ = Add(
-            Key("op_LessThan", "@self", "@self"),
+            "M:op_LessThan(@self,@self)",
             $"public static bool operator <({name} left, {name} right) => {lhs} < {rhs};"
         );
         _ = Add(
-            Key("op_LessThanOrEqual", "@self", "@self"),
+            "M:op_LessThanOrEqual(@self,@self)",
             $"public static bool operator <=({name} left, {name} right) => {lhs} <= {rhs};"
         );
         _ = Add(
-            Key("op_GreaterThan", "@self", "@self"),
+            "M:op_GreaterThan(@self,@self)",
             $"public static bool operator >({name} left, {name} right) => {lhs} > {rhs};"
         );
         _ = Add(
-            Key("op_GreaterThanOrEqual", "@self", "@self"),
+            "M:op_GreaterThanOrEqual(@self,@self)",
             $"public static bool operator >=({name} left, {name} right) => {lhs} >= {rhs};"
         );
         _ = Add(
             Key("op_Explicit", type) + ":@self",
             $"public static explicit operator {name}({type} value) => new {name}(value);"
         );
-        _ = Add(
-            Key("op_Explicit", "@self") + ":" + type,
-            $"public static explicit operator {type}({name} id) => id._value;"
-        );
+        _ = Add($"M:op_Explicit(@self):{type}", $"public static explicit operator {type}({name} id) => id._value;");
 
         var formattable =
             $"global::System.IUtf8SpanParsable<{name}>, global::System.IFormattable,\n    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable";
-        var text = new StringBuilder();
-        _ = text.Append(
-                $$"""
-                {{GeneratedSource.GetAccessibility(
-                    declaration.Accessibility
-                )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>,
-                    global::System.IComparable<{{name}}>, global::System.IComparable,
-                    global::System.IParsable<{{name}}>, global::System.ISpanParsable<{{name}}>,
-                    {{formattable}}
-                {
-                """
-            )
-            .Append('\n');
-        for (var i = 0; i < members.Count; i++)
-        {
-            if (i > 0)
+        header = $$"""
+            {{GeneratedSource.GetAccessibility(
+                declaration.Accessibility
+            )}}readonly partial struct {{name}} : global::System.IEquatable<{{name}}>,
+                global::System.IComparable<{{name}}>, global::System.IComparable,
+                global::System.IParsable<{{name}}>, global::System.ISpanParsable<{{name}}>,
+                {{formattable}}
             {
-                _ = text.Append('\n');
-            }
-
-            foreach (var line in members[i].Split('\n'))
-            {
-                _ = text.Append(line.Length == 0 ? line : "    " + line).Append('\n');
-            }
-        }
-
-        _ = text.Append('}');
-
-        return text.ToString();
+            """;
+        return members;
     }
 
     // Matches the signature keys of IdDeclarationFactory: "@self" stands for the declaring type.
