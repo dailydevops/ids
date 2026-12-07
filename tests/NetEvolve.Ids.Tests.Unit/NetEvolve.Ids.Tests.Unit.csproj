@@ -17,6 +17,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <!-- Test-only: the generator itself never depends on it, it detects the type by name. -->
     <PackageReference Include="ByteAether.Ulid" />
+    <PackageReference Include="Refit" />
   </ItemGroup>
   <ItemGroup Label="README samples are compiled against the real OpenAPI integration">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

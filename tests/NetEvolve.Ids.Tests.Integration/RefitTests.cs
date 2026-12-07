@@ -1,0 +1,214 @@
+namespace NetEvolve.Ids.Tests.Integration;
+
+using System.Globalization;
+using ByteAether.Ulid;
+using Refit;
+
+/// <summary>
+/// Refit formats route, query and header parameters through the ID and serializes bodies with System.Text.Json.
+/// The client talks to an in-memory handler that keeps the request.
+/// A query parameter and a query object member of an ID type are not sent: the Refit source generator cannot see the
+/// members that this generator adds to the ID, so it builds no query entry for it. These tests pin that observed behavior.
+/// </summary>
+public class RefitTests
+{
+    private const string GuidText = "7f9619ff-8b86-d011-b42d-00c04fc964ff";
+    private const string UlidText = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+
+    private static readonly RefitIntId IntId = new(42);
+    private static readonly RefitLongId LongId = new(10_000_000_000L);
+    private static readonly RefitGuidId GuidId = new(Guid.Parse(GuidText));
+    private static readonly RefitUlidId UlidId = new(Ulid.Parse(UlidText, CultureInfo.InvariantCulture));
+    private static readonly RefitStringId StringId = new("abc-1");
+
+    private static HttpClient Http(RecordingHandler handler) =>
+        new(handler) { BaseAddress = new Uri("http://localhost") };
+
+    private static async Task AssertSentAsync<TApi>(
+        Func<TApi, Task> call,
+        Func<RecordingHandler, string?> observe,
+        string expected
+    )
+        where TApi : class
+    {
+        using var handler = new RecordingHandler();
+        using var http = Http(handler);
+        await call(RestService.For<TApi>(http));
+        _ = await Assert.That(observe(handler)).IsEqualTo(expected);
+    }
+
+    private static string? PathAndQuery(RecordingHandler handler) => handler.Request?.RequestUri?.PathAndQuery;
+
+    private static string? Header(RecordingHandler handler) =>
+        handler.Request?.Headers.GetValues("X-Item-Id").SingleOrDefault();
+
+    [Test]
+    public async Task RouteParameter_IsFormattedAsRawValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitIntApi>(a => a.RouteAsync(IntId), PathAndQuery, "/items/42");
+        await AssertSentAsync<IRefitLongApi>(a => a.RouteAsync(LongId), PathAndQuery, "/items/10000000000");
+        await AssertSentAsync<IRefitGuidApi>(a => a.RouteAsync(GuidId), PathAndQuery, $"/items/{GuidText}");
+        await AssertSentAsync<IRefitUlidApi>(a => a.RouteAsync(UlidId), PathAndQuery, $"/items/{UlidText}");
+        await AssertSentAsync<IRefitStringApi>(a => a.RouteAsync(StringId), PathAndQuery, "/items/abc-1");
+    }
+
+    [Test]
+    public async Task QueryParameter_IsNotSent(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitIntApi>(a => a.QueryAsync(IntId), PathAndQuery, "/items");
+        await AssertSentAsync<IRefitLongApi>(a => a.QueryAsync(LongId), PathAndQuery, "/items");
+        await AssertSentAsync<IRefitGuidApi>(a => a.QueryAsync(GuidId), PathAndQuery, "/items");
+        await AssertSentAsync<IRefitUlidApi>(a => a.QueryAsync(UlidId), PathAndQuery, "/items");
+        await AssertSentAsync<IRefitStringApi>(a => a.QueryAsync(StringId), PathAndQuery, "/items");
+    }
+
+    [Test]
+    public async Task QueryParameter_WithFormat_IsNotSent(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitGuidApi>(a => a.QueryWithFormatAsync(GuidId), PathAndQuery, "/items");
+    }
+
+    [Test]
+    public async Task QueryParameter_WithFormat_OnStringId_IsNotSent(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitStringApi>(a => a.QueryWithFormatAsync(StringId), PathAndQuery, "/items");
+    }
+
+    [Test]
+    public async Task HeaderValue_IsFormattedAsRawValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitIntApi>(a => a.HeaderAsync(IntId), Header, "42");
+        await AssertSentAsync<IRefitLongApi>(a => a.HeaderAsync(LongId), Header, "10000000000");
+        await AssertSentAsync<IRefitGuidApi>(a => a.HeaderAsync(GuidId), Header, GuidText);
+        await AssertSentAsync<IRefitUlidApi>(a => a.HeaderAsync(UlidId), Header, UlidText);
+        await AssertSentAsync<IRefitStringApi>(a => a.HeaderAsync(StringId), Header, "abc-1");
+    }
+
+    [Test]
+    public async Task QueryCollection_Multi_RepeatsTheKey(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitIntApi>(
+            a => a.MultiAsync([IntId, new RefitIntId(43)]),
+            PathAndQuery,
+            "/items?ids=42&ids=43"
+        );
+        await AssertSentAsync<IRefitLongApi>(
+            a => a.MultiAsync([LongId, new RefitLongId(1)]),
+            PathAndQuery,
+            "/items?ids=10000000000&ids=1"
+        );
+        await AssertSentAsync<IRefitGuidApi>(
+            a => a.MultiAsync([GuidId, new RefitGuidId(Guid.Empty)]),
+            PathAndQuery,
+            $"/items?ids={GuidText}&ids={Guid.Empty}"
+        );
+        await AssertSentAsync<IRefitUlidApi>(
+            a => a.MultiAsync([UlidId, new RefitUlidId(Ulid.Empty)]),
+            PathAndQuery,
+            $"/items?ids={UlidText}&ids={Ulid.Empty}"
+        );
+        await AssertSentAsync<IRefitStringApi>(
+            a => a.MultiAsync([StringId, new RefitStringId("def")]),
+            PathAndQuery,
+            "/items?ids=abc-1&ids=def"
+        );
+    }
+
+    [Test]
+    public async Task QueryCollection_Csv_JoinsTheValues(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitIntApi>(
+            a => a.CsvAsync([IntId, new RefitIntId(43)]),
+            PathAndQuery,
+            "/items?ids=42%2C43"
+        );
+        await AssertSentAsync<IRefitLongApi>(
+            a => a.CsvAsync([LongId, new RefitLongId(1)]),
+            PathAndQuery,
+            "/items?ids=10000000000%2C1"
+        );
+        await AssertSentAsync<IRefitGuidApi>(
+            a => a.CsvAsync([GuidId, new RefitGuidId(Guid.Empty)]),
+            PathAndQuery,
+            $"/items?ids={GuidText}%2C{Guid.Empty}"
+        );
+        await AssertSentAsync<IRefitUlidApi>(
+            a => a.CsvAsync([UlidId, new RefitUlidId(Ulid.Empty)]),
+            PathAndQuery,
+            $"/items?ids={UlidText}%2C{Ulid.Empty}"
+        );
+        await AssertSentAsync<IRefitStringApi>(
+            a => a.CsvAsync([StringId, new RefitStringId("def")]),
+            PathAndQuery,
+            "/items?ids=abc-1%2Cdef"
+        );
+    }
+
+    [Test]
+    public async Task QueryObject_IdProperty_IsNotSent(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitIntApi>(
+            a => a.QueryObjectAsync(new RefitQuery<RefitIntId> { Id = IntId, Name = "n" }),
+            PathAndQuery,
+            "/items?Name=n"
+        );
+        await AssertSentAsync<IRefitLongApi>(
+            a => a.QueryObjectAsync(new RefitQuery<RefitLongId> { Id = LongId, Name = "n" }),
+            PathAndQuery,
+            "/items?Name=n"
+        );
+        await AssertSentAsync<IRefitGuidApi>(
+            a => a.QueryObjectAsync(new RefitQuery<RefitGuidId> { Id = GuidId, Name = "n" }),
+            PathAndQuery,
+            "/items?Name=n"
+        );
+        await AssertSentAsync<IRefitUlidApi>(
+            a => a.QueryObjectAsync(new RefitQuery<RefitUlidId> { Id = UlidId, Name = "n" }),
+            PathAndQuery,
+            "/items?Name=n"
+        );
+        await AssertSentAsync<IRefitStringApi>(
+            a => a.QueryObjectAsync(new RefitQuery<RefitStringId> { Id = StringId, Name = "n" }),
+            PathAndQuery,
+            "/items?Name=n"
+        );
+    }
+
+    [Test]
+    public async Task Body_IsWrittenAndReadAsRawValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertBodyAsync(IntId, "42", (h, b) => RestService.For<IRefitIntApi>(h).BodyAsync(b));
+        await AssertBodyAsync(LongId, "10000000000", (h, b) => RestService.For<IRefitLongApi>(h).BodyAsync(b));
+        await AssertBodyAsync(GuidId, $"\"{GuidText}\"", (h, b) => RestService.For<IRefitGuidApi>(h).BodyAsync(b));
+        await AssertBodyAsync(UlidId, $"\"{UlidText}\"", (h, b) => RestService.For<IRefitUlidApi>(h).BodyAsync(b));
+        await AssertBodyAsync(StringId, "\"abc-1\"", (h, b) => RestService.For<IRefitStringApi>(h).BodyAsync(b));
+    }
+
+    // The request carries the raw JSON value, and the same JSON read back yields equal IDs.
+    private static async Task AssertBodyAsync<TId>(
+        TId id,
+        string json,
+        Func<HttpClient, RefitBody<TId>, Task<RefitBody<TId>>> send
+    )
+        where TId : struct
+    {
+        var payload = $$"""{"id":{{json}},"ids":[{{json}}],"name":"n"}""";
+        using var handler = new RecordingHandler(payload);
+        using var http = Http(handler);
+
+        var response = await send(http, new RefitBody<TId>(id, [id], "n"));
+
+        _ = await Assert.That(handler.RequestBody).IsEqualTo(payload);
+        _ = await Assert.That(response.Id).IsEqualTo(id);
+        _ = await Assert.That(response.Ids).IsEquivalentTo([id]);
+    }
+}
