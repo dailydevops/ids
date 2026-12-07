@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
-using NetEvolve.Ids.Tests.Integration.Domain;
+using NetEvolve.Ids.Xample.Domain;
 
 /// <summary>
 /// The OpenAPI schemas of IDs of a project that does not reference OpenAPI: the document of the API project describes them

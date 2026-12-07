@@ -163,7 +163,7 @@ public class ForeignIdPipelineTests
     }
 
     [Test]
-    public async Task Model_OfAForeignId_HoldsNoRoslynReferencesAndIsEqualByValue(CancellationToken cancellationToken)
+    public async Task Model_OfAForeignId_IsEqualByValueAndCarriesNoLocation(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var (driver, _) = Start(cancellationToken);

@@ -132,9 +132,9 @@ internal static class GeneratedSource
             ? "global::" + ForeignNamespace + "." + GetHolderName(declaration)
             : GetTypeName(declaration);
 
-    // One class per foreign ID; the dotted path of the ID makes the name unique.
+    // One class per foreign ID; the dotted path of the ID makes the name unique. An underscore of the path is doubled, so A.B_C and A_B.C stay apart.
     private static string GetHolderName(IdDeclaration declaration) =>
-        GetQualifiedName(declaration).Replace('.', '_').ToString();
+        GetQualifiedName(declaration).Replace("_", "__").Replace('.', '_').ToString();
 
     private static StringBuilder GetQualifiedName(IdDeclaration declaration)
     {

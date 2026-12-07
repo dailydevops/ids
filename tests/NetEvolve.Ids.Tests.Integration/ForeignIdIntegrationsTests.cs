@@ -7,7 +7,7 @@ using Dapper;
 using MessagePack;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
-using NetEvolve.Ids.Tests.Integration.Domain;
+using NetEvolve.Ids.Xample.Domain;
 using NJsonSchema;
 using NJsonSchema.Generation;
 using NJsonSchema.NewtonsoftJson.Generation;
@@ -104,6 +104,15 @@ public class ForeignIdIntegrationsTests
         _ = await Assert.That(OrleansSerializers.Back(services, new ForeignCodeId("alpha")).Value).IsEqualTo("alpha");
         _ = await Assert.That(OrleansSerializers.Copy(services, new ForeignOrderId(5)).Value).IsEqualTo(5);
     }
+
+    [Test]
+    public async Task Orleans_ManifestHoldsSerializersAsASet() =>
+        // The declaring and the requesting assembly each register a codec they share, so the manifest must hold it once.
+        await Assert
+            .That(
+                typeof(Orleans.Serialization.Configuration.TypeManifestOptions).GetProperty("Serializers")!.PropertyType
+            )
+            .IsEqualTo(typeof(HashSet<Type>));
 
     [Test]
     public async Task Serilog_DestructuresTheForeignIdsAsTheRawValue()

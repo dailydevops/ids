@@ -3,7 +3,7 @@ namespace NetEvolve.Ids.Tests.Integration;
 using ByteAether.Ulid;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using NetEvolve.Ids.Tests.Integration.Domain;
+using NetEvolve.Ids.Xample.Domain;
 
 /// <summary>
 /// The EF Core integration for IDs of a project that does not reference EF Core: the model maps them like the raw value, and

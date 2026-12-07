@@ -1,5 +1,5 @@
 using NetEvolve.Ids;
-using NetEvolve.Ids.Tests.Integration.Domain;
+using NetEvolve.Ids.Xample.Domain;
 
 // The domain project references none of the integration libraries. This project does, and requests the integrations for the
 // IDs of the domain project.

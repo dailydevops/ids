@@ -1018,8 +1018,14 @@ Rules and limits:
   the generated code uses: a plain, non-generic struct with a public constructor and `Value` of the backing type and the
   explicit conversions to and from it. Generated code uses only these public members, so it stays NativeAOT compatible.
 - There is no attribute that covers all IDs of an assembly, and the generator does not scan referenced assemblies: every ID is named.
-- TypeConverter and Newtonsoft.Json cannot be requested for an ID of another project. They work through an attribute on the
-  ID itself (`[TypeConverter]`, `[JsonConverter]`), which only the declaring project can attach. Request them there.
+- TypeConverter and Newtonsoft.Json cannot be requested for an ID of another project. The TypeConverter and the Newtonsoft.Json
+  converter work through an attribute on the ID itself (`[TypeConverter]`, `[JsonConverter]`), which only the declaring project
+  can attach, so request them there. (A Newtonsoft.Json converter could be registered in the settings instead, but the generator has
+  no registration helper for it, so there is nothing to feed an ID of another project into.)
+- The IDs of the declaring project carry the `[MessagePackFormatter]` and `[JsonConverter]` attributes only if that project
+  generated them. The requesting project adds no attribute: a request for MessagePack, and for System.Text.Json when the
+  declaring project does not generate the converter itself, works through the options returned by `Add{Assembly}IdFormatters` and
+  `Add{Assembly}IdConverters`. `MessagePackSerializer.Serialize(id)` with the default options does not find the formatter.
 - If the declaring project generates an integration itself (its project references the library, or System.Text.Json, which is part of the
   shared framework), the requesting project uses that nested type in its registration and emits no second one.
   Calling the registration methods of both projects registers the same type twice, which is harmless.

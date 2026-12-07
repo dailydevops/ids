@@ -131,6 +131,72 @@ public class ForeignIdGenerationTests
     }
 
     [Test]
+    public async Task EfCore_BothProjectsRegisterTheIntegration_MapTheIdOnceWithTheConverterOfTheDeclaringProject(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var domainName = "Domain" + Guid.NewGuid().ToString("N");
+        var infra = "Infra" + Guid.NewGuid().ToString("N");
+        // The declaring project references EF Core and generates the converter and its own registration. The registration
+        // methods are internal, so the requesting project sees them through InternalsVisibleTo and calls both.
+        var domainImage = GeneratorHarness.EmitDomain(
+            domainName,
+            $"using NetEvolve.Ids;\n[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"{infra}\")]\nnamespace Domain {{ [Id<int>] public partial struct OrderId; }}",
+            GeneratorHarness.EfCoreReferences(),
+            cancellationToken
+        );
+        var domainAssembly = Assembly.Load(domainImage);
+        Assembly? Resolve(object? sender, ResolveEventArgs args) =>
+            args.Name == domainAssembly.FullName ? domainAssembly : null;
+        AppDomain.CurrentDomain.AssemblyResolve += Resolve;
+        try
+        {
+            var compilation = GeneratorHarness.CreateCompilation(
+                infra,
+                $$"""
+                using Microsoft.EntityFrameworkCore;
+                using NetEvolve.Ids;
+                [assembly: IdSupportEntityFramework<Domain.OrderId>]
+                namespace Infra
+                {
+                    public class Order { public Domain.OrderId Id { get; set; } }
+                    public class Ctx : DbContext
+                    {
+                        protected override void OnConfiguring(DbContextOptionsBuilder options) =>
+                            options.UseSqlite("Data Source=:memory:");
+                        protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>
+                            builder.Configure{{domainName}}Ids().Configure{{infra}}Ids();
+                        protected override void OnModelCreating(ModelBuilder builder) =>
+                            builder.Entity<Order>().Property(o => o.Id).ValueGeneratedNever();
+                    }
+                }
+                """,
+                [.. GeneratorHarness.EfCoreReferences(), MetadataReference.CreateFromImage(domainImage)],
+                cancellationToken
+            );
+            var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+            var assembly = GeneratorHarness.Load(updated);
+            using var context = (DbContext)
+                Activator.CreateInstance(assembly.GetType("Infra.Ctx", throwOnError: true)!)!;
+
+            var property = context
+                .Model.FindEntityType(assembly.GetType("Infra.Order", throwOnError: true)!)!
+                .FindProperty("Id")!;
+
+            _ = await Assert
+                .That(property.GetValueConverter()!.GetType())
+                .IsEqualTo(domainAssembly.GetType("Domain.OrderId+EfCoreValueConverter"));
+            _ = await Assert.That(property.GetColumnType()).IsEqualTo("INTEGER");
+            _ = await Assert.That(HasForeignSource(driver.GetRunResult().Results.Single())).IsFalse();
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.AssemblyResolve -= Resolve;
+        }
+    }
+
+    [Test]
     [Arguments(
         "IdSupportDapper",
         DapperReferences.Current,
@@ -383,6 +449,10 @@ public class ForeignIdGenerationTests
 
         // The generic request names one foreign ID. It must not act as the assembly-wide request of the local IDs.
         _ = await Assert.That(result.GeneratedSources.Any(s => s.HintName == "LocalId.EfCore.g.cs")).IsFalse();
+        // A request for a foreign ID does not depend on the automatic generation.
+        _ = await Assert
+            .That(result.GeneratedSources.Any(s => s.HintName == "Domain.OrderId.Foreign.EfCore.g.cs"))
+            .IsTrue();
         _ = await Assert.That(result.Diagnostics).IsEmpty();
     }
 

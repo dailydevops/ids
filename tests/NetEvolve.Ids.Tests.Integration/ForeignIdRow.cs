@@ -1,6 +1,6 @@
 namespace NetEvolve.Ids.Tests.Integration;
 
-using NetEvolve.Ids.Tests.Integration.Domain;
+using NetEvolve.Ids.Xample.Domain;
 
 /// <summary>An entity of IDs declared in the domain project.</summary>
 internal sealed class ForeignIdRow

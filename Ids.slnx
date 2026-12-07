@@ -33,7 +33,7 @@
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests/Directory.Build.props" />
-    <Project Path="tests/NetEvolve.Ids.Tests.Integration.Domain/NetEvolve.Ids.Tests.Integration.Domain.csproj" />
+    <Project Path="tests/NetEvolve.Ids.Xample.Domain/NetEvolve.Ids.Xample.Domain.csproj" />
     <Project Path="tests/NetEvolve.Ids.Tests.Integration/NetEvolve.Ids.Tests.Integration.csproj" />
     <Project Path="tests/NetEvolve.Ids.Tests.Unit/NetEvolve.Ids.Tests.Unit.csproj" />
   </Folder>

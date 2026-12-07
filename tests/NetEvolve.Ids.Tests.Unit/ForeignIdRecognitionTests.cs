@@ -61,6 +61,31 @@ public class ForeignIdRecognitionTests
     }
 
     [Test]
+    public async Task Create_NamesWithUnderscores_GetDistinctHolders(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var first = Recognize(
+            "using NetEvolve.Ids;\nnamespace A.B_C { [Id<int>] public partial struct X; }",
+            "A.B_C.X",
+            [],
+            "Infra",
+            cancellationToken
+        )!;
+        var second = Recognize(
+            "using NetEvolve.Ids;\nnamespace A_B.C { [Id<int>] public partial struct X; }",
+            "A_B.C.X",
+            [],
+            "Infra",
+            cancellationToken
+        )!;
+
+        _ = await Assert
+            .That(GeneratedSource.GetOwnerName(first, Integrations.Dapper))
+            .IsNotEqualTo(GeneratedSource.GetOwnerName(second, Integrations.Dapper));
+    }
+
+    [Test]
     public async Task Create_UlidId_IsRecognizedWithItsBackingType(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

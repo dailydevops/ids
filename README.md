@@ -32,7 +32,7 @@ The solution consists of one package, its tests and its benchmarks:
 
 - **NetEvolve.Ids.Tests.Unit** - Generator snapshots, analyzer rules, size and allocation checks, README samples
 - **NetEvolve.Ids.Tests.Integration** - EF Core providers in containers, ASP.NET Core and NativeAOT
-- **NetEvolve.Ids.Tests.Integration.Domain** - IDs of a domain project without any integration library, requested by the integration tests
+- **NetEvolve.Ids.Xample.Domain** - IDs of a domain project without any integration library, requested by the integration tests
 
 ### Benchmarks
 
@@ -125,7 +125,7 @@ src/                   # Production code
 tests/                 # Test projects
 ├── NetEvolve.Ids.Tests.Unit/
 ├── NetEvolve.Ids.Tests.Integration/
-└── NetEvolve.Ids.Tests.Integration.Domain/
+└── NetEvolve.Ids.Xample.Domain/
 
 benchmarks/            # BenchmarkDotNet project
 docs/                  # Analyzer rules and benchmark results

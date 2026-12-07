@@ -3,6 +3,9 @@
        integration library. The IDs get the integrations in the projects that request them. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>
+    <!-- Without a documentation file, CS1591 does not ask for comments on the members the generator emits. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- A sample project by name (Xample): not a test project for dotnet test, not packable. -->
   </PropertyGroup>
   <ItemGroup>
     <!-- The test packages and analyzers of the test projects have no use in a plain library. -->
