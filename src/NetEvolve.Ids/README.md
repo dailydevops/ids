@@ -16,6 +16,7 @@ component only and adds no runtime dependency to the consuming project.
 - System.Text.Json - IDs are written and read as their raw value
 - TypeConverter - model binding and configuration binding work out of the box
 - OpenAPI - an ID has the schema of its raw type
+- Marten - an ID works as document identity without registration
 - Analyzer - declaration mistakes are reported at compile time
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
 
@@ -490,6 +491,40 @@ var ids = JsonSerializer.Deserialize<List<LineId>>("[\"1\",\"2\"]", options);
 
 [Id<int>]
 public partial struct LineId;
+```
+
+### Marten
+
+Marten needs no integration and no registration. A generated ID is a public struct with a public constructor that takes
+the raw value and a public `Value` getter, which is the shape Marten accepts as document identity for `int`, `long`,
+`Guid` and `string` IDs, and the second public property `IsEmpty` does not disturb it. The integration tests store,
+load by ID and query by ID against PostgreSQL in a container for all four backing types. Marten assigns an unset
+identity the same way as for the raw type: `int` and `long` IDs through HiLo, `Guid` IDs as a new `Guid`. A `string`
+ID is never assigned, so set it before you store the document. The ID and the document must be public:
+
+```cs
+using Marten;
+using NetEvolve.Ids;
+
+using var store = DocumentStore.For("Host=localhost;Database=shop;Username=shop;Password=<password>");
+await using var session = store.LightweightSession();
+
+var order = new Order { Name = "first" };
+session.Store(order); // order.Id is assigned by Marten
+await session.SaveChangesAsync();
+
+var loaded = await session.LoadAsync<Order>(order.Id);
+var found = await session.Query<Order>().SingleAsync(x => x.Id == order.Id);
+
+[Id<int>]
+public readonly partial struct OrderId;
+
+public sealed class Order
+{
+    public OrderId Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+}
 ```
 
 ## Configuration
