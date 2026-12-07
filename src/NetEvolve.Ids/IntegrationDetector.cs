@@ -12,25 +12,36 @@ internal static class IntegrationDetector
     private static readonly (
         Integrations Integration,
         string MetadataName,
-        string[] HomeAssemblies
+        string[] HomeAssemblies,
+        Func<INamedTypeSymbol, bool>? Accept
     )[] _wellKnownTypes =
     [
         (
             Integrations.EntityFramework,
             "Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter",
-            ["Microsoft.EntityFrameworkCore"]
+            ["Microsoft.EntityFrameworkCore"],
+            null
         ),
-        (Integrations.SystemTextJson, "System.Text.Json.Serialization.JsonConverter`1", ["System.Text.Json"]),
+        (Integrations.SystemTextJson, "System.Text.Json.Serialization.JsonConverter`1", ["System.Text.Json"], null),
         // The reference assemblies of netstandard2.0 and the .NET Framework define TypeConverter in other assemblies.
         (
             Integrations.TypeConverter,
             "System.ComponentModel.TypeConverter",
-            ["System.ComponentModel.TypeConverter", "netstandard", "System"]
+            ["System.ComponentModel.TypeConverter", "netstandard", "System"],
+            null
         ),
         // Only Microsoft.AspNetCore.OpenApi is supported; the Microsoft.OpenApi library alone also ships with other stacks.
-        (Integrations.OpenApi, "Microsoft.AspNetCore.OpenApi.OpenApiOptions", ["Microsoft.AspNetCore.OpenApi"]),
+        (Integrations.OpenApi, "Microsoft.AspNetCore.OpenApi.OpenApiOptions", ["Microsoft.AspNetCore.OpenApi"], null),
         // NJsonSchema is the schema generator of NSwag and of FastEndpoints.Swagger.
-        (Integrations.NSwag, "NJsonSchema.Generation.JsonSchemaGeneratorSettings", ["NJsonSchema"]),
+        (Integrations.NSwag, "NJsonSchema.Generation.JsonSchemaGeneratorSettings", ["NJsonSchema"], null),
+        // Swashbuckle.AspNetCore 10 and later (Microsoft.OpenApi 2 and later). The type of the options exists in older versions as well,
+        // so the class with the MapType extensions has to offer the overload for the schema type of Microsoft.OpenApi 2.
+        (
+            Integrations.Swashbuckle,
+            "Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions",
+            ["Swashbuckle.AspNetCore.SwaggerGen"],
+            HasMapTypeForOpenApi2
+        ),
     ];
 
     internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)
@@ -41,12 +52,12 @@ internal static class IntegrationDetector
         // One pass over the references, comparing names only.
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
         {
-            foreach (var (integration, metadataName, homeAssemblies) in _wellKnownTypes)
+            foreach (var (integration, metadataName, homeAssemblies, accept) in _wellKnownTypes)
             {
                 if (
                     !detected.HasFlag(integration)
                     && Array.IndexOf(homeAssemblies, assembly.Name) >= 0
-                    && assembly.GetTypeByMetadataName(metadataName) is not null
+                    && IsMatch(assembly.GetTypeByMetadataName(metadataName), accept)
                 )
                 {
                     detected |= integration;
@@ -54,9 +65,12 @@ internal static class IntegrationDetector
             }
         }
 
-        foreach (var (integration, metadataName, _) in _wellKnownTypes)
+        foreach (var (integration, metadataName, _, accept) in _wellKnownTypes)
         {
-            if (!detected.HasFlag(integration) && compilation.Assembly.GetTypeByMetadataName(metadataName) is not null)
+            if (
+                !detected.HasFlag(integration)
+                && IsMatch(compilation.Assembly.GetTypeByMetadataName(metadataName), accept)
+            )
             {
                 detected |= integration;
             }
@@ -69,6 +83,29 @@ internal static class IntegrationDetector
                 IdDeclarationFactory.GetExplicitIntegrations(compilation.Assembly, cancellationToken)
             )
         );
+    }
+
+    private static bool IsMatch(INamedTypeSymbol? type, Func<INamedTypeSymbol, bool>? accept) =>
+        type is not null && (accept is null || accept(type));
+
+    // MapType<T>(this SwaggerGenOptions, Func<IOpenApiSchema>) exists since Microsoft.OpenApi 2. The overloads of the older
+    // versions take a Func of Microsoft.OpenApi.Models.OpenApiSchema, and the code this generator emits does not compile against them.
+    private static bool HasMapTypeForOpenApi2(INamedTypeSymbol type)
+    {
+        foreach (var member in type.GetMembers("MapType"))
+        {
+            if (
+                member is IMethodSymbol { IsGenericMethod: true, Parameters.Length: 2 } method
+                && method.Parameters[1].Type is INamedTypeSymbol { Name: "Func", TypeArguments.Length: 1 } factory
+                && factory.TypeArguments[0] is { Name: "IOpenApiSchema" } schema
+                && schema.ContainingNamespace?.ToDisplayString() == "Microsoft.OpenApi"
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Enabled unless the assembly explicitly turns it off.
