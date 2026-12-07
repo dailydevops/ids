@@ -130,6 +130,12 @@ The generator detects the integrations of your project and generates the matchin
 | TypeConverter | `System.ComponentModel.TypeConverter` (part of the shared framework) | a nested `TypeConverter` |
 | OpenAPI | `Microsoft.AspNetCore.OpenApi` | `Add{Assembly}IdSchemas` |
 
+The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
+`System.Text.Json`, `System.ComponentModel.TypeConverter` and `Microsoft.AspNetCore.OpenApi`), and in your own assembly. For
+`TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
+type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
+integration. Request it with an `IdSupport*` attribute in that case.
+
 `{Assembly}` is the assembly name without dots and other special characters, so `MyShop.Data` yields
 `ConfigureMyShopDataIds`. The samples below belong to an assembly named `MyShop`.
 

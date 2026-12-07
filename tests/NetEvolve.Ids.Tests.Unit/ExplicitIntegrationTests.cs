@@ -432,9 +432,7 @@ public class ExplicitIntegrationTests
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var references = referenceSources.Select(r =>
-            GeneratorHarness.CreateCompilation(Guid.NewGuid().ToString("N"), r).ToMetadataReference()
-        );
+        var references = referenceSources.Select(r => GeneratorHarness.CreateReference(r));
         var compilation = GeneratorHarness.CreateCompilation(
             "Consumer",
             source.StartsWith("using", StringComparison.Ordinal) ? source : "using NetEvolve.Ids;\n" + source,

@@ -327,6 +327,11 @@ Measured once on .NET 11 only, with the same environment as above.
 - `ColdRun`: first run on a fresh driver, so every step is computed.
 - `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without IDs.
 - `IncrementalRerunAfterShift`: incremental run after a comment line was inserted above the declarations. Only the position of the declarations changes, so the generation step stays unchanged.
+- `IncrementalRerunAfterFreshUnrelatedEdit`: like `IncrementalRerunAfterUnrelatedEdit`, but every call hands the driver a new compilation, like a keystroke in an IDE.
+
+Every method runs with two reference sets (`References` column): `Runtime` (the 215 trusted platform assemblies of the benchmark process) and `AspNetCore` (the same plus the ASP.NET Core shared framework, 347 references, like an ASP.NET Core and EF Core application). The table below predates this parameter and shows the `Runtime` set only.
+
+The integrations are detected by looking each type up in its home assembly, found by name among the references, instead of searching every reference. Measured against the lookup over all references (three interleaved runs each, means), the incremental runs are 4.6-9.3 % faster (about 0.1-0.2 ms), the cold run is unchanged within the noise (-1.3 to -3.8 %), and the allocation changes by less than 0.5 %. The pull request of the change lists the full table.
 
 | Method                             | Mean     | Error     | StdDev    | Gen0      | Gen1     | Gen2    | Allocated |
 |----------------------------------- |---------:|----------:|----------:|----------:|---------:|--------:|----------:|
