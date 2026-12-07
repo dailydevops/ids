@@ -17,12 +17,39 @@ namespace NetEvolve.Ids
                 throw new global::System.ArgumentNullException(nameof(configuration));
             }
 
-            var logger = configuration.ByTransforming<global::GlobalId>(static id => id.Value);
-            logger = logger.Destructure.ByTransforming<global::Shop.CustomerId>(static id => id.Value);
-            logger = logger.Destructure.ByTransforming<global::Shop.OrderId>(static id => id.Value);
-            logger = logger.Destructure.ByTransforming<global::Shop.Outer.LineId>(static id => id.Value);
-
-            return logger;
+            return configuration.With(new IdDestructuringPolicy());
         }
+
+        // One policy for all IDs: a value is looked up by its type,, and projected to its raw value.
+        private sealed class IdDestructuringPolicy : global::Serilog.Core.IDestructuringPolicy
+        {
+            // Serilog marks result with NotNullWhen(true); the attribute does not exist on every target framework.
+#pragma warning disable CS8767
+            public bool TryDestructure(
+                object value,
+                global::Serilog.Core.ILogEventPropertyValueFactory propertyValueFactory,
+                out global::Serilog.Events.LogEventPropertyValue? result
+            )
+            {
+                if (_projections.TryGetValue(value.GetType(), out var projection))
+                {
+                    result = propertyValueFactory.CreatePropertyValue(projection(value), destructureObjects: true);
+                    return true;
+                }
+
+                result = null;
+                return false;
+            }
+#pragma warning restore CS8767
+        }
+
+        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<object, object?>> _projections = new()
+        {
+            [typeof(global::GlobalId)] = static id => ((global::GlobalId)id).Value,
+            [typeof(global::Shop.CustomerId)] = static id => ((global::Shop.CustomerId)id).Value,
+            [typeof(global::Shop.OrderId)] = static id => ((global::Shop.OrderId)id).Value,
+            [typeof(global::Shop.Outer.LineId)] = static id => ((global::Shop.Outer.LineId)id).Value,
+        };
+
     }
 }
