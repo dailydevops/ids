@@ -17,6 +17,7 @@ public class SerilogBenchmarks
 #pragma warning restore CA1515
 {
     private const string Probe = """
+        using NetEvolve.Ids;
         public sealed class Plain { public int Count { get; set; } = 3; public string Name { get; set; } = "alpha"; }
         public sealed class Order
         {
