@@ -150,7 +150,7 @@ public partial class ReadmeTests
             .Split(Path.PathSeparator)
             .Any(path => Path.GetFileName(path) == fileName);
 
-    // Everything the test host itself loads: the framework, Entity Framework Core, ASP.NET Core OpenAPI, NSwag, Swashbuckle (net11.0 only), Dapper (net10.0 only) and Ulid.
+    // Everything the test host itself loads: the framework, Entity Framework Core, ASP.NET Core OpenAPI, NSwag, Swashbuckle (net11.0 only), Dapper (net10.0 only), Serilog and Ulid.
     private static IEnumerable<MetadataReference> GetAllReferences() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)

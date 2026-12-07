@@ -156,5 +156,6 @@ internal sealed class IdGenerator : IIncrementalGenerator
         JsonSchemaSourceBuilder.Register(context, resolvedModels);
         MessagePackFormatterSourceBuilder.Register(context, resolvedModels);
         OrleansCodecSourceBuilder.Register(context, resolvedModels);
+        SerilogDestructuringSourceBuilder.Register(context, resolvedModels);
     }
 }

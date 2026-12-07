@@ -155,6 +155,7 @@ internal static class IdDeclarationFactory
             "IdSupportMessagePackAttribute" => Integrations.MessagePack,
             "IdSupportOrleansAttribute" => Integrations.Orleans,
             "IdSupportNewtonsoftJsonAttribute" => Integrations.NewtonsoftJson,
+            "IdSupportSerilogAttribute" => Integrations.Serilog,
             _ => Integrations.None,
         };
         return integration != Integrations.None && type.ContainingNamespace?.ToDisplayString() == "NetEvolve.Ids";
