@@ -112,9 +112,10 @@ public class SystemTextJsonConverterTests
 
         var bytes = (long[])probe.GetMethod("Allocations")!.Invoke(null, null)!;
 
-        // [id write, raw write, id read, raw read]
+        // [id write, raw write, id read, raw read, id read of a quoted value, raw read of a quoted value]
         _ = await Assert.That(bytes[0]).IsLessThanOrEqualTo(bytes[1]);
         _ = await Assert.That(bytes[2]).IsLessThanOrEqualTo(bytes[3]);
+        _ = await Assert.That(bytes[4]).IsLessThanOrEqualTo(bytes[5]);
     }
 
     [Test]
@@ -132,6 +133,7 @@ public class SystemTextJsonConverterTests
         var assembly = Load(
             $$"""
             using System;
+            using System.Buffers;
             using System.Linq;
             using System.Collections.Generic;
             using System.Text.Json;
@@ -147,13 +149,49 @@ public class SystemTextJsonConverterTests
                     // The outcome of the raw value and of the ID for the same input, [raw, id].
                     public static string[][] Outcomes() =>
                     [
-                        ..new[] { "\"7\"", "\"x\"", "\" 7\"", "\"+7\"", "\"7.0\"", "\"\"", "7" }.SelectMany(json => new[]
+                        ..new[]
+                        {
+                            "\"7\"", "\"x\"", "\" 7\"", "\"7 \"", "\"+7\"", "\"-7\"", "\"7.0\"", "\"\"", "7",
+                            "\"\\u0037\"", "\"1\\u0030\"", "\"\\u00207\"", "\"7\\u0020\"", "\"\\u002b7\"", "\"\\u0078\"",
+                            "\"99999999999999999999\"", "\"-99999999999999999999\"", "\"\u0667\"", "\"0x7\"", "\"1,0\"", "\"7\\n\"",
+                        }.SelectMany(json => new[]
                         {
                             new[] { Run<{{backing}}>(json, Strings), Run<OrderId>(json, Strings) },
                             new[] { Run<{{backing}}>(json, null), Run<OrderId>(json, null) },
                         }),
                         new[] { Run<List<{{backing}}>>("[\"7\",\"8\"]", Strings), Run<List<OrderId>>("[\"7\",\"8\"]", Strings) },
+                        // A value that spans several segments (HasValueSequence) takes the slow path, at every split point.
+                        ..new[] { "\"12\"", "\"1\\u0032\"", "\" 12\"", "\"x2\"" }.SelectMany(json =>
+                            Enumerable.Range(1, json.Length - 1).Select(at => new[]
+                            {
+                                RunSplit<{{backing}}>(json, at, Strings), RunSplit<OrderId>(json, at, Strings),
+                            })),
                     ];
+
+                    private sealed class Segment : ReadOnlySequenceSegment<byte>
+                    {
+                        public Segment(ReadOnlyMemory<byte> memory) => Memory = memory;
+                        public Segment Append(ReadOnlyMemory<byte> memory)
+                        {
+                            var next = new Segment(memory) { RunningIndex = RunningIndex + Memory.Length };
+                            Next = next;
+                            return next;
+                        }
+                    }
+
+                    private static string RunSplit<T>(string json, int at, JsonSerializerOptions options)
+                    {
+                        var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+                        var first = new Segment(bytes.AsMemory(0, at));
+                        var last = first.Append(bytes.AsMemory(at));
+                        var sequence = new ReadOnlySequence<byte>(first, 0, last, last.Memory.Length);
+                        try
+                        {
+                            var reader = new Utf8JsonReader(sequence);
+                            return Render(JsonSerializer.Deserialize<T>(ref reader, options));
+                        }
+                        catch (Exception exception) { return exception.GetType().Name; }
+                    }
 
                     private static string Run<T>(string json, JsonSerializerOptions? options)
                     {
@@ -361,12 +399,16 @@ public class SystemTextJsonConverterTests
                         using var writer = new Utf8JsonWriter(buffer);
                         var idMap = new Dictionary<OrderId, OrderId> { [id] = id };
                         var rawMap = new Dictionary<{{backing}}, {{backing}}> { [raw] = raw };
+                        var quoted = Encoding.UTF8.GetBytes("\"" + raw + "\"");
+                        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
                         return
                         [
                             Measure(() => { buffer.Clear(); writer.Reset(buffer); JsonSerializer.Serialize(writer, idMap); }),
                             Measure(() => { buffer.Clear(); writer.Reset(buffer); JsonSerializer.Serialize(writer, rawMap); }),
                             Measure(() => JsonSerializer.Deserialize<Dictionary<OrderId, OrderId>>(json)),
                             Measure(() => JsonSerializer.Deserialize<Dictionary<{{backing}}, {{backing}}>>(json)),
+                            Measure(() => JsonSerializer.Deserialize<OrderId>(quoted, web)),
+                            Measure(() => JsonSerializer.Deserialize<{{backing}}>(quoted, web)),
                         ];
                     }
 
