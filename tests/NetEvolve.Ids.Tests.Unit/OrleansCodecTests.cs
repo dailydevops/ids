@@ -95,6 +95,24 @@ public class OrleansCodecTests
         _ = await Assert.That(text).Contains("class OrleansCodec");
     }
 
+    [Test]
+    public async Task Codec_UserDeclaredCodecAndCopier_GeneratesNoNestedType(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var text = Generate(
+                "[Id<int>] partial struct OrderId { public sealed class OrleansCodec { } public sealed class OrleansCopier { } }",
+                withOrleans: true,
+                cancellationToken
+            )
+            .Single(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))
+            .SourceText.ToString();
+
+        _ = await Assert.That(text).DoesNotContain("class OrleansCodec");
+        _ = await Assert.That(text).DoesNotContain("class OrleansCopier");
+        _ = await Assert.That(text).Contains("partial struct OrderId");
+    }
+
     // The Orleans generator emits a codec for the type itself; a second one for the same type is ambiguous.
     [Test]
     public async Task Codec_UserAppliedGenerateSerializer_GeneratesNothing(CancellationToken cancellationToken)

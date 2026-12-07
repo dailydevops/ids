@@ -706,17 +706,19 @@ public readonly partial struct OrderId;
 ```
 
 - A `Ulid` has no codec in Orleans. A raw `Ulid` fails with `CodecNotFoundException` and so does a `Ulid` ID: its codec delegates to the codec
-  of `Ulid` and adds no storage format of its own. Register a codec for `Ulid` (an `IFieldCodec<Ulid>` with `[RegisterSerializer]`)
+  of `Ulid` and adds no storage format of its own. Register a codec for `Ulid` with the serializer
+  (an `IFieldCodec<Ulid>` added to the `Serializers` of the `TypeManifestOptions`, for example with `ISerializerBuilder.Configure`)
   and the IDs use it, with the same bytes as the raw value.
 - The ID is written as its raw value in every position, so a member declared as `object` or as an interface that holds an ID is read back as the
   raw value, not as the ID. Orleans writes the type of any other struct there. Declare the member with the ID type.
 - Orleans writes `byte[]` as a block of bytes, so an array of `byte` IDs does not have the bytes of a `byte[]`. It still round-trips.
 - An ID of a `string` backing type refuses a `null` that a raw `string` would carry: reading it throws an `ArgumentNullException`.
-- An ID with `[GenerateSerializer]` gets nothing generated and is left out of the manifest: the generator of Orleans writes a codec for it.
-  A nested type named `OrleansCodec` or `OrleansCopier` that you declare replaces the generated one and is registered like it.
+- An ID with `[GenerateSerializer]` gets nothing generated and is left out of the manifest, because the generator of Orleans writes a codec
+  for it and a second one would be ambiguous. That codec writes the members that carry `[Id]`, and an ID has none: the value is not carried
+  (it reads back as the default). Leave the attribute off an ID. A nested type named `OrleansCodec` or `OrleansCopier` that you declare replaces the generated one and is registered like it.
 - Tested with Orleans 10.4.2 in a silo and a client in one process, with grain calls through the gateway (arguments, results, a
   `[GenerateSerializer]` type, an array and a dictionary of IDs), and with a plain serializer. The generated code also builds without warnings and
-  round-trips with Orleans 9.2.1, 8.2.0 and 7.2.7. A serializer without a silo finds the manifest by itself since Orleans 9; with 7 and 8
+  round-trips with Orleans 9.2.1, 8.2.0 and 7.2.7. IDs in a referenced library and in the application are both found. A serializer without a silo finds the manifest by itself since Orleans 9; with 7 and 8
   add the assembly with `AddAssembly(typeof(OrderId).Assembly)`. Native AOT was not verified.
 
 ### FastEndpoints
