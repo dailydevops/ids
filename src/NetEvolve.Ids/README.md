@@ -265,6 +265,54 @@ public class ShopContext : DbContext
 Leave the key unset on new entities. After `SaveChanges` it carries the generated value, and foreign keys
 of related entities added in the same unit of work are resolved.
 
+##### HiLo and sequences
+
+An `int` or `long` ID key also works with a HiLo sequence or a database sequence. Both are tested against SQL Server and
+PostgreSQL.
+
+`UseHiLo` is a provider method (`UseHiLo` of the SQL Server or the Npgsql package). It marks the key as generated on
+add by itself, so `.ValueGeneratedOnAdd()` is not needed. EF Core wraps the HiLo generator of the raw type in a
+converting generator, which produces the ID. Declare the sequence type to match the key if you name it yourself
+(`HasSequence<int>` for an `int` ID); the default is `long`, which fits both:
+
+```cs
+protected override void OnModelCreating(ModelBuilder builder) =>
+    builder.Entity<Order>().Property(o => o.Id).UseHiLo("OrderIds");
+```
+
+A sequence default is the model-wide `HasSequence` plus `HasDefaultValueSql` on the key. `HasDefaultValueSql` makes the
+key generated on add, so `.ValueGeneratedOnAdd()` is not needed here either. The SQL differs per provider
+(`NEXT VALUE FOR [OrderSeq]` on SQL Server, `nextval('"OrderSeq"')` on PostgreSQL):
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using NetEvolve.Ids;
+
+[Id<long>]
+public partial struct OrderId;
+
+public class Order
+{
+    public OrderId Id { get; set; }
+}
+
+public class ShopContext : DbContext
+{
+    public DbSet<Order> Orders => Set<Order>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        configurationBuilder.ConfigureMyShopIds();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        builder.HasSequence<long>("OrderSeq");
+        builder.Entity<Order>().Property(o => o.Id).HasDefaultValueSql("NEXT VALUE FOR [OrderSeq]");
+    }
+}
+```
+
+As with identity keys, leave the key unset on new entities.
+
 #### Queries
 
 A query by an ID translates to the same SQL as a query by the raw value. Build the ID once and use the variable in the
