@@ -3,6 +3,7 @@
     <PackageReference Include="BenchmarkDotNet" />
     <PackageReference Include="ByteAether.Ulid" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Serilog" />
     <!-- Matches the Roslyn API version of the generator variant referenced below. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.0.*" />
   </ItemGroup>
