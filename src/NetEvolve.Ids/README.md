@@ -15,6 +15,7 @@ component only and adds no runtime dependency to the consuming project.
 - Entity Framework Core - value converters registered for every ID with one call
 - System.Text.Json - IDs are written and read as their raw value
 - MessagePack - IDs are written and read as their raw value, as property, collection element and dictionary key
+- Orleans - IDs are written and read with the codec of their raw value, as grain argument, member of a `[GenerateSerializer]` type, collection element and dictionary key
 - TypeConverter - opt-in with `[IdSupportTypeConverter]`, for configuration binding and other `TypeDescriptor` consumers
 - Marten - an ID works as document identity without registration
 - Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body, with limits for query parameters
@@ -139,9 +140,10 @@ exception, it is generated only on request, see [TypeConverter](https://github.c
 | Swashbuckle | `Swashbuckle.AspNetCore.SwaggerGen` 10 or later (Microsoft.OpenApi 2 or later) | `Add{Assembly}IdSchemas` for `SwaggerGenOptions` |
 | Dapper | `Dapper` | a nested `SqlMapper.TypeHandler` and `Add{Assembly}IdTypeHandlers` |
 | MessagePack | `MessagePack` 2 or 3 (MessagePack-CSharp) | a nested `IMessagePackFormatter<T>` and `Add{Assembly}IdFormatters` |
+| Orleans | `Orleans.Serialization` (`Microsoft.Orleans.Serialization`, part of the Orleans SDK and the server and client packages) | a nested `IFieldCodec<T>` and `IDeepCopier<T>`, registered by a type manifest of the assembly |
 
 The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
-`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper` and `MessagePack`), and in your own assembly. For
+`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper`, `MessagePack` and `Orleans.Serialization`), and in your own assembly. For
 `TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
 type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
 integration. Request it with an `IdSupport*` attribute in that case.
@@ -649,6 +651,74 @@ public partial struct OrderId;
   and AOT warnings there, the generated code reports none. AOT with MessagePack 2 was not tested.
 
 
+### Orleans
+
+An ID is written and read with the codec of its raw value. Where the declared type is the ID or the raw type, the bytes equal the
+bytes of the raw value, and an ID works as grain argument and result, as member of a `[GenerateSerializer]` type, as collection
+element and as dictionary key. The generator nests a field codec (`OrleansCodec`) and a deep copier (`OrleansCopier`, an ID is immutable,
+so the copy is the value itself) in the ID. The codec asks the Orleans serializer for the codec of the raw type, so everything the
+serializer knows about the raw type applies to the ID:
+
+```csharp
+using NetEvolve.Ids;
+using Orleans;
+
+[Id<int>]
+public readonly partial struct OrderId;
+
+[GenerateSerializer]
+public sealed class Order
+{
+    [Id(0)]
+    public OrderId Id { get; set; }
+
+    [Id(1)]
+    public List<OrderId> Lines { get; set; } = [];
+}
+
+public interface IOrderGrain : IGrainWithIntegerKey
+{
+    Task<Order> Get(OrderId id);
+}
+```
+
+The source generator of Orleans does not see the codec or the attribute that another generator emits, so `[RegisterSerializer]` on a
+generated type would never be picked up. The generator registers the codecs and copiers of all IDs with one type manifest provider
+instead, an assembly-level `TypeManifestProvider`, the mechanism Orleans uses for the types it generates itself. Nothing needs to be
+called in a silo or a client: they find the manifest with the assembly. A serializer without a silo finds it too:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using NetEvolve.Ids;
+using Orleans.Serialization;
+
+public static class OrderSerialization
+{
+    public static byte[] Write(OrderId id)
+    {
+        using var services = new ServiceCollection().AddSerializer().BuildServiceProvider();
+        return services.GetRequiredService<Serializer<OrderId>>().SerializeToArray(id);
+    }
+}
+
+[Id<int>]
+public readonly partial struct OrderId;
+```
+
+- A `Ulid` has no codec in Orleans. A raw `Ulid` fails with `CodecNotFoundException` and so does a `Ulid` ID: its codec delegates to the codec
+  of `Ulid` and adds no storage format of its own. Register a codec for `Ulid` (an `IFieldCodec<Ulid>` with `[RegisterSerializer]`)
+  and the IDs use it, with the same bytes as the raw value.
+- The ID is written as its raw value in every position, so a member declared as `object` or as an interface that holds an ID is read back as the
+  raw value, not as the ID. Orleans writes the type of any other struct there. Declare the member with the ID type.
+- Orleans writes `byte[]` as a block of bytes, so an array of `byte` IDs does not have the bytes of a `byte[]`. It still round-trips.
+- An ID of a `string` backing type refuses a `null` that a raw `string` would carry: reading it throws an `ArgumentNullException`.
+- An ID with `[GenerateSerializer]` gets nothing generated and is left out of the manifest: the generator of Orleans writes a codec for it.
+  A nested type named `OrleansCodec` or `OrleansCopier` that you declare replaces the generated one and is registered like it.
+- Tested with Orleans 10.4.2 in a silo and a client in one process, with grain calls through the gateway (arguments, results, a
+  `[GenerateSerializer]` type, an array and a dictionary of IDs), and with a plain serializer. The generated code also builds without warnings and
+  round-trips with Orleans 9.2.1, 8.2.0 and 7.2.7. A serializer without a silo finds the manifest by itself since Orleans 9; with 7 and 8
+  add the assembly with `AddAssembly(typeof(OrderId).Assembly)`. Native AOT was not verified.
+
 ### FastEndpoints
 
 FastEndpoints binds a single ID from the route, the query string and the JSON body without any registration. It binds a
@@ -765,7 +835,7 @@ TypeConverter output is in [docs/benchmarks.md](https://github.com/dailydevops/i
 By default the generator creates every integration it detects, except the opt-in TypeConverter
 (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
-attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper` and `IdSupportMessagePack`.
+attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper`, `IdSupportMessagePack` and `IdSupportOrleans`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:
 
 ```csharp
@@ -791,7 +861,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
 - Tested with projects targeting .NET 10.0 and .NET 11.0
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper` and `MessagePack` (2 or 3) for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3) and `Orleans` (7 or later) for
   their integrations
 
 ## Documentation

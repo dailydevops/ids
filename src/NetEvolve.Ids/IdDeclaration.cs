@@ -26,6 +26,7 @@ using Microsoft.CodeAnalysis;
 /// <param name="DuplicateAttributeLocations">Locations of every further <c>[Id&lt;T&gt;]</c> after the first on the same type.</param>
 /// <param name="ExplicitIntegrations">Integrations requested through <c>[IdSupport…]</c> attributes.</param>
 /// <param name="HasMessagePackFormatterAttribute">Whether any part of the declaration already carries <c>[MessagePackFormatter]</c>.</param>
+/// <param name="HasOrleansSerializerAttribute">Whether any part of the declaration already carries <c>[GenerateSerializer]</c> of Orleans.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -45,7 +46,8 @@ internal sealed record IdDeclaration(
     SourceLocation Location,
     EquatableArray<SourceLocation> DuplicateAttributeLocations,
     EquatableArray<ExplicitIntegration> ExplicitIntegrations,
-    bool HasMessagePackFormatterAttribute = false
+    bool HasMessagePackFormatterAttribute = false,
+    bool HasOrleansSerializerAttribute = false
 )
 {
     /// <summary>Whether the backing type is not supported, so no ID can be generated.</summary>

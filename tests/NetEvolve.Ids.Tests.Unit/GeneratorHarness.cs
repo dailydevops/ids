@@ -20,6 +20,7 @@ internal static class GeneratorHarness
         ("class SwaggerGenOptions", "Swashbuckle.AspNetCore.SwaggerGen"),
         ("class TypeHandler<", "Dapper"),
         ("interface IMessagePackFormatter<", "MessagePack"),
+        ("interface IFieldCodec<", "Orleans.Serialization"),
     ];
 
     public static IEnumerable<MetadataReference> EfCoreReferences() =>

@@ -46,6 +46,8 @@ internal static class IntegrationDetector
         (Integrations.Dapper, "Dapper.SqlMapper+TypeHandler`1", ["Dapper"], null),
         // The formatter interface lives in the assembly MessagePack in the versions 2 and 3; the attribute is in MessagePack.Annotations.
         (Integrations.MessagePack, "MessagePack.Formatters.IMessagePackFormatter`1", ["MessagePack"], null),
+        // The field codec interface is in Orleans.Serialization since Orleans 7 (Microsoft.Orleans.Serialization, part of the Orleans SDK).
+        (Integrations.Orleans, "Orleans.Serialization.Codecs.IFieldCodec`1", ["Orleans.Serialization"], null),
     ];
 
     internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)
