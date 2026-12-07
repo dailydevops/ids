@@ -386,7 +386,7 @@ public class IdPipelineTests
             .CreateCompilation(
                 "Synthetic",
                 "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
-                [MetadataReference.CreateFromFile(typeof(System.ComponentModel.TypeConverter).Assembly.Location)],
+                [MetadataReference.CreateFromFile(typeof(System.Text.Json.JsonSerializer).Assembly.Location)],
                 cancellationToken
             )
             .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
