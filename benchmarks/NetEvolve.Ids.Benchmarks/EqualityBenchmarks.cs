@@ -13,6 +13,12 @@ public class EqualityBenchmarks
     private readonly Guid _guidA = new("7f9619ff-8b86-d011-b42d-00c04fc964ff");
     private readonly Guid _guidB = new("7f9619ff-8b86-d011-b42d-00c04fc964ff");
 
+    // A distinct instance, so that string.Equals compares the characters instead of returning on reference equality.
+    private readonly string _stringA = "order-2024-000042-eu-west-1";
+    private readonly string _stringB = new("order-2024-000042-eu-west-1".AsSpan());
+    private readonly ByteAether.Ulid.Ulid _ulidA = ByteAether.Ulid.Ulid.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV", null);
+    private readonly ByteAether.Ulid.Ulid _ulidB = ByteAether.Ulid.Ulid.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV", null);
+
     /// <summary>Measures Equality with the raw int.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Int")]
     public bool IntRaw() => _intA == _intB;
@@ -36,4 +42,20 @@ public class EqualityBenchmarks
     /// <summary>Measures Equality with the generated GuidId.</summary>
     [Benchmark, BenchmarkCategory("Guid")]
     public bool GuidId() => new GuidId(_guidA) == new GuidId(_guidB);
+
+    /// <summary>Measures Equality with the raw String.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("String")]
+    public bool StringRaw() => _stringA == _stringB;
+
+    /// <summary>Measures Equality with the generated StringId.</summary>
+    [Benchmark, BenchmarkCategory("String")]
+    public bool StringId() => new StringId(_stringA) == new StringId(_stringB);
+
+    /// <summary>Measures Equality with the raw Ulid.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("Ulid")]
+    public bool UlidRaw() => _ulidA == _ulidB;
+
+    /// <summary>Measures Equality with the generated UlidId.</summary>
+    [Benchmark, BenchmarkCategory("Ulid")]
+    public bool UlidId() => new UlidId(_ulidA) == new UlidId(_ulidB);
 }

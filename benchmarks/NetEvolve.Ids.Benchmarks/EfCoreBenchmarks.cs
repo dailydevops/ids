@@ -20,6 +20,10 @@ public class EfCoreBenchmarks : IDisposable
 
     // The IDs are built once, like the raw keys: `new IntId(...)` inside the predicate makes EF Core evaluate
     // a constructor call per query, which is a cost of the query shape and not of the ID.
+    private readonly string _stringKey = StringKey(Probe);
+    private readonly ByteAether.Ulid.Ulid _ulidKey = ToUlid(Probe);
+    private readonly StringId _stringIdKey = new(StringKey(Probe));
+    private readonly UlidId _ulidIdKey = new(ToUlid(Probe));
     private readonly IntId _intIdKey = new(Probe);
     private readonly LongId _longIdKey = new(Probe);
     private readonly GuidId _guidIdKey = new(ToGuid(Probe));
@@ -43,6 +47,10 @@ public class EfCoreBenchmarks : IDisposable
             _ = _context.LongIds.Add(new Entity<LongId> { Id = new LongId(i) });
             _ = _context.RawGuids.Add(new Entity<Guid> { Id = ToGuid(i) });
             _ = _context.GuidIds.Add(new Entity<GuidId> { Id = new GuidId(ToGuid(i)) });
+            _ = _context.RawStrings.Add(new Entity<string> { Id = StringKey(i) });
+            _ = _context.StringIds.Add(new Entity<StringId> { Id = new StringId(StringKey(i)) });
+            _ = _context.RawUlids.Add(new Entity<ByteAether.Ulid.Ulid> { Id = ToUlid(i) });
+            _ = _context.UlidIds.Add(new Entity<UlidId> { Id = new UlidId(ToUlid(i)) });
         }
 
         _ = _context.SaveChanges();
@@ -90,6 +98,31 @@ public class EfCoreBenchmarks : IDisposable
     /// <summary>Measures EfCore with the generated GuidId.</summary>
     [Benchmark, BenchmarkCategory("Guid")]
     public bool GuidId() => _context!.GuidIds.AsNoTracking().Single(e => e.Id == _guidIdKey) is not null;
+
+    /// <summary>Measures EfCore with the raw string.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("String")]
+    public bool StringRaw() => _context!.RawStrings.AsNoTracking().Single(e => e.Id == _stringKey) is not null;
+
+    /// <summary>Measures EfCore with the generated StringId.</summary>
+    [Benchmark, BenchmarkCategory("String")]
+    public bool StringId() => _context!.StringIds.AsNoTracking().Single(e => e.Id == _stringIdKey) is not null;
+
+    /// <summary>Measures EfCore with the raw Ulid.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("Ulid")]
+    public bool UlidRaw() => _context!.RawUlids.AsNoTracking().Single(e => e.Id == _ulidKey) is not null;
+
+    /// <summary>Measures EfCore with the generated UlidId.</summary>
+    [Benchmark, BenchmarkCategory("Ulid")]
+    public bool UlidId() => _context!.UlidIds.AsNoTracking().Single(e => e.Id == _ulidIdKey) is not null;
+
+    private static string StringKey(int value) => $"order-2024-{value:D7}-eu-west-1";
+
+    private static ByteAether.Ulid.Ulid ToUlid(int value)
+    {
+        var bytes = new byte[16];
+        _ = BitConverter.TryWriteBytes(bytes.AsSpan(12), value);
+        return ByteAether.Ulid.Ulid.New(bytes);
+    }
 
     private static Guid ToGuid(int value) => new(value, 0, 0, [0, 0, 0, 0, 0, 0, 0, 1]);
 }

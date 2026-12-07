@@ -17,6 +17,14 @@ public class DictionaryLookupBenchmarks
     private readonly Dictionary<GuidId, int> _guidId = [];
     private readonly Guid _guidKey;
 
+    // 28 characters per key, so the string rows measure the hash and the comparison of a realistic key.
+    private readonly Dictionary<string, int> _string = [];
+    private readonly Dictionary<StringId, int> _stringId = [];
+    private readonly string _stringKey = "";
+    private readonly Dictionary<ByteAether.Ulid.Ulid, int> _ulid = [];
+    private readonly Dictionary<UlidId, int> _ulidId = [];
+    private readonly ByteAether.Ulid.Ulid _ulidKey;
+
     /// <summary>Fills the lookup tables.</summary>
     public DictionaryLookupBenchmarks()
     {
@@ -29,9 +37,18 @@ public class DictionaryLookupBenchmarks
             _longId.Add(new LongId(i), i);
             _guid.Add(guid, i);
             _guidId.Add(new GuidId(guid), i);
+            var text = $"order-2024-{i:D7}-eu-west-1";
+            var ulid = ByteAether.Ulid.Ulid.New(Bytes(i));
+            _string.Add(text, i);
+            _stringId.Add(new StringId(text), i);
+            _ulid.Add(ulid, i);
+            _ulidId.Add(new UlidId(ulid), i);
             if (i == Probe)
             {
                 _guidKey = guid;
+                // A distinct instance, so the lookup compares the characters instead of the reference.
+                _stringKey = new string(text.AsSpan());
+                _ulidKey = ulid;
             }
         }
     }
@@ -59,4 +76,27 @@ public class DictionaryLookupBenchmarks
     /// <summary>Measures DictionaryLookup with the generated GuidId.</summary>
     [Benchmark, BenchmarkCategory("Guid")]
     public int GuidId() => _guidId[new GuidId(_guidKey)];
+
+    /// <summary>Measures DictionaryLookup with the raw string.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("String")]
+    public int StringRaw() => _string[_stringKey];
+
+    /// <summary>Measures DictionaryLookup with the generated StringId.</summary>
+    [Benchmark, BenchmarkCategory("String")]
+    public int StringId() => _stringId[new StringId(_stringKey)];
+
+    /// <summary>Measures DictionaryLookup with the raw Ulid.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("Ulid")]
+    public int UlidRaw() => _ulid[_ulidKey];
+
+    /// <summary>Measures DictionaryLookup with the generated UlidId.</summary>
+    [Benchmark, BenchmarkCategory("Ulid")]
+    public int UlidId() => _ulidId[new UlidId(_ulidKey)];
+
+    private static byte[] Bytes(int value)
+    {
+        var bytes = new byte[16];
+        _ = BitConverter.TryWriteBytes(bytes.AsSpan(12), value);
+        return bytes;
+    }
 }
