@@ -10,6 +10,7 @@ public partial class NativeAotTests
         using System;
         using System.Collections.Generic;
         using System.Text.Json;
+        using System.Text.Json.Schema;
         using System.Text.Json.Serialization;
         using NetEvolve.Ids;
 
@@ -26,7 +27,18 @@ public partial class NativeAotTests
             public Dictionary<GuidId, IntId> Map { get; set; } = [];
         }
 
+        // The same shape with raw values: the schema of the IDs must equal the schema of this type.
+        public sealed class RawOrder
+        {
+            public int Int { get; set; }
+            public long Long { get; set; }
+            public Guid Guid { get; set; }
+            public int? Missing { get; set; }
+            public Dictionary<Guid, int> Map { get; set; } = [];
+        }
+
         [JsonSerializable(typeof(Order))]
+        [JsonSerializable(typeof(RawOrder))]
         internal sealed partial class OrderContext : JsonSerializerContext;
 
         public static class Entry
@@ -55,7 +67,14 @@ public partial class NativeAotTests
                     && back.Missing is null
                     && back.Map[new GuidId(guid)] == new IntId(7);
 
+                // JsonSchemaExporter cannot see into the converters, so the generated helper gives the IDs the schema of the raw type.
+                var exporter = JsonSchemaExporterOptions.Default.AddConsumerIdJsonSchemas();
+                var schema = context.Options.GetJsonSchemaAsNode(typeof(Order), exporter).ToJsonString();
+                var rawSchema = context.Options.GetJsonSchemaAsNode(typeof(RawOrder)).ToJsonString();
+                ok = ok && schema == rawSchema && !schema.Contains("true");
+
                 Console.WriteLine(json);
+                Console.WriteLine(schema);
                 return ok ? 0 : 1;
             }
         }
