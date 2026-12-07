@@ -99,6 +99,7 @@ public class UlidBackingTypeTests
         cancellationToken.ThrowIfCancellationRequested();
         var probe = Load(
                 $$"""
+                [assembly: NetEvolve.Ids.IdSupportTypeConverter]
                 {{Declaration}}
                 public static class Probe
                 {

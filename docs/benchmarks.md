@@ -340,3 +340,35 @@ The integrations are detected by looking each type up in its home assembly, foun
 | IncrementalRerunAfterShift         | 1.946 ms | 0.0163 ms | 0.0127 ms |  164.0625 |  66.4063 |       - | 624.54 KB |
 
 The times of these runs depend strongly on the load of the shared machine; the allocation is the stable figure.
+
+## Build cost (BuildCostBenchmarks)
+
+Measured once on .NET 11 with the full default job and the same environment as above (BenchmarkDotNet v0.15.8, in-process, .NET SDK 11.0.100-rc.2, Intel Core i7-7567U, 215 trusted platform assemblies as references), on top of `df922d3`.
+`BuildCostBenchmarks` generates 50 synthetic IDs (`int`, `long`, `System.Guid`, `string` in turn) and measures the generator run (`GeneratorRun`) and the `Compilation.Emit` of a fresh compilation that contains the generated sources (`EmitGeneratedSources`). `TypeConverter=False` is the default, `TypeConverter=True` adds `[assembly: IdSupportTypeConverter]`.
+
+The TypeConverter is opt-in because the C# compiler, not the generator, pays for it: every ID gets one more source file that has to be bound and emitted.
+
+| Method               | TypeConverter | Mean       | Error      | StdDev     | Median     | Allocated |
+|--------------------- |-------------- |-----------:|-----------:|-----------:|-----------:|----------:|
+| GeneratorRun         | False         |   5.257 ms |  0.6878 ms |  2.0280 ms |   4.447 ms |   4.08 MB |
+| GeneratorRun         | True          |   4.355 ms |  0.0857 ms |  0.0880 ms |   4.346 ms |    5.2 MB |
+| EmitGeneratedSources | False         | 292.071 ms | 24.7694 ms | 70.6684 ms | 272.469 ms |  45.92 MB |
+| EmitGeneratedSources | True          | 256.314 ms | 10.2861 ms | 27.6329 ms | 246.412 ms |  56.18 MB |
+
+Generated source (printed by the benchmark setup):
+
+| TypeConverter | Generated trees | Generated source (characters) | of which `*.TypeConverter.g.cs` |
+|---------------|----------------:|------------------------------:|--------------------------------:|
+| False         | 154             | 499,969                       | 0                               |
+| True          | 204             | 610,534                       | 110,565 (about 2,211 per ID)    |
+
+Opting in adds 50 trees and 22 % source characters, 1.12 MB (+27 %) of allocation in the generator run and 10.26 MB (+22 %) of allocation in the emit.
+The times do not show the cost: the machine was shared, and the standard deviation of the emit rows (25-71 ms) is larger than the difference between them, which even points the wrong way (the `True` rows are faster). Read the allocation, it is the stable figure, and do not take a time claim from this table.
+The issue measured about 1-1.2 ms per ID of compile time for the TypeConverter file on a quieter machine, which is not reproduced here.
+The `True` rows were run with a build that still reported the then-redundant `NEID0008` warning for the attribute (`Diagnostics: 1` in the setup output); the warning does not change the generated sources.
+
+To reproduce:
+
+```shell
+dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*BuildCostBenchmarks*"
+```

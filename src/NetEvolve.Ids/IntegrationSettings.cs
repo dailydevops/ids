@@ -17,8 +17,14 @@ internal sealed record IntegrationSettings(
     internal bool IsRequestedByAssembly(Integrations integration) =>
         AssemblyRequests.AsImmutableArray().Any(request => request.Integration == integration);
 
-    /// <summary>Integrations generated without an explicit request: all detected ones, or none when auto generation is off.</summary>
-    internal Integrations Enabled => AutoGeneration ? Detected : Integrations.None;
+    /// <summary>
+    /// Integrations generated without an explicit request: all detected ones except the opt-in ones, or none when auto
+    /// generation is off. The TypeConverter is opt-in because its library is referenced by practically every project, so
+    /// detection says nothing about use; it is generated only on <c>[IdSupportTypeConverter]</c>.
+    /// </summary>
+    internal Integrations Enabled => AutoGeneration ? Detected & ~OptIn : Integrations.None;
+
+    private const Integrations OptIn = Integrations.TypeConverter;
 
     /// <summary>Integrations generated for the ID: the enabled ones plus every requested (assembly or ID level), detected one.</summary>
     internal Integrations Resolve(IdDeclaration declaration)
