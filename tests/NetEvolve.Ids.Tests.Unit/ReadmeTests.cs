@@ -54,6 +54,12 @@ public partial class ReadmeTests
                 continue;
             }
 
+            // The project references Dapper only on net10.0, see the project file.
+            if (!HasDapper() && block.Groups["code"].Value.Contains("using Dapper;", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             var expected = new HashSet<string>(
                 block.Groups["expect"].Success ? block.Groups["expect"].Value.Split(',') : []
             );
@@ -121,12 +127,16 @@ public partial class ReadmeTests
         ];
     }
 
-    private static bool HasSwashbuckle() =>
+    private static bool HasSwashbuckle() => HasAssembly("Swashbuckle.AspNetCore.SwaggerGen.dll");
+
+    private static bool HasDapper() => HasAssembly("Dapper.dll");
+
+    private static bool HasAssembly(string fileName) =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
-            .Any(path => Path.GetFileName(path) == "Swashbuckle.AspNetCore.SwaggerGen.dll");
+            .Any(path => Path.GetFileName(path) == fileName);
 
-    // Everything the test host itself loads: the framework, Entity Framework Core, ASP.NET Core OpenAPI, NSwag, Swashbuckle (net11.0 only) and Ulid.
+    // Everything the test host itself loads: the framework, Entity Framework Core, ASP.NET Core OpenAPI, NSwag, Swashbuckle (net11.0 only), Dapper (net10.0 only) and Ulid.
     private static IEnumerable<MetadataReference> GetAllReferences() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)

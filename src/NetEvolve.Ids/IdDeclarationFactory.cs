@@ -133,6 +133,7 @@ internal static class IdDeclarationFactory
             "IdSupportOpenApiAttribute" => Integrations.OpenApi,
             "IdSupportNSwagAttribute" => Integrations.NSwag,
             "IdSupportSwashbuckleAttribute" => Integrations.Swashbuckle,
+            "IdSupportDapperAttribute" => Integrations.Dapper,
             _ => Integrations.None,
         };
         return integration != Integrations.None && type.ContainingNamespace?.ToDisplayString() == "NetEvolve.Ids";

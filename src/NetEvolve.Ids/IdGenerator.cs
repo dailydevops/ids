@@ -98,6 +98,17 @@ internal sealed class IdGenerator : IIncrementalGenerator
                         SystemTextJsonSourceBuilder.Build(declaration)
                     );
                 }
+                // A nested type of the same name declared by the user wins; the registration then refers to it.
+                if (
+                    integrationsToGenerate.HasFlag(Integrations.Dapper)
+                    && !declaration.DeclaredMembers.AsImmutableArray().Contains("N:DapperTypeHandler")
+                )
+                {
+                    output.AddSource(
+                        GeneratedSource.GetHintName(declaration, "Dapper"),
+                        DapperTypeHandlerSourceBuilder.Build(declaration)
+                    );
+                }
                 if (integrationsToGenerate.HasFlag(Integrations.TypeConverter))
                 {
                     output.AddSource(
@@ -113,6 +124,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
         OpenApiSchemaSourceBuilder.Register(context, resolvedModels);
         NSwagSchemaSourceBuilder.Register(context, resolvedModels);
         SwashbuckleSchemaSourceBuilder.Register(context, resolvedModels);
+        DapperTypeHandlerSourceBuilder.Register(context, resolvedModels);
         JsonSchemaSourceBuilder.Register(context, resolvedModels);
     }
 }

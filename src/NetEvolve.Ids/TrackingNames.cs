@@ -19,5 +19,7 @@ internal static class TrackingNames
     internal const string NSwagSchemas = nameof(NSwagSchemas);
     internal const string SwashbuckleSchemas = nameof(SwashbuckleSchemas);
 
+    internal const string DapperTypeHandlers = nameof(DapperTypeHandlers);
+
     internal const string JsonSchemas = nameof(JsonSchemas);
 }

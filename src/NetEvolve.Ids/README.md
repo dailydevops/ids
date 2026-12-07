@@ -16,6 +16,7 @@ component only and adds no runtime dependency to the consuming project.
 - System.Text.Json - IDs are written and read as their raw value
 - TypeConverter - opt-in with `[IdSupportTypeConverter]`, for configuration binding and other `TypeDescriptor` consumers
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
+- Dapper - a type handler per ID, registered with one call, for parameters and result columns
 - Analyzer - declaration mistakes are reported at compile time
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
 
@@ -133,9 +134,10 @@ exception, it is generated only on request, see [TypeConverter](https://github.c
 | OpenAPI | `Microsoft.AspNetCore.OpenApi` | `Add{Assembly}IdSchemas` |
 | NSwag | `NJsonSchema` (the schema generator of `NSwag.AspNetCore` and `FastEndpoints.Swagger`) | `Add{Assembly}IdSchemas` for the NJsonSchema settings |
 | Swashbuckle | `Swashbuckle.AspNetCore.SwaggerGen` 10 or later (Microsoft.OpenApi 2 or later) | `Add{Assembly}IdSchemas` for `SwaggerGenOptions` |
+| Dapper | `Dapper` | a nested `SqlMapper.TypeHandler` and `Add{Assembly}IdTypeHandlers` |
 
 The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
-`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema` and `Swashbuckle.AspNetCore.SwaggerGen`), and in your own assembly. For
+`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen` and `Dapper`), and in your own assembly. For
 `TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
 type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
 integration. Request it with an `IdSupport*` attribute in that case.
@@ -535,6 +537,51 @@ The parity with raw types is verified with a document test for `int`, `long`, `G
 for every other backing type except `Ulid`. The registration is static (no reflection), but Swashbuckle itself builds the schemas by
 reflection and is not trimming or Native AOT compatible; use the OpenAPI integration for Native AOT.
 
+### Dapper
+
+Dapper maps a value with a type handler only, it uses neither `TypeConverter` nor `IParsable`. The generator emits a nested
+`DapperTypeHandler` for every ID and one `Add{Assembly}IdTypeHandlers()` method that registers all of them. Call it once at
+startup, Dapper keeps the handlers for the whole process:
+
+```csharp
+using System.Data;
+using Dapper;
+using NetEvolve.Ids;
+
+IdDapperTypeHandlerRegistration.AddMyShopIdTypeHandlers();
+
+public static class Orders
+{
+    public static OrderId Load(IDbConnection connection, OrderId id) =>
+        connection.QuerySingle<OrderId>("SELECT id FROM orders WHERE id = @id", new { id });
+}
+
+[Id<int>]
+public partial struct OrderId;
+```
+
+An ID is written as a parameter of the database type of its raw value (`DbType.Int32` for `int`, `DbType.Guid` for `Guid`, and so
+on). A `Ulid` ID is stored as the 16 bytes of its ULID in big-endian order, like the Entity Framework Core converter does, so the
+binary order is the chronological order. A result column is read as the raw value, and as the values databases return instead of
+it: any integer type, `decimal` and `string` for an integer ID (MSSQL returns `SCOPE_IDENTITY()` as `decimal`, for example), a
+`string` or `byte[]` for a `Guid` ID, and `byte[]` or `string` for a `Ulid` ID. A value that does not fit, for example 300 for a `byte` ID, throws an
+`OverflowException`. The `string` of a number is parsed with the invariant culture.
+
+Limits:
+
+- Dapper hands values over as `object`, so the raw value is boxed on this path. The zero-overhead guarantee of the ID does not
+  hold for Dapper, which is inherent to its handler API.
+- Collections of IDs cannot be a parameter. `WHERE Id IN @ids` with an array or list of IDs throws an `InvalidOperationException`,
+  because Dapper expands the collection without asking the type handlers (the same limit as in other strongly typed ID libraries).
+  Pass the raw values instead: `new { ids = ids.Select(id => id.Value) }`.
+- A `NULL` column that is read on its own as a nullable ID (`QuerySingle<OrderId?>`) throws an `InvalidCastException`. A struct
+  handler cannot return `null`, and the generator does not invent an ID for it. A nullable ID as a parameter or as the property of a
+  row works, `NULL` included.
+- Dapper builds its mapping with reflection emit and is not trimming or Native AOT compatible. Whether Dapper.AOT honours custom type
+  handlers is not verified, so the handlers are not tested with it.
+- The tests run against SQLite. The type of the column, the database type of the parameter and the conversion of widened values are
+  covered, the behavior of a specific database driver is not.
+
 ### FastEndpoints
 
 FastEndpoints binds a single ID from the route, the query string and the JSON body without any registration. It binds a
@@ -569,7 +616,7 @@ TypeConverter output is in [docs/benchmarks.md](https://github.com/dailydevops/i
 By default the generator creates every integration it detects, except the opt-in TypeConverter
 (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
-attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag` and `IdSupportSwashbuckle`.
+attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle` and `IdSupportDapper`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:
 
 ```csharp
@@ -595,7 +642,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
 - Tested with projects targeting .NET 10.0 and .NET 11.0
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore` and `Swashbuckle.AspNetCore` (10 or later) for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later) and `Dapper` for
   their integrations
 
 ## Documentation

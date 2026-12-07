@@ -38,6 +38,7 @@
   <ItemGroup>
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="ByteAether.Ulid" Version="1.4.2" />
+    <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="FastEndpoints" Version="9.0.0" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.7.1" />
     <PackageVersion Include="NSwag.Generation" Version="14.7.1" />

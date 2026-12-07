@@ -1,0 +1,171 @@
+namespace NetEvolve.Ids.Builders;
+
+using System.Collections.Immutable;
+using System.Text;
+using Microsoft.CodeAnalysis;
+
+/// <summary>
+/// Renders the nested Dapper <c>SqlMapper.TypeHandler</c> of an ID from its model, and the one
+/// <c>Add{Assembly}IdTypeHandlers</c> method per compilation that registers the handlers of all IDs.
+/// </summary>
+internal static class DapperTypeHandlerSourceBuilder
+{
+    internal const string HintName = "IdDapperTypeHandlerRegistration.g.cs";
+
+    private const string Culture = "global::System.Globalization.CultureInfo.InvariantCulture";
+
+    // The conversion of the widened values a database returns (identity columns come back as long or decimal, for example).
+    private static readonly Dictionary<string, (string DbType, string Convert)> IntegerTypes = new(
+        StringComparer.Ordinal
+    )
+    {
+        ["byte"] = ("Byte", "ToByte"),
+        ["sbyte"] = ("SByte", "ToSByte"),
+        ["short"] = ("Int16", "ToInt16"),
+        ["ushort"] = ("UInt16", "ToUInt16"),
+        ["int"] = ("Int32", "ToInt32"),
+        ["uint"] = ("UInt32", "ToUInt32"),
+        ["long"] = ("Int64", "ToInt64"),
+        ["ulong"] = ("UInt64", "ToUInt64"),
+    };
+
+    internal static string Build(IdDeclaration declaration) =>
+        GeneratedSource.Wrap(declaration, BuildStruct(declaration));
+
+    private static string BuildStruct(IdDeclaration declaration)
+    {
+        var name = declaration.Name;
+        var type = declaration.BackingType;
+        var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
+        var (dbType, assign, parse) = Describe(name, type);
+        var fail =
+            $"_ => throw new global::System.InvalidCastException(\"Cannot convert a value of type \" + value?.GetType() + \" to {name}.\"),";
+
+        var cases = parse.Length == 0 ? string.Empty : parse + "\n                ";
+        var body = type switch
+        {
+            _ when IntegerTypes.TryGetValue(type, out var integer) =>
+                $"new {name}(global::System.Convert.{integer.Convert}(value, {Culture}))",
+            // Convert.ToString turns DBNull into an empty string, which would become a valid ID.
+            "string" =>
+                $"value is global::System.DBNull ? throw new global::System.InvalidCastException(\"Cannot convert DBNull to {name}.\") : new {name}(global::System.Convert.ToString(value, {Culture})!)",
+            _ => $"value switch\n            {{\n                {cases}{fail}\n            }}",
+        };
+
+        return $$"""
+            {{accessibility}}readonly partial struct {{name}}
+            {
+                /// <summary>
+                /// Reads and writes <see cref="{{name}}"/> as its raw value for Dapper. Dapper passes the value as <see cref="object"/>,
+                /// so the raw value is boxed on this path.
+                /// </summary>
+                {{accessibility}}sealed class DapperTypeHandler : global::Dapper.SqlMapper.TypeHandler<{{name}}>
+                {
+                    public override void SetValue(global::System.Data.IDbDataParameter parameter, {{name}} value)
+                    {
+                        parameter.DbType = global::System.Data.DbType.{{dbType}};
+                        parameter.Value = {{assign}};
+                    }
+
+                    public override {{name}} Parse(object value) =>
+                        {{body}};
+                }
+            }
+            """;
+    }
+
+    private static (string DbType, string Assign, string Parse) Describe(string name, string type)
+    {
+        if (IntegerTypes.TryGetValue(type, out var integer))
+        {
+            return (integer.DbType, "value.Value", string.Empty);
+        }
+
+        return type switch
+        {
+            "string" => ("String", "(object?)value.Value ?? global::System.DBNull.Value", string.Empty),
+            "global::System.Guid" => (
+                "Guid",
+                "value.Value",
+                $"{type} guid => new {name}(guid),\n"
+                    + $"                string text => new {name}({type}.Parse(text)),\n"
+                    + $"                byte[] bytes => new {name}(new {type}(bytes)),"
+            ),
+            // The 16 bytes are big-endian and start with the timestamp, as in the Entity Framework Core converter.
+            _ => (
+                "Binary",
+                "value.Value.ToByteArray()",
+                $"{type} ulid => new {name}(ulid),\n"
+                    + $"                byte[] bytes => new {name}({type}.New(bytes)),\n"
+                    + $"                string text => new {name}({type}.Parse(text, {Culture})),"
+            ),
+        };
+    }
+
+    internal static void Register(
+        IncrementalGeneratorInitializationContext context,
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
+    )
+    {
+        var typeNames = resolvedModels
+            .Where(static resolved => resolved.IsValid && resolved.Integrations.HasFlag(Integrations.Dapper))
+            .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
+            .Collect();
+
+        var assemblyName = context.CompilationProvider.Select(
+            static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
+        );
+
+        var registrations = typeNames.Combine(assemblyName).WithTrackingName(TrackingNames.DapperTypeHandlers);
+
+        context.RegisterSourceOutput(registrations, static (output, pair) =>
+        {
+            var (names, identifier) = pair;
+            // An empty identifier yields AddIdTypeHandlers. Only IDs with Dapper resolved are in names.
+            if (names.IsDefaultOrEmpty)
+            {
+                return;
+            }
+
+            output.AddSource(HintName, BuildRegistration(names, identifier));
+        });
+    }
+
+    internal static string BuildRegistration(ImmutableArray<string> typeNames, string assemblyIdentifier)
+    {
+        var source = new StringBuilder(GeneratedSource.Header);
+        _ = source
+            .Append(
+                """
+                namespace NetEvolve.Ids
+                {
+                    /// <summary>Registers the generated Dapper type handlers of all IDs of this assembly.</summary>
+                    internal static class IdDapperTypeHandlerRegistration
+                    {
+                        /// <summary>Registers the type handler of every ID with Dapper. Call it once at startup; Dapper keeps the handlers process-wide.</summary>
+                        internal static void Add
+                """
+            )
+            .Append(assemblyIdentifier)
+            .Append("IdTypeHandlers()\n        {\n");
+
+        foreach (var typeName in typeNames.OrderBy(static n => n, StringComparer.Ordinal))
+        {
+            _ = source
+                .Append("            global::Dapper.SqlMapper.AddTypeHandler(new ")
+                .Append(typeName)
+                .Append(".DapperTypeHandler());\n");
+        }
+
+        return source
+            .Append(
+                """
+                        }
+                    }
+                }
+
+                """
+            )
+            .ToString();
+    }
+}

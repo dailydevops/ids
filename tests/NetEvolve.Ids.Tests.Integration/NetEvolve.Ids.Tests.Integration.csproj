@@ -23,6 +23,11 @@
     <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
+  <ItemGroup Label="Dapper type handler tests">
+    <PackageReference Include="Dapper" />
+    <!-- A real database that runs in the process, so the Dapper round trips need no container. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
   <PropertyGroup>
     <VariantOutput>../../src/NetEvolve.Ids/bin/NetEvolve.Ids.Roslyn5_0/$(Configuration)/netstandard2.0</VariantOutput>
   </PropertyGroup>

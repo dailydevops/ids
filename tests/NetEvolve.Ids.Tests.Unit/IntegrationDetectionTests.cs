@@ -15,6 +15,7 @@ public class IntegrationDetectionTests
     private const string NSwagReference =
         "namespace NJsonSchema.Generation { public class JsonSchemaGeneratorSettings { } }";
     private const string SwashbuckleReference = SwashbuckleReferences.Current;
+    private const string DapperReference = DapperReferences.Current;
     private const string MicrosoftOpenApiLibraryReference =
         "namespace Microsoft.OpenApi { public class OpenApiSchema { } }";
     private const string LegacyMicrosoftOpenApiLibraryReference =
@@ -28,6 +29,7 @@ public class IntegrationDetectionTests
         (Integrations.OpenApi, OpenApiReference),
         (Integrations.NSwag, NSwagReference),
         (Integrations.Swashbuckle, SwashbuckleReference),
+        (Integrations.Dapper, DapperReference),
     ];
 
     [Test]
@@ -48,6 +50,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.SystemTextJson, SystemTextJsonReference)]
     [Arguments((int)Integrations.OpenApi, OpenApiReference)]
     [Arguments((int)Integrations.NSwag, NSwagReference)]
+    [Arguments((int)Integrations.Dapper, DapperReference)]
     public async Task Detection_ReferencedLibrary_EnablesIntegration(
         int expectedValue,
         string referenceSource,
@@ -94,6 +97,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.OpenApi)]
     [Arguments((int)Integrations.NSwag)]
     [Arguments((int)Integrations.Swashbuckle)]
+    [Arguments((int)Integrations.Dapper)]
     public async Task Detection_OtherLibrariesReferenced_LeavesIntegrationOff(
         int notReferencedValue,
         CancellationToken cancellationToken
@@ -118,6 +122,7 @@ public class IntegrationDetectionTests
     [Arguments((int)Integrations.OpenApi)]
     [Arguments((int)Integrations.NSwag)]
     [Arguments((int)Integrations.Swashbuckle)]
+    [Arguments((int)Integrations.Dapper)]
     public async Task Detection_AutoGenerationDisabled_EnablesNoIntegration(
         int referencedValue,
         CancellationToken cancellationToken
@@ -261,6 +266,7 @@ public class IntegrationDetectionTests
     [Arguments(OpenApiReference)]
     [Arguments(NSwagReference)]
     [Arguments(SwashbuckleReference)]
+    [Arguments(DapperReference)]
     public async Task Detection_TypeInDifferentlyNamedAssembly_IsNotDetected(
         string referenceSource,
         CancellationToken cancellationToken
@@ -324,6 +330,21 @@ public class IntegrationDetectionTests
         _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.None);
     }
 
+    [Test]
+    public async Task Detection_DapperWithoutTypeHandler_IsNotDetected(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var reference = GeneratorHarness.CreateReference(
+            "Dapper",
+            "namespace Dapper { public static class SqlMapper { } }",
+            cancellationToken
+        );
+
+        var settings = Detect("", [reference], cancellationToken);
+
+        _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.None);
+    }
+
     // The reference assemblies of netstandard2.0 and the .NET Framework define TypeConverter outside of its home
     // assembly, so those names count as well.
     [Test]
@@ -343,11 +364,11 @@ public class IntegrationDetectionTests
     }
 
     public static IEnumerable<Func<(int, int)>> Combinations() =>
-        from referenced in Enumerable.Range(0, 64)
+        from referenced in Enumerable.Range(0, 128)
         from declared in _declaredCombinations
         select (Func<(int, int)>)(() => (referenced, declared));
 
-    private static readonly int[] _declaredCombinations = [0, 1, 2, 5, 15, 16, 31, 32, 63];
+    private static readonly int[] _declaredCombinations = [0, 1, 2, 5, 15, 16, 31, 32, 63, 64, 127];
 
     private static readonly (Integrations Flag, string Name)[] _names =
     [
@@ -357,6 +378,7 @@ public class IntegrationDetectionTests
         (Integrations.OpenApi, "Microsoft.AspNetCore.OpenApi.OpenApiOptions"),
         (Integrations.NSwag, "NJsonSchema.Generation.JsonSchemaGeneratorSettings"),
         (Integrations.Swashbuckle, "Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions"),
+        (Integrations.Dapper, "Dapper.SqlMapper+TypeHandler`1"),
     ];
 
     private static List<IncrementalStepRunReason> Reasons(GeneratorRunResult result, string step) =>
