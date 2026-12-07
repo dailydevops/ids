@@ -23,6 +23,8 @@ public class ExplicitIntegrationTests
     private const string NewtonsoftJsonReference =
         "namespace Newtonsoft.Json { public abstract class JsonConverter { } }";
 
+    private const string SerilogReference = SerilogReferences.Current;
+
     private const string ConventionHintName = "IdModelConfigurationBuilderExtensions.g.cs";
 
     private static readonly string[] _allReferences =
@@ -37,6 +39,7 @@ public class ExplicitIntegrationTests
         MessagePackReference,
         OrleansReference,
         NewtonsoftJsonReference,
+        SerilogReference,
     ];
 
     [Test]
@@ -111,6 +114,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", DapperReference, "OrderId.Dapper.g.cs")]
     [Arguments("IdSupportMessagePack", MessagePackReference, "OrderId.MessagePack.g.cs")]
     [Arguments("IdSupportOrleans", OrleansReference, "OrderId.Orleans.g.cs")]
+    [Arguments("IdSupportSerilog", SerilogReference, null)]
     public async Task Explicit_AutoGenerationActiveAndLibraryDetected_WarnsAndStillGenerates(
         string attribute,
         string reference,
@@ -147,11 +151,13 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", null, true)]
     [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", true)]
     [Arguments("IdSupportOrleans", "OrderId.Orleans.g.cs", true)]
+    [Arguments("IdSupportSerilog", null, true)]
     [Arguments("IdSupportNSwag", null, false)]
     [Arguments("IdSupportSwashbuckle", null, false)]
     [Arguments("IdSupportDapper", null, false)]
     [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", false)]
     [Arguments("IdSupportOrleans", "OrderId.Orleans.g.cs", false)]
+    [Arguments("IdSupportSerilog", null, false)]
     public async Task Explicit_LibraryNotReferenced_ReportsErrorAndGeneratesNothingForIntegration(
         string attribute,
         string? hintName,
@@ -185,6 +191,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
     [Arguments("IdSupportOrleans", OrleansReference)]
+    [Arguments("IdSupportSerilog", SerilogReference)]
     public async Task Explicit_AutoGenerationOffAndLibraryDetected_ReportsNothing(
         string attribute,
         string reference,
@@ -341,6 +348,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
     [Arguments("IdSupportOrleans", OrleansReference)]
+    [Arguments("IdSupportSerilog", SerilogReference)]
     public async Task Assembly_AutoGenerationActiveAndLibraryDetected_WarnsRedundant(
         string attribute,
         string reference,
@@ -414,6 +422,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", DapperReference)]
     [Arguments("IdSupportMessagePack", MessagePackReference)]
     [Arguments("IdSupportOrleans", OrleansReference)]
+    [Arguments("IdSupportSerilog", SerilogReference)]
     public async Task IdLevel_AlreadyRequestedByAssembly_WarnsRedundantOnIdAttribute(
         string attribute,
         string reference,
@@ -450,11 +459,13 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper", true)]
     [Arguments("IdSupportMessagePack", true)]
     [Arguments("IdSupportOrleans", true)]
+    [Arguments("IdSupportSerilog", true)]
     [Arguments("IdSupportNSwag", false)]
     [Arguments("IdSupportSwashbuckle", false)]
     [Arguments("IdSupportDapper", false)]
     [Arguments("IdSupportMessagePack", false)]
     [Arguments("IdSupportOrleans", false)]
+    [Arguments("IdSupportSerilog", false)]
     public async Task Assembly_LibraryNotReferenced_ReportsErrorOnceAndSkipsOnlyThatIntegration(
         string attribute,
         bool autoGeneration,
@@ -486,6 +497,7 @@ public class ExplicitIntegrationTests
     [Arguments("IdSupportDapper")]
     [Arguments("IdSupportMessagePack")]
     [Arguments("IdSupportOrleans")]
+    [Arguments("IdSupportSerilog")]
     public async Task IdLevel_RequestedByAssemblyToo_LibraryNotReferenced_ReportsErrorOnBothAttributes(
         string attribute,
         CancellationToken cancellationToken

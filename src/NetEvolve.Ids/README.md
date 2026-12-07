@@ -18,6 +18,7 @@ component only and adds no runtime dependency to the consuming project.
 - Orleans - IDs are written and read with the codec of their raw value, as grain argument, member of a `[GenerateSerializer]` type, collection element and dictionary key
 - TypeConverter - opt-in with `[IdSupportTypeConverter]`, for configuration binding and other `TypeDescriptor` consumers
 - Newtonsoft.Json - opt-in with `[IdSupportNewtonsoftJson]`, IDs are written and read as their raw value, as property, collection element and dictionary key; brings the TypeConverter with it
+- Serilog - IDs are destructured as their raw value (`{@Order}`), registered with one call
 - Marten - an ID works as document identity without registration
 - Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body, with limits for query parameters
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
@@ -144,9 +145,10 @@ and [Newtonsoft.Json](https://github.com/dailydevops/ids/blob/main/src/NetEvolve
 | MessagePack | `MessagePack` 2 or 3 (MessagePack-CSharp) | a nested `IMessagePackFormatter<T>` and `Add{Assembly}IdFormatters` |
 | Orleans | `Orleans.Serialization` (`Microsoft.Orleans.Serialization`, part of the Orleans SDK and the server and client packages) | a nested `IFieldCodec<T>` and `IDeepCopier<T>`, registered by a type manifest of the assembly |
 | Newtonsoft.Json | only on request with `IdSupportNewtonsoftJson` (the library is referenced transitively by many projects that do not use it) | a nested `JsonConverter`, attached with `[JsonConverter]`, and the nested `TypeConverter` |
+| Serilog | `Serilog` | `Destructure{Assembly}Ids`, which registers a destructuring transformation for every ID |
 
 The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
-`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper`, `MessagePack`, `Orleans.Serialization` and `Newtonsoft.Json`), and in your own assembly. For
+`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema`, `Swashbuckle.AspNetCore.SwaggerGen`, `Dapper`, `MessagePack`, `Orleans.Serialization`, `Newtonsoft.Json` and `Serilog`), and in your own assembly. For
 `TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
 type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
 integration. Request it with an `IdSupport*` attribute in that case.
@@ -776,6 +778,64 @@ public readonly partial struct OrderId;
   round-trips with Orleans 9.2.1, 8.2.0 and 7.2.7. IDs in a referenced library and in the application are both found. A serializer without a silo finds the manifest by itself since Orleans 9; with 7 and 8
   add the assembly with `AddAssembly(typeof(OrderId).Assembly)`. Native AOT was not verified.
 
+### Serilog
+
+Serilog logs an ID differently from its raw value: with `{@Order}` it destructures the ID like any other struct, as an object with
+`Value` and `IsEmpty`. The generator emits one `Destructure{Assembly}Ids()` extension method that registers
+`ByTransforming<TId>(id => id.Value)` for every ID of the assembly, so the destructured output of a type that uses IDs equals the output
+of the same type with raw values:
+
+```csharp
+using NetEvolve.Ids;
+using Serilog;
+
+var log = new LoggerConfiguration()
+    .Destructure.DestructureMyShopIds()
+    // add your sinks here, for example with WriteTo.Console()
+    .CreateLogger();
+
+log.Information("Created {@Order}", new Order(new OrderId(7), new LineId(1), null));
+
+public sealed record Order(OrderId Id, LineId Line, LineId? Parent);
+
+[Id<int>]
+public partial struct OrderId;
+
+[Id<int>]
+public partial struct LineId;
+```
+
+The extension method is internal and lives in the namespace `NetEvolve.Ids`. What Serilog 4.4.2 writes with the compact JSON
+formatter, measured with `int`, `Guid`, `string` and `Ulid` IDs (an `int` ID is shown):
+
+| Logged | Without the helper | With the helper | Raw `int` |
+|--------|--------------------|-----------------|-----------|
+| `{@Order}`, ID as property | `{"Value":7,"IsEmpty":false,"$type":"LineId"}` | `7` | `7` |
+| `{@LineId}`, ID alone | the object above | `7` | `7` |
+| `LineId?` property, with value / `null` | the object above / `null` | `7` / `null` | `7` / `null` |
+| `List<LineId>`, `LineId?[]`, `Dictionary<string, LineId>` | objects as elements | `[1,2]`, `[1,null]`, `{"a":1}` | the same |
+| `{LineId}`, without `@` | `"7"` | `"7"` | `7` |
+| `Dictionary<LineId, string>` with `@` | `[{"Key":{"Value":1,...},"Value":"a"}]` | `[{"Key":1,"Value":"a"}]` | `{"1":"a"}` |
+
+Limits:
+
+- An ID in a message template without `@` (`{LineId}`) is written as the string `"7"`, an `int` is written as the number `7`. Serilog
+  hands only a value with `@` to a destructuring policy, and offers no public hook for the other case. `Destructure.AsScalar<TId>()` does
+  not help: it writes the text of the ID and takes precedence over the transformation, so it also turns `{@Order}` into strings.
+  A `Guid` or `string` ID is identical to the raw value in both cases.
+- A dictionary whose key is an ID is written as a list of key and value pairs, because Serilog writes a dictionary as an object only
+  for scalar key types. The ID in the pair is transformed, the shape differs from `Dictionary<int, string>`.
+- A nullable ID needs no registration of its own, Serilog unwraps `Nullable<T>` and applies the transformation of the ID.
+- A `Ulid` ID is transformed into a `Ulid`, which Serilog then writes like a raw `Ulid`.
+- The delegate returns `object`, so the raw value is boxed when it is logged with `@`.
+- Serilog creates the logger from the configuration once. Call `Destructure{Assembly}Ids()` before `CreateLogger()`, and call it
+  once per assembly with IDs when IDs of several assemblies are logged.
+- `Microsoft.Extensions.Logging` has no destructuring. Measured with `Microsoft.Extensions.Logging.Console` 10.0.0 and the JSON
+  formatter: a record that contains IDs is logged through its `ToString`, like the record with raw values. An `int` ID in a message
+  template is written as the string `"7"` (the raw `int` as the number `7`), a `Guid` or `string` ID is identical to the raw value.
+  The provider receives the ID as the state value, so each provider decides how it is written. The generator does nothing for it.
+- Tested with Serilog 4.4.2.
+
 ### FastEndpoints
 
 FastEndpoints binds a single ID from the route, the query string and the JSON body without any registration. It binds a
@@ -892,7 +952,7 @@ TypeConverter output is in [docs/benchmarks.md](https://github.com/dailydevops/i
 By default the generator creates every integration it detects, except the opt-in TypeConverter and Newtonsoft.Json
 (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
-attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper`, `IdSupportMessagePack`, `IdSupportOrleans` and `IdSupportNewtonsoftJson`.
+attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper`, `IdSupportMessagePack`, `IdSupportOrleans`, `IdSupportNewtonsoftJson` and `IdSupportSerilog`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:
 
 ```csharp
@@ -918,7 +978,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
 - Tested with projects targeting .NET 10.0 and .NET 11.0
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3), `Orleans` (7 or later) and `Newtonsoft.Json` for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3), `Orleans` (7 or later), `Newtonsoft.Json` and `Serilog` for
   their integrations
 
 ## Documentation

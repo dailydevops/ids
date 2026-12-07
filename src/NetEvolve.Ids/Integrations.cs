@@ -15,6 +15,7 @@ internal enum Integrations
     MessagePack = 128,
     Orleans = 256,
     NewtonsoftJson = 512,
+    Serilog = 1024,
     All =
         EntityFramework
         | SystemTextJson
@@ -25,5 +26,6 @@ internal enum Integrations
         | Dapper
         | MessagePack
         | Orleans
-        | NewtonsoftJson,
+        | NewtonsoftJson
+        | Serilog,
 }

@@ -6,7 +6,7 @@
 
 A source generator for strongly typed IDs in .NET with zero overhead compared to the raw value. It turns a
 `partial struct` marked with `[Id<T>]` into a complete ID type, so IDs of different entities can no longer be mixed up.
-The generated code integrates with Entity Framework Core, System.Text.Json, TypeConverter, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack, Orleans and Newtonsoft.Json. The package ships
+The generated code integrates with Entity Framework Core, System.Text.Json, TypeConverter, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack, Orleans, Newtonsoft.Json and Serilog. The package ships
 as a Roslyn component only and adds no runtime dependency to the consuming project.
 
 The usage documentation is in the [package README](src/NetEvolve.Ids/README.md), which is also shown on
@@ -41,7 +41,7 @@ The solution consists of one package, its tests and its benchmarks:
 
 - Generated IDs - constructor, equality, comparison, formatting, parsing and conversions for 11 backing types
 - Time-ordered IDs - `New()` for `Guid` (version 7) and `Ulid` IDs
-- Integrations - Entity Framework Core, System.Text.Json, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack and Orleans, detected automatically; TypeConverter and Newtonsoft.Json on request with `[IdSupportTypeConverter]` and `[IdSupportNewtonsoftJson]` (which includes the TypeConverter)
+- Integrations - Entity Framework Core, System.Text.Json, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack, Orleans and Serilog, detected automatically; TypeConverter and Newtonsoft.Json on request with `[IdSupportTypeConverter]` and `[IdSupportNewtonsoftJson]` (which includes the TypeConverter)
 - Build cost - the generated converters cost compile time per ID, measured in [docs/benchmarks.md](docs/benchmarks.md#build-cost-buildcostbenchmarks)
 - Analyzer - ten rules for declaration mistakes, documented in [docs/rules/usage](docs/rules/usage)
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks

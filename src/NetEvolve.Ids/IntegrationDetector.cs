@@ -50,6 +50,8 @@ internal static class IntegrationDetector
         (Integrations.Orleans, "Orleans.Serialization.Codecs.IFieldCodec`1", ["Orleans.Serialization"], null),
         // The base class of every Newtonsoft.Json converter; Newtonsoft.Json is the one assembly that defines it.
         (Integrations.NewtonsoftJson, "Newtonsoft.Json.JsonConverter", ["Newtonsoft.Json"], null),
+        // The logger configuration of Serilog; Serilog is the one assembly that defines it (the sinks and extensions packages only reference it).
+        (Integrations.Serilog, "Serilog.LoggerConfiguration", ["Serilog"], null),
     ];
 
     internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)

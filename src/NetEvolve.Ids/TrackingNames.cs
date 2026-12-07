@@ -26,4 +26,6 @@ internal static class TrackingNames
     internal const string MessagePackFormatters = nameof(MessagePackFormatters);
 
     internal const string OrleansTypeManifest = nameof(OrleansTypeManifest);
+
+    internal const string SerilogDestructuring = nameof(SerilogDestructuring);
 }
