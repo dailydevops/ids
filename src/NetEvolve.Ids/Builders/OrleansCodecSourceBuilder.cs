@@ -27,7 +27,7 @@ internal static class OrleansCodecSourceBuilder
                 && !resolved.Declaration.HasOrleansSerializerAttribute
                 && resolved.Integrations.HasFlag(Integrations.Orleans)
             )
-            .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
+            .Select(static (resolved, _) => GeneratedSource.GetOwnerName(resolved.Declaration, Integrations.Orleans))
             .Collect()
             .WithTrackingName(TrackingNames.OrleansTypeManifest);
 
@@ -48,7 +48,7 @@ internal static class OrleansCodecSourceBuilder
 
     private static string BuildStruct(IdDeclaration declaration)
     {
-        var name = declaration.Name;
+        var name = GeneratedSource.GetReference(declaration);
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string orleans = "global::Orleans.Serialization";
@@ -86,7 +86,7 @@ internal static class OrleansCodecSourceBuilder
                 """;
 
         var header = $$"""
-            {{accessibility}}readonly partial struct {{name}}
+            {{GeneratedSource.GetTypeHeader(declaration)}}
             {
             """;
         var members = string.Join("\n\n", new[] { codec, copier }.Where(static m => m.Length > 0));

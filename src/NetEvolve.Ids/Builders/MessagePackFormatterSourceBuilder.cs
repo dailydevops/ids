@@ -40,7 +40,9 @@ internal static class MessagePackFormatterSourceBuilder
                 && !resolved.Declaration.HasMessagePackFormatterAttribute
                 && resolved.Integrations.HasFlag(Integrations.MessagePack)
             )
-            .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
+            .Select(
+                static (resolved, _) => GeneratedSource.GetOwnerName(resolved.Declaration, Integrations.MessagePack)
+            )
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(
@@ -67,14 +69,18 @@ internal static class MessagePackFormatterSourceBuilder
 
     private static string BuildStruct(IdDeclaration declaration)
     {
-        var name = declaration.Name;
+        var name = GeneratedSource.GetReference(declaration);
+        var label = declaration.Name;
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string pack = "global::MessagePack";
         const string options = pack + ".MessagePackSerializerOptions";
+        // The holder of a foreign ID has no attribute: the formatter is registered in the options instead.
+        var attribute = declaration.IsForeign
+            ? string.Empty
+            : $"[{pack}.MessagePackFormatter(typeof({name}.MessagePackFormatter))]\n";
         var header = $$"""
-            [{{pack}}.MessagePackFormatter(typeof({{name}}.MessagePackFormatter))]
-            {{accessibility}}readonly partial struct {{name}}
+            {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
             {
             """;
 
@@ -90,7 +96,7 @@ internal static class MessagePackFormatterSourceBuilder
             // A nil is not a valid ID. The raw string reads it as null, the ID of a non-nullable type refuses it.
             write = "writer.Write(value.Value)";
             read =
-                $"new {name}(reader.ReadString() ?? throw new {pack}.MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {name}.\"))";
+                $"new {name}(reader.ReadString() ?? throw new {pack}.MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {label}.\"))";
         }
         else
         {

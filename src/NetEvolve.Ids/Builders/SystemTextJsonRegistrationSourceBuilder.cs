@@ -25,7 +25,9 @@ internal static class SystemTextJsonRegistrationSourceBuilder
                 && !resolved.Declaration.HasJsonConverterAttribute
                 && resolved.Integrations.HasFlag(Integrations.SystemTextJson)
             )
-            .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
+            .Select(
+                static (resolved, _) => GeneratedSource.GetOwnerName(resolved.Declaration, Integrations.SystemTextJson)
+            )
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(

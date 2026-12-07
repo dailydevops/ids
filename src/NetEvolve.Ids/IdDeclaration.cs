@@ -28,6 +28,8 @@ using Microsoft.CodeAnalysis;
 /// <param name="HasMessagePackFormatterAttribute">Whether any part of the declaration already carries <c>[MessagePackFormatter]</c>.</param>
 /// <param name="HasOrleansSerializerAttribute">Whether any part of the declaration already carries <c>[GenerateSerializer]</c> of Orleans.</param>
 /// <param name="HasNewtonsoftJsonConverterAttribute">Whether any part of the declaration already carries <c>[JsonConverter]</c> of Newtonsoft.Json.</param>
+/// <param name="IsForeign">Whether the ID is declared in a referenced assembly and its integrations are requested through <c>[assembly: IdSupport…&lt;T&gt;]</c>. Its integration types are then emitted as non-nested types.</param>
+/// <param name="ReusedIntegrations">Foreign IDs only: integrations whose generated nested types the declaring assembly already contains, so the requesting assembly refers to them instead of emitting its own.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -49,7 +51,9 @@ internal sealed record IdDeclaration(
     EquatableArray<ExplicitIntegration> ExplicitIntegrations,
     bool HasMessagePackFormatterAttribute = false,
     bool HasOrleansSerializerAttribute = false,
-    bool HasNewtonsoftJsonConverterAttribute = false
+    bool HasNewtonsoftJsonConverterAttribute = false,
+    bool IsForeign = false,
+    Integrations ReusedIntegrations = Integrations.None
 )
 {
     /// <summary>Whether the backing type is not supported, so no ID can be generated.</summary>

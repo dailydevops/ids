@@ -71,7 +71,7 @@ internal static class IdDeclarationFactory
                 hasNewtonsoftJsonConverter = true;
             }
             else if (
-                TryGetIntegration(candidateClass, out var integration)
+                TryGetIntegration(candidateClass, 0, out var integration)
                 && candidate.ApplicationSyntaxReference is { } reference
             )
             {
@@ -130,7 +130,7 @@ internal static class IdDeclarationFactory
         );
     }
 
-    private static SourceLocation ToSourceLocation(SyntaxNode node)
+    internal static SourceLocation ToSourceLocation(SyntaxNode node)
     {
         var location = node.GetLocation();
         var lineSpan = location.GetLineSpan();
@@ -138,11 +138,19 @@ internal static class IdDeclarationFactory
     }
 
     // The cheap name check comes first; the namespace is only rendered for a class with the expected name.
-    private static bool IsNamed(INamedTypeSymbol type, string @namespace, string name) =>
+    internal static bool IsNamed(INamedTypeSymbol type, string @namespace, string name) =>
         type.Name == name && type.ContainingNamespace?.ToDisplayString() == @namespace;
 
-    private static bool TryGetIntegration(INamedTypeSymbol type, out Integrations integration)
+    // The non-generic attributes request an integration for every ID of the assembly or for the type they sit on. The generic ones
+    // (arity 1) name one ID of a referenced assembly, see ForeignIdFactory.
+    internal static bool TryGetIntegration(INamedTypeSymbol type, int arity, out Integrations integration)
     {
+        if (type.Arity != arity)
+        {
+            integration = Integrations.None;
+            return false;
+        }
+
         integration = type.Name switch
         {
             "IdSupportEntityFrameworkAttribute" => Integrations.EntityFramework,
@@ -161,11 +169,11 @@ internal static class IdDeclarationFactory
         return integration != Integrations.None && type.ContainingNamespace?.ToDisplayString() == "NetEvolve.Ids";
     }
 
-    private static bool IsUlid(ITypeSymbol type) =>
+    internal static bool IsUlid(ITypeSymbol type) =>
         type is { ContainingAssembly.Name: "ByteAether.Ulid" } && type.ToDisplayString() == "ByteAether.Ulid.Ulid";
 
     // An unresolved type is left to the compiler, which reports it.
-    private static bool IsBuiltIn(ITypeSymbol type, string fullyQualifiedName) =>
+    internal static bool IsBuiltIn(ITypeSymbol type, string fullyQualifiedName) =>
         type.TypeKind == TypeKind.Error
         || type.SpecialType
             is SpecialType.System_Byte
@@ -220,7 +228,7 @@ internal static class IdDeclarationFactory
         {
             if (
                 attribute.AttributeClass is { } attributeClass
-                && TryGetIntegration(attributeClass, out var integration)
+                && TryGetIntegration(attributeClass, 0, out var integration)
                 && attribute.ApplicationSyntaxReference is { } reference
             )
             {
@@ -242,7 +250,7 @@ internal static class IdDeclarationFactory
             symbol.TypeParameters.Length
         );
 
-    private static string GetKeyword(INamedTypeSymbol symbol) =>
+    internal static string GetKeyword(INamedTypeSymbol symbol) =>
         (symbol.TypeKind, symbol.IsRecord) switch
         {
             (TypeKind.Struct, true) => "record struct",

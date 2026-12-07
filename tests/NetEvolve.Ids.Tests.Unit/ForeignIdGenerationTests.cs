@@ -62,7 +62,11 @@ public class ForeignIdGenerationTests
             DomainSource,
             cancellationToken: cancellationToken
         );
-        _ = Assembly.Load(domainImage);
+        // The image is loaded from memory, so the runtime does not find it by name on its own.
+        var domainAssembly = Assembly.Load(domainImage);
+        Assembly? Resolve(object? sender, ResolveEventArgs args) =>
+            args.Name == domainAssembly.FullName ? domainAssembly : null;
+        AppDomain.CurrentDomain.AssemblyResolve += Resolve;
         var compilation = GeneratorHarness.CreateCompilation(
             infra,
             $$"""
@@ -94,28 +98,36 @@ public class ForeignIdGenerationTests
             cancellationToken
         );
         var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
-        var assembly = GeneratorHarness.Load(updated);
-        var order = assembly.GetType("Infra.Order", throwOnError: true)!;
-        using var context = (DbContext)Activator.CreateInstance(assembly.GetType("Infra.Ctx", throwOnError: true)!)!;
-
-        var entity = context.Model.FindEntityType(order)!;
-
-        foreach (
-            var (name, provider, column) in new[]
-            {
-                ("Id", typeof(int), "INTEGER"),
-                ("Parent", typeof(int), "INTEGER"),
-                ("Customer", typeof(Guid), "TEXT"),
-            }
-        )
+        try
         {
-            var property = entity.FindProperty(name)!;
-            _ = await Assert.That(property.GetValueConverter()!.ProviderClrType).IsEqualTo(provider);
-            _ = await Assert.That(property.GetColumnType()).IsEqualTo(column);
-        }
+            var assembly = GeneratorHarness.Load(updated);
+            var order = assembly.GetType("Infra.Order", throwOnError: true)!;
+            using var context = (DbContext)
+                Activator.CreateInstance(assembly.GetType("Infra.Ctx", throwOnError: true)!)!;
 
-        _ = await Assert.That(entity.FindProperty("Related")!.IsPrimitiveCollection).IsTrue();
-        _ = await Assert.That(entity.GetNavigations()).IsEmpty();
+            var entity = context.Model.FindEntityType(order)!;
+
+            foreach (
+                var (name, provider, column) in new[]
+                {
+                    ("Id", typeof(int), "INTEGER"),
+                    ("Parent", typeof(int), "INTEGER"),
+                    ("Customer", typeof(Guid), "TEXT"),
+                }
+            )
+            {
+                var property = entity.FindProperty(name)!;
+                _ = await Assert.That(property.GetValueConverter()!.ProviderClrType).IsEqualTo(provider);
+                _ = await Assert.That(property.GetColumnType()).IsEqualTo(column);
+            }
+
+            _ = await Assert.That(entity.FindProperty("Related")!.IsPrimitiveCollection).IsTrue();
+            _ = await Assert.That(entity.GetNavigations()).IsEmpty();
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.AssemblyResolve -= Resolve;
+        }
     }
 
     [Test]
@@ -204,7 +216,7 @@ public class ForeignIdGenerationTests
 
         var (_, result) = Run(
             "Infra",
-            $"using NetEvolve.Ids;\n[assembly: {attribute}<Domain.OrderId>]\n[assembly: {attribute}]\n[Id<long>] public partial struct LocalId;",
+            $"using NetEvolve.Ids;\n[assembly: {attribute}<Domain.OrderId>]\n[Id<long>] public partial struct LocalId;",
             [GeneratorHarness.CreateReference(reference, cancellationToken)],
             cancellationToken
         );

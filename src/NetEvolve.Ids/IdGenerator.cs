@@ -147,15 +147,88 @@ internal sealed class IdGenerator : IIncrementalGenerator
             }
         });
 
-        EfCoreConventionSourceBuilder.Register(context, resolvedModels);
-        SystemTextJsonRegistrationSourceBuilder.Register(context, resolvedModels);
-        OpenApiSchemaSourceBuilder.Register(context, resolvedModels);
-        NSwagSchemaSourceBuilder.Register(context, resolvedModels);
-        SwashbuckleSchemaSourceBuilder.Register(context, resolvedModels);
-        DapperTypeHandlerSourceBuilder.Register(context, resolvedModels);
-        JsonSchemaSourceBuilder.Register(context, resolvedModels);
-        MessagePackFormatterSourceBuilder.Register(context, resolvedModels);
-        OrleansCodecSourceBuilder.Register(context, resolvedModels);
-        SerilogDestructuringSourceBuilder.Register(context, resolvedModels);
+        // IDs of referenced assemblies, requested through [assembly: IdSupport...<T>]. The model is built from the referenced
+        // symbol, so it takes part in the pipeline like a local ID.
+        var foreignRequests = context
+            .CompilationProvider.Select(
+                static (compilation, cancellationToken) => ForeignIdFactory.Collect(compilation, cancellationToken)
+            )
+            .WithTrackingName(TrackingNames.ForeignRequests);
+
+        context.RegisterSourceOutput(foreignRequests.Combine(integrations), static (output, pair) =>
+            DeclarationDiagnostics.ReportForeign(output, pair.Left, pair.Right)
+        );
+
+        var foreignResolvedModels = foreignRequests
+            .Select(static (requests, _) => ForeignIdFactory.ToModels(requests))
+            .WithTrackingName(TrackingNames.ForeignModels)
+            .Combine(integrations)
+            .SelectMany(static (pair, _) => ForeignIdFactory.Resolve(pair.Left, pair.Right))
+            .WithTrackingName(TrackingNames.ForeignResolvedModels);
+
+        // The types of a foreign ID are emitted into this assembly, unless the declaring assembly generated them already.
+        context.RegisterSourceOutput(foreignResolvedModels, static (output, resolved) =>
+        {
+            var (declaration, requested, isValid) = resolved;
+            var emit = requested & ~declaration.ReusedIntegrations;
+            if (!isValid)
+            {
+                return;
+            }
+
+            if (emit.HasFlag(Integrations.EntityFramework))
+            {
+                output.AddSource(
+                    GeneratedSource.GetHintName(declaration, "Foreign.EfCore"),
+                    EfCoreSourceBuilder.Build(declaration)
+                );
+            }
+            // The same exceptions as for a local ID: the converter, formatter or serializer of the user wins.
+            if (emit.HasFlag(Integrations.SystemTextJson) && !declaration.HasJsonConverterAttribute)
+            {
+                output.AddSource(
+                    GeneratedSource.GetHintName(declaration, "Foreign.SystemTextJson"),
+                    SystemTextJsonSourceBuilder.Build(declaration)
+                );
+            }
+            if (emit.HasFlag(Integrations.Dapper))
+            {
+                output.AddSource(
+                    GeneratedSource.GetHintName(declaration, "Foreign.Dapper"),
+                    DapperTypeHandlerSourceBuilder.Build(declaration)
+                );
+            }
+            if (emit.HasFlag(Integrations.MessagePack) && !declaration.HasMessagePackFormatterAttribute)
+            {
+                output.AddSource(
+                    GeneratedSource.GetHintName(declaration, "Foreign.MessagePack"),
+                    MessagePackFormatterSourceBuilder.Build(declaration)
+                );
+            }
+            if (emit.HasFlag(Integrations.Orleans) && !declaration.HasOrleansSerializerAttribute)
+            {
+                output.AddSource(
+                    GeneratedSource.GetHintName(declaration, "Foreign.Orleans"),
+                    OrleansCodecSourceBuilder.Build(declaration)
+                );
+            }
+        });
+
+        // The registration of an assembly covers its own IDs and the requested IDs of referenced assemblies.
+        var allResolvedModels = resolvedModels
+            .Collect()
+            .Combine(foreignResolvedModels.Collect())
+            .SelectMany(static (pair, _) => pair.Left.AddRange(pair.Right));
+
+        EfCoreConventionSourceBuilder.Register(context, allResolvedModels);
+        SystemTextJsonRegistrationSourceBuilder.Register(context, allResolvedModels);
+        OpenApiSchemaSourceBuilder.Register(context, allResolvedModels);
+        NSwagSchemaSourceBuilder.Register(context, allResolvedModels);
+        SwashbuckleSchemaSourceBuilder.Register(context, allResolvedModels);
+        DapperTypeHandlerSourceBuilder.Register(context, allResolvedModels);
+        JsonSchemaSourceBuilder.Register(context, allResolvedModels);
+        MessagePackFormatterSourceBuilder.Register(context, allResolvedModels);
+        OrleansCodecSourceBuilder.Register(context, allResolvedModels);
+        SerilogDestructuringSourceBuilder.Register(context, allResolvedModels);
     }
 }

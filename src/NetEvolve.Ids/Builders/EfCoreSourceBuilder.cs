@@ -8,13 +8,14 @@ internal static class EfCoreSourceBuilder
 
     private static string BuildStruct(IdDeclaration declaration)
     {
-        var name = declaration.Name;
+        var name = GeneratedSource.GetReference(declaration);
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
+        var header = GeneratedSource.GetTypeHeader(declaration);
         var members = declaration.BackingIsUlid
-            ? BuildUlid(name, accessibility)
+            ? BuildUlid(name, accessibility, header)
             : $$"""
-                {{accessibility}}readonly partial struct {{name}}
+                {{header}}
                 {
                     /// <summary>Maps <see cref="{{name}}"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
                     {{accessibility}}sealed class EfCoreValueConverter
@@ -31,8 +32,8 @@ internal static class EfCoreSourceBuilder
 
     // Ulid has no provider mapping. Its bytes are big-endian and start with the timestamp, so binary ordering is chronological.
     // The span overload of Ulid.New cannot appear in an expression tree, hence the static helper.
-    private static string BuildUlid(string name, string accessibility) => $$"""
-        {{accessibility}}readonly partial struct {{name}}
+    private static string BuildUlid(string name, string accessibility, string header) => $$"""
+        {{header}}
         {
             /// <summary>Maps <see cref="{{name}}"/> to the 16 bytes of its ULID, which sort chronologically in the database.</summary>
             {{accessibility}}sealed class EfCoreValueConverter
