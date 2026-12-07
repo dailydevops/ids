@@ -1,11 +1,11 @@
 <Project>
   <PropertyGroup Label="Package settings">
     <Title>$(MSBuildProjectName)</Title>
-    <Description>Source generator for strongly typed IDs with zero overhead compared to the raw value.</Description>
+    <Description>Roslyn source generator for strongly typed IDs in C#, backed by integers, Guid, Ulid or string, with integrations for EF Core, System.Text.Json, OpenAPI, Dapper, MessagePack, Orleans and more.</Description>
     <RepositoryUrl>https://github.com/dailydevops/ids.git</RepositoryUrl>
     <PackageProjectUrl>https://github.com/dailydevops/ids</PackageProjectUrl>
     <PackageReleaseNotes>$(PackageProjectUrl)/releases</PackageReleaseNotes>
-    <PackageTags>ids;strongly-typed;source-generator;roslyn</PackageTags>
+    <PackageTags>dotnet;csharp;roslyn;source-generator;strongly-typed-ids;strongly-typed;ids;value-objects;efcore;system-text-json;openapi;nativeaot</PackageTags>
     <CopyrightYearStart>2026</CopyrightYearStart>
 
     <DisableRecommendedPackage>Meziantou.Analyzer</DisableRecommendedPackage>
