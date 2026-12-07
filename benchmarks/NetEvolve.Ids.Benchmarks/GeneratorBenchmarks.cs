@@ -28,7 +28,7 @@ public class GeneratorBenchmarks
 
     /// <summary>
     /// The metadata references: the runtime of the benchmark process, or additionally the ASP.NET Core shared framework
-    /// (about 300 references together, like an ASP.NET Core and EF Core application).
+    /// (about 350 references together, like an ASP.NET Core and EF Core application).
     /// </summary>
     [Params(ReferenceSet.Runtime, ReferenceSet.AspNetCore)]
     public ReferenceSet References { get; set; }
