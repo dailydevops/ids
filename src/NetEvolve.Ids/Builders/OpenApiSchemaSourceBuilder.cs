@@ -83,29 +83,22 @@ internal static class OpenApiSchemaSourceBuilder
                         }
 
                         // The raw type of an ID, also for its Nullable form. Null for every other type.
-                        private static global::System.Type? GetRawType(global::System.Type type)
-                        {
-                            type = global::System.Nullable.GetUnderlyingType(type) ?? type;
-
+                        private static global::System.Type? GetRawType(global::System.Type type) =>
+                            _rawTypes.TryGetValue(global::System.Nullable.GetUnderlyingType(type) ?? type, out var raw) ? raw : null;
                 """
             );
 
-        foreach (var id in ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal))
-        {
-            _ = source
-                .Append("            if (type == typeof(")
-                .Append(id.TypeName)
-                .Append("))\n            {\n                return typeof(")
-                .Append(id.BackingType)
-                .Append(");\n            }\n\n");
-        }
+        GeneratedSource.AppendTypeTable(
+            source,
+            "_rawTypes",
+            "global::System.Type",
+            ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal)
+                .Select(static i => (i.TypeName, "typeof(" + i.BackingType + ")"))
+        );
 
         return source
             .Append(
                 """
-                            return null;
-                        }
-
                         internal sealed class IdSchemaTransformer : global::Microsoft.AspNetCore.OpenApi.IOpenApiSchemaTransformer
                         {
                             public async global::System.Threading.Tasks.Task TransformAsync(

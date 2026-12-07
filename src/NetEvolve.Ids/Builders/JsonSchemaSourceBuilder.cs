@@ -160,28 +160,24 @@ internal static class JsonSchemaSourceBuilder
                         )
                         {
                             var underlying = global::System.Nullable.GetUnderlyingType(type);
-                            var isNullable = underlying is not null;
-                            type = underlying ?? type;
-
+                            return _schemas.TryGetValue(underlying ?? type, out var create)
+                                ? create(handling, isProperty, underlying is not null)
+                                : null;
+                        }
                 """
             );
 
-        foreach (var id in ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal))
-        {
-            _ = source
-                .Append("            if (type == typeof(")
-                .Append(id.TypeName)
-                .Append("))\n            {\n                return ")
-                .Append(GetSchemaCall(id))
-                .Append(";\n            }\n\n");
-        }
+        GeneratedSource.AppendTypeTable(
+            source,
+            "_schemas",
+            "global::System.Func<global::System.Text.Json.Serialization.JsonNumberHandling, bool, bool, global::System.Text.Json.Nodes.JsonNode>",
+            ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal)
+                .Select(static id => (id.TypeName, "static (handling, isProperty, isNullable) => " + GetSchemaCall(id)))
+        );
 
         return source
             .Append(
                 """
-                            return null;
-                        }
-
                         // The exporter writes {"type":"integer"}, or a string or an integer with a pattern when the options allow numbers in strings.
                         private static global::System.Text.Json.Nodes.JsonNode IntegerSchema(
                             global::System.Text.Json.Serialization.JsonNumberHandling handling,

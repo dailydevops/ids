@@ -25,31 +25,16 @@ namespace NetEvolve.Ids
         }
 
         // The raw type of an ID, also for its Nullable form. Null for every other type.
-        private static global::System.Type? GetRawType(global::System.Type type)
+        private static global::System.Type? GetRawType(global::System.Type type) =>
+            _rawTypes.TryGetValue(global::System.Nullable.GetUnderlyingType(type) ?? type, out var raw) ? raw : null;
+
+        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Type> _rawTypes = new()
         {
-            type = global::System.Nullable.GetUnderlyingType(type) ?? type;
-            if (type == typeof(global::GlobalId))
-            {
-                return typeof(string);
-            }
-
-            if (type == typeof(global::Shop.CustomerId))
-            {
-                return typeof(global::System.Guid);
-            }
-
-            if (type == typeof(global::Shop.OrderId))
-            {
-                return typeof(int);
-            }
-
-            if (type == typeof(global::Shop.Outer.LineId))
-            {
-                return typeof(long);
-            }
-
-            return null;
-        }
+            [typeof(global::GlobalId)] = typeof(string),
+            [typeof(global::Shop.CustomerId)] = typeof(global::System.Guid),
+            [typeof(global::Shop.OrderId)] = typeof(int),
+            [typeof(global::Shop.Outer.LineId)] = typeof(long),
+        };
 
         internal sealed class IdSchemaTransformer : global::Microsoft.AspNetCore.OpenApi.IOpenApiSchemaTransformer
         {

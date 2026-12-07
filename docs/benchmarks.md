@@ -466,3 +466,24 @@ To reproduce:
 ```shell
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*BuildCostBenchmarks*"
 ```
+
+### TypeLookupBenchmarks
+
+The `GetRawType` lookup of the generated OpenAPI extensions, with 10 and 1000 IDs, as a hit on the ID that sorts last and as a miss.
+The benchmark runs the generator on synthetic IDs and compiles the lookup of the generated source, so it measures what the generator emits.
+Run on .NET 11.0.0 (11.0.0-rc.2), in-process, on the shared machine. Before: one `if` block per ID; after: one static `Dictionary<Type, Type>`.
+
+| Count | Lookup | Before | After |
+|------:|--------|-------:|------:|
+| 10    | hit    | 84.25 ns | 42.43 ns |
+| 10    | miss   | 57.86 ns | 43.88 ns |
+| 1000  | hit    | 27,187.96 ns | 45.40 ns |
+| 1000  | miss   | 20,205.34 ns | 17.04 ns |
+
+The generated OpenAPI file has 164 lines for 10 IDs before and 125 after, and 5114 lines for 1000 IDs before and 1115 after.
+
+To reproduce:
+
+```shell
+dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*TypeLookupBenchmarks*"
+```

@@ -29,30 +29,17 @@ namespace NetEvolve.Ids
         }
 
         // The schema of an ID, null for every other type.
-        private static global::Microsoft.OpenApi.IOpenApiSchema? GetSchema(global::System.Type type)
+        private static global::Microsoft.OpenApi.IOpenApiSchema? GetSchema(global::System.Type type) =>
+            _schemas.TryGetValue(type, out var create) ? create() : null;
+
+        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<global::Microsoft.OpenApi.IOpenApiSchema>> _schemas = new()
         {
-            if (type == typeof(global::GlobalId))
-            {
-                return Text(null);
-            }
+            [typeof(global::GlobalId)] = static () => Text(null),
+            [typeof(global::Shop.CustomerId)] = static () => Text("uuid"),
+            [typeof(global::Shop.OrderId)] = static () => Integer("int32"),
+            [typeof(global::Shop.Outer.LineId)] = static () => Integer("int64"),
+        };
 
-            if (type == typeof(global::Shop.CustomerId))
-            {
-                return Text("uuid");
-            }
-
-            if (type == typeof(global::Shop.OrderId))
-            {
-                return Integer("int32");
-            }
-
-            if (type == typeof(global::Shop.Outer.LineId))
-            {
-                return Integer("int64");
-            }
-
-            return null;
-        }
 
         // The ApiExplorer describes a route parameter of a type with TryParse (minimal APIs) as string, and MapType never sees
         // the ID then, so the declared type of the parameter wins.

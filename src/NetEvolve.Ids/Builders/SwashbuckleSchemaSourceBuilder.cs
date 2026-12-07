@@ -97,23 +97,29 @@ internal static class SwashbuckleSchemaSourceBuilder
                     }
 
                     // The schema of an ID, null for every other type.
-                    private static global::Microsoft.OpenApi.IOpenApiSchema? GetSchema(global::System.Type type)
-                    {
-
+                    private static global::Microsoft.OpenApi.IOpenApiSchema? GetSchema(global::System.Type type) =>
+                        _schemas.TryGetValue(type, out var create) ? create() : null;
             """
         );
 
-        foreach (var id in ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal))
-        {
-            var (kind, format) = Describe(id.BackingType);
-            AppendLookup(source, id.TypeName, kind, format);
-        }
+        GeneratedSource.AppendTypeTable(
+            source,
+            "_schemas",
+            "global::System.Func<global::Microsoft.OpenApi.IOpenApiSchema>",
+            ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal)
+                .Select(static id =>
+                {
+                    var (kind, format) = Describe(id.BackingType);
+                    return (
+                        id.TypeName,
+                        "static () => " + kind + "(" + (format is null ? "null" : "\"" + format + "\"") + ")"
+                    );
+                })
+        );
 
         return source
             .Append(
                 """
-                            return null;
-                        }
 
                         // The ApiExplorer describes a route parameter of a type with TryParse (minimal APIs) as string, and MapType never sees
                         // the ID then, so the declared type of the parameter wins.
@@ -173,16 +179,6 @@ internal static class SwashbuckleSchemaSourceBuilder
             "long" or "ulong" => ("Integer", "int64"),
             _ => ("Integer", "int32"),
         };
-
-    private static void AppendLookup(StringBuilder source, string typeName, string kind, string? format) =>
-        source
-            .Append("            if (type == typeof(")
-            .Append(typeName)
-            .Append("))\n            {\n                return ")
-            .Append(kind)
-            .Append('(')
-            .Append(format is null ? "null" : "\"" + format + "\"")
-            .Append(");\n            }\n\n");
 
     private static void AppendMapping(
         StringBuilder source,

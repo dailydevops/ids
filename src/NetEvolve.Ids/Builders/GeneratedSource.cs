@@ -163,4 +163,32 @@ internal static class GeneratedSource
             Accessibility.ProtectedOrInternal => "protected internal ",
             _ => string.Empty,
         };
+
+    /// <summary>
+    /// Appends a static lookup table from <c>System.Type</c> to <paramref name="valueType"/> with one line per entry, so
+    /// a lookup costs the same for one ID and for a thousand. Only <see langword="typeof"/> and constants appear in it, which keeps it
+    /// trimming and NativeAOT safe.
+    /// </summary>
+    internal static void AppendTypeTable(
+        StringBuilder source,
+        string name,
+        string valueType,
+        IEnumerable<(string Key, string Value)> entries
+    )
+    {
+        _ = source
+            .Append(
+                "\n\n        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, "
+            )
+            .Append(valueType)
+            .Append("> ")
+            .Append(name)
+            .Append(" = new()\n        {\n");
+        foreach (var (key, value) in entries)
+        {
+            _ = source.Append("            [typeof(").Append(key).Append(")] = ").Append(value).Append(",\n");
+        }
+
+        _ = source.Append("        };\n\n");
+    }
 }

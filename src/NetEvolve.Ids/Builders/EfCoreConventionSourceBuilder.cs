@@ -123,7 +123,18 @@ internal static class EfCoreConventionSourceBuilder
                         configurationBuilder.Conventions.Add(static _ => new KeyConvention());
                         return configurationBuilder;
                     }
+            """
+        );
 
+        GeneratedSource.AppendTypeTable(
+            source,
+            "_converters",
+            "global::System.Func<global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter>",
+            ordered.Select(static id => (id.Name, "static () => new " + id.ConverterOwner + ".EfCoreValueConverter()"))
+        );
+
+        _ = source.Append(
+            """
                     // Without this, EF Core cannot tell that a collection of IDs is a collection of mapped values and takes
                     // the property for a navigation. The shapes are registered as properties above, the element is mapped here.
                     private sealed class CollectionConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IPropertyAddedConvention
@@ -135,25 +146,11 @@ internal static class EfCoreConventionSourceBuilder
                         {
                             var type = propertyBuilder.Metadata.ClrType;
                             var element = type.IsArray ? type.GetElementType() : IsCollectionShape(type) ? type.GetGenericArguments()[0] : null;
-                            global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter = null;
+                            global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter =
+                                element is not null && _converters.TryGetValue(element, out var create) ? create() : null;
 
             """
         );
-
-        var keyword = "if";
-        foreach (var id in ordered)
-        {
-            var typeName = id.Name;
-            _ = source
-                .Append("                ")
-                .Append(keyword)
-                .Append(" (element == typeof(")
-                .Append(typeName)
-                .Append("))\n                {\n                    converter = new ")
-                .Append(id.ConverterOwner)
-                .Append(".EfCoreValueConverter();\n                }\n");
-            keyword = "else if";
-        }
 
         _ = source.Append(
             """
@@ -189,8 +186,22 @@ internal static class EfCoreConventionSourceBuilder
                                 || definition == typeof(global::System.Collections.Generic.IReadOnlyCollection<>);
                         }
                     }
+            """
+        );
 
+        var generating = ordered.Where(static i => i.GeneratesValue).ToArray();
+        GeneratedSource.AppendTypeTable(
+            source,
+            "_generators",
+            "global::System.Type",
+            generating.Select(
+                static (id, i) =>
+                    (id.Name, "typeof(IdValueGeneratorFactory" + i.ToString(CultureInfo.InvariantCulture) + ")")
+            )
+        );
 
+        _ = source.Append(
+            """
                     // EF Core generates the value of a raw Guid key on add but not of a value-converted key. This does the same
                     // for the Guid and Ulid IDs by calling their New(). An explicit value generation configuration or a database default wins,
                     // composite keys are left alone, and so is a key that is also a foreign key.
@@ -210,24 +221,10 @@ internal static class EfCoreConventionSourceBuilder
                                 }
 
                                 var property = key.Properties[0];
-                                global::System.Type? generator = null;
+                                _generators.TryGetValue(property.ClrType, out var generator);
+
             """
         );
-
-        var generating = ordered.Where(static i => i.GeneratesValue).ToArray();
-        keyword = "if";
-        for (var i = 0; i < generating.Length; i++)
-        {
-            _ = source
-                .Append("                    ")
-                .Append(keyword)
-                .Append(" (property.ClrType == typeof(")
-                .Append(generating[i].Name)
-                .Append("))\n                    {\n                        generator = typeof(IdValueGeneratorFactory")
-                .Append(i.ToString(CultureInfo.InvariantCulture))
-                .Append(");\n                    }\n");
-            keyword = "else if";
-        }
 
         _ = source.Append(
             """

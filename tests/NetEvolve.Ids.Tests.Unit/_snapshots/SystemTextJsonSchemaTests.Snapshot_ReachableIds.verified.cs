@@ -71,40 +71,20 @@ namespace NetEvolve.Ids
         )
         {
             var underlying = global::System.Nullable.GetUnderlyingType(type);
-            var isNullable = underlying is not null;
-            type = underlying ?? type;
-            if (type == typeof(global::GlobalId))
-            {
-                return IntegerSchema(handling, isNullable);
-            }
-
-            if (type == typeof(global::Shop.CodeId))
-            {
-                return StringSchema(isProperty, isNullable);
-            }
-
-            if (type == typeof(global::Shop.CustomerId))
-            {
-                return GuidSchema(isNullable);
-            }
-
-            if (type == typeof(global::Shop.EventId))
-            {
-                return UlidSchema(isNullable);
-            }
-
-            if (type == typeof(global::Shop.OrderId))
-            {
-                return IntegerSchema(handling, isNullable);
-            }
-
-            if (type == typeof(global::Shop.Outer.LineId))
-            {
-                return IntegerSchema(handling, isNullable);
-            }
-
-            return null;
+            return _schemas.TryGetValue(underlying ?? type, out var create)
+                ? create(handling, isProperty, underlying is not null)
+                : null;
         }
+
+        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<global::System.Text.Json.Serialization.JsonNumberHandling, bool, bool, global::System.Text.Json.Nodes.JsonNode>> _schemas = new()
+        {
+            [typeof(global::GlobalId)] = static (handling, isProperty, isNullable) => IntegerSchema(handling, isNullable),
+            [typeof(global::Shop.CodeId)] = static (handling, isProperty, isNullable) => StringSchema(isProperty, isNullable),
+            [typeof(global::Shop.CustomerId)] = static (handling, isProperty, isNullable) => GuidSchema(isNullable),
+            [typeof(global::Shop.EventId)] = static (handling, isProperty, isNullable) => UlidSchema(isNullable),
+            [typeof(global::Shop.OrderId)] = static (handling, isProperty, isNullable) => IntegerSchema(handling, isNullable),
+            [typeof(global::Shop.Outer.LineId)] = static (handling, isProperty, isNullable) => IntegerSchema(handling, isNullable),
+        };
 
         // The exporter writes {"type":"integer"}, or a string or an integer with a pattern when the options allow numbers in strings.
         private static global::System.Text.Json.Nodes.JsonNode IntegerSchema(

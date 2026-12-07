@@ -44,6 +44,14 @@ namespace NetEvolve.Ids
             return configurationBuilder;
         }
 
+        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter>> _converters = new()
+        {
+            [typeof(global::GlobalId)] = static () => new global::GlobalId.EfCoreValueConverter(),
+            [typeof(global::Shop.CustomerId)] = static () => new global::Shop.CustomerId.EfCoreValueConverter(),
+            [typeof(global::Shop.OrderId)] = static () => new global::Shop.OrderId.EfCoreValueConverter(),
+            [typeof(global::Shop.Outer.LineId)] = static () => new global::Shop.Outer.LineId.EfCoreValueConverter(),
+        };
+
         // Without this, EF Core cannot tell that a collection of IDs is a collection of mapped values and takes
         // the property for a navigation. The shapes are registered as properties above, the element is mapped here.
         private sealed class CollectionConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IPropertyAddedConvention
@@ -55,23 +63,8 @@ namespace NetEvolve.Ids
             {
                 var type = propertyBuilder.Metadata.ClrType;
                 var element = type.IsArray ? type.GetElementType() : IsCollectionShape(type) ? type.GetGenericArguments()[0] : null;
-                global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter = null;
-                if (element == typeof(global::GlobalId))
-                {
-                    converter = new global::GlobalId.EfCoreValueConverter();
-                }
-                else if (element == typeof(global::Shop.CustomerId))
-                {
-                    converter = new global::Shop.CustomerId.EfCoreValueConverter();
-                }
-                else if (element == typeof(global::Shop.OrderId))
-                {
-                    converter = new global::Shop.OrderId.EfCoreValueConverter();
-                }
-                else if (element == typeof(global::Shop.Outer.LineId))
-                {
-                    converter = new global::Shop.Outer.LineId.EfCoreValueConverter();
-                }
+                global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter =
+                    element is not null && _converters.TryGetValue(element, out var create) ? create() : null;
                 if (converter is null)
                 {
                     return;
@@ -105,6 +98,10 @@ namespace NetEvolve.Ids
             }
         }
 
+        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Type> _generators = new()
+        {
+            [typeof(global::Shop.CustomerId)] = typeof(IdValueGeneratorFactory0),
+        };
 
         // EF Core generates the value of a raw Guid key on add but not of a value-converted key. This does the same
         // for the Guid and Ulid IDs by calling their New(). An explicit value generation configuration or a database default wins,
@@ -125,10 +122,7 @@ namespace NetEvolve.Ids
                     }
 
                     var property = key.Properties[0];
-                    global::System.Type? generator = null;                    if (property.ClrType == typeof(global::Shop.CustomerId))
-                    {
-                        generator = typeof(IdValueGeneratorFactory0);
-                    }
+                    _generators.TryGetValue(property.ClrType, out var generator);
                         // A database default or computed column wins. The relational annotations are checked by name
                         // so this code needs no reference to the relational package.
                         if (generator is null
