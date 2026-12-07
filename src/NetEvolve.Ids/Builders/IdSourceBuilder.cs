@@ -5,7 +5,7 @@ using System.Text;
 /// <summary>Renders the generated part of an ID struct from its model.</summary>
 internal static class IdSourceBuilder
 {
-    private static readonly HashSet<string> IntegerTypes =
+    internal static readonly HashSet<string> IntegerTypes =
     [
         "byte",
         "sbyte",

@@ -361,6 +361,27 @@ app.Run();
 public partial struct OrderId;
 ```
 
+### FastEndpoints
+
+FastEndpoints binds a single ID from the route, the query string and the JSON body without any registration. It binds a
+collection from the query string, for example `?ids=1&ids=2`, by reading the values as a JSON array of strings with
+`System.Text.Json`. The converter of an integer-backed ID reads a number from a string under
+`JsonNumberHandling.AllowReadingFromString`, exactly like the raw type, so `List<LineId>`, `LineId[]` and
+`IEnumerable<LineId>` bind like `List<int>`. The following reads such a value:
+
+```csharp
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using NetEvolve.Ids;
+
+var options = new JsonSerializerOptions { NumberHandling = JsonNumberHandling.AllowReadingFromString };
+var ids = JsonSerializer.Deserialize<List<LineId>>("[\"1\",\"2\"]", options);
+
+[Id<int>]
+public partial struct LineId;
+```
+
 ## Configuration
 
 By default the generator creates every integration it detects (`[assembly: IdAutoGeneration(true)]`).

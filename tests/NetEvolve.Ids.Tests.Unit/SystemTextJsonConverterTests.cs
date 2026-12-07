@@ -118,6 +118,76 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [Arguments("byte")]
+    [Arguments("sbyte")]
+    [Arguments("short")]
+    [Arguments("ushort")]
+    [Arguments("int")]
+    [Arguments("uint")]
+    [Arguments("long")]
+    [Arguments("ulong")]
+    public async Task Json_NumberInAString_ReadsLikeTheRawValue(string backing, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using System;
+            using System.Linq;
+            using System.Collections.Generic;
+            using System.Text.Json;
+            using System.Text.Json.Serialization;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<{{backing}}>] public partial struct OrderId;
+                public static class Probe
+                {
+                    private static readonly JsonSerializerOptions Strings = new() { NumberHandling = JsonNumberHandling.AllowReadingFromString };
+
+                    // The outcome of the raw value and of the ID for the same input, [raw, id].
+                    public static string[][] Outcomes() =>
+                    [
+                        ..new[] { "\"7\"", "\"x\"", "\" 7\"", "\"+7\"", "\"7.0\"", "\"\"", "7" }.SelectMany(json => new[]
+                        {
+                            new[] { Run<{{backing}}>(json, Strings), Run<OrderId>(json, Strings) },
+                            new[] { Run<{{backing}}>(json, null), Run<OrderId>(json, null) },
+                        }),
+                        new[] { Run<List<{{backing}}>>("[\"7\",\"8\"]", Strings), Run<List<OrderId>>("[\"7\",\"8\"]", Strings) },
+                    ];
+
+                    private static string Run<T>(string json, JsonSerializerOptions? options)
+                    {
+                        try { return Render(JsonSerializer.Deserialize<T>(json, options)); }
+                        catch (Exception exception) { return exception.GetType().Name; }
+                    }
+
+                    private static string Render(object? value) =>
+                        value switch
+                        {
+                            null => "null",
+                            OrderId id => id.Value.ToString(),
+                            System.Collections.IEnumerable items => string.Join(",", items.Cast<object>().Select(Render)),
+                            _ => value.ToString()!,
+                        };
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var pairs = (string[][])
+            assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Outcomes")!.Invoke(null, null)!;
+
+        foreach (var pair in pairs)
+        {
+            _ = await Assert.That(pair[1]).IsEqualTo(pair[0]);
+        }
+
+        // Guard against a vacuous comparison: the string "7" does read as a number with the option on.
+        _ = await Assert.That(pairs[0][0]).IsEqualTo("7");
+    }
+
+    [Test]
     [Arguments("int", "42")]
     [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
     [Arguments("string", "\"abc\"")]
