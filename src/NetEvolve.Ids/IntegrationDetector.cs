@@ -42,6 +42,8 @@ internal static class IntegrationDetector
             ["Swashbuckle.AspNetCore.SwaggerGen"],
             HasMapTypeForOpenApi2
         ),
+        // The type handler base class of Dapper; Dapper is the one assembly that defines it.
+        (Integrations.Dapper, "Dapper.SqlMapper+TypeHandler`1", ["Dapper"], null),
     ];
 
     internal static IntegrationSettings Detect(Compilation compilation, CancellationToken cancellationToken)
