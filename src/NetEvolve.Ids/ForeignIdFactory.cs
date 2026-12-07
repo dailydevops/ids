@@ -196,7 +196,7 @@ internal static class ForeignIdFactory
         return new IdDeclaration(
             type.ContainingNamespace.IsGlobalNamespace ? null : type.ContainingNamespace.ToDisplayString(),
             new EquatableArray<ContainingType>(containingTypes.ToImmutable()),
-            type.Name,
+            IdDeclarationFactory.Escape(type.Name),
             type.DeclaredAccessibility,
             "struct",
             true,
