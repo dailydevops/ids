@@ -139,6 +139,8 @@ public class IdPipelineTests
     [Arguments(typeof(IdDeclaration))]
     [Arguments(typeof(ContainingType))]
     [Arguments(typeof(SourceLocation))]
+    [Arguments(typeof(ForeignRequest))]
+    [Arguments(typeof(ForeignModel))]
     public async Task Model_HoldsNoRoslynReferences(Type modelType)
     {
         ArgumentNullException.ThrowIfNull(modelType);

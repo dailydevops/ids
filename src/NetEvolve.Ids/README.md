@@ -23,6 +23,7 @@ component only and adds no runtime dependency to the consuming project.
 - Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body, with limits for query parameters
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
 - Dapper - a type handler per ID, registered with one call, for parameters and result columns
+- Layered solutions - the project that references an integration library requests it for the IDs of a referenced project with `[assembly: IdSupportEntityFramework<T>]` and its siblings
 - Analyzer - declaration mistakes are reported at compile time
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
 
@@ -126,6 +127,7 @@ Declaration mistakes are reported at compile time:
 - [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0009.md) - Integration library is not referenced
 - [NEID0010](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0010.md) - Backing type is not supported
 - [NEID0011](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0011.md) - ID is created inside an EF Core query
+- [NEID0012](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0012.md) - Type is not an ID of a referenced assembly
 
 ### Integrations
 
@@ -939,6 +941,96 @@ public readonly partial struct OrderId;
 A client created with `RestService.ForGenerated`, which does not use reflection, was observed to reject a collection of IDs
 with a `NotSupportedException` and to need System.Text.Json type metadata for a body.
 
+### IDs declared in a referenced project
+
+In a layered solution the domain project often references none of the integration libraries on purpose. Its IDs then get no
+Entity Framework Core converter and no OpenAPI schema, and the project that does reference the library cannot generate them
+the usual way. That project asks for the integration of an ID of a referenced project with a generic assembly attribute, one
+attribute per ID and integration:
+
+```csharp project=domain
+using NetEvolve.Ids;
+
+namespace Domain;
+
+[Id<int>]
+public partial struct OrderId;
+```
+
+```csharp project=requesting
+using Microsoft.EntityFrameworkCore;
+using NetEvolve.Ids;
+
+[assembly: IdSupportEntityFramework<Domain.OrderId>]
+
+namespace MyShop;
+
+public class ShopContext : DbContext
+{
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        configurationBuilder.ConfigureMyShopIds();
+}
+```
+
+The model of `ShopContext` maps `Domain.OrderId` like the raw `int`. The same request works for the other integrations:
+
+```csharp project=requesting
+using Microsoft.AspNetCore.OpenApi;
+using NetEvolve.Ids;
+
+[assembly: IdSupportOpenApi<Domain.OrderId>]
+
+namespace MyShop;
+
+public static class Documents
+{
+    public static OpenApiOptions Configure(OpenApiOptions options) => options.AddMyShopIdSchemas();
+}
+```
+
+The generator emits what the ID needs as non-nested types in the namespace `NetEvolve.Ids.ForeignIds` of the requesting
+project (the IDs of the domain project are not touched) and adds the ID to the registration method of the requesting
+project, next to its own IDs: `Configure{Assembly}Ids`, `Add{Assembly}IdSchemas`, `Add{Assembly}IdConverters`,
+`Add{Assembly}IdJsonSchemas`, `Add{Assembly}IdTypeHandlers`, `Add{Assembly}IdFormatters`, the Orleans type manifest and
+`Destructure{Assembly}Ids`. `{Assembly}` is the name of the requesting assembly.
+
+| Attribute | Integration |
+|-----------|-------------|
+| `[assembly: IdSupportEntityFramework<T>]` | Entity Framework Core |
+| `[assembly: IdSupportSystemTextJson<T>]` | System.Text.Json converter registration and `JsonSchemaExporter` helper |
+| `[assembly: IdSupportOpenApi<T>]` | OpenAPI |
+| `[assembly: IdSupportNSwag<T>]` | NSwag |
+| `[assembly: IdSupportSwashbuckle<T>]` | Swashbuckle |
+| `[assembly: IdSupportDapper<T>]` | Dapper |
+| `[assembly: IdSupportMessagePack<T>]` | MessagePack |
+| `[assembly: IdSupportOrleans<T>]` | Orleans |
+| `[assembly: IdSupportSerilog<T>]` | Serilog |
+
+Rules and limits:
+
+- The requesting project must reference the library of the integration, otherwise the request is reported as
+  [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0009.md). Requests work with
+  `[assembly: IdAutoGeneration(false)]` as well.
+- `T` has to be an ID that NetEvolve.Ids generated in a referenced assembly. Anything else, including an ID of the project
+  itself (use the non-generic attribute there), is reported as
+  [NEID0012](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0012.md) and generates nothing. The generator
+  recognizes such an ID by the `Id<T>` attribute that every project carries in its own copy, together with the public shape
+  the generated code uses: a plain, non-generic struct with a public constructor and `Value` of the backing type and the
+  explicit conversions to and from it. Generated code uses only these public members, so it stays NativeAOT compatible.
+- There is no attribute that covers all IDs of an assembly, and the generator does not scan referenced assemblies: every ID is named.
+- TypeConverter and Newtonsoft.Json cannot be requested for an ID of another project. The TypeConverter and the Newtonsoft.Json
+  converter work through an attribute on the ID itself (`[TypeConverter]`, `[JsonConverter]`), which only the declaring project
+  can attach, so request them there. (A Newtonsoft.Json converter could be registered in the settings instead, but the generator has
+  no registration helper for it, so there is nothing to feed an ID of another project into.)
+- The IDs of the declaring project carry the `[MessagePackFormatter]` and `[JsonConverter]` attributes only if that project
+  generated them. The requesting project adds no attribute: a request for MessagePack, and for System.Text.Json when the
+  declaring project does not generate the converter itself, works through the options returned by `Add{Assembly}IdFormatters` and
+  `Add{Assembly}IdConverters`. `MessagePackSerializer.Serialize(id)` with the default options does not find the formatter.
+- If the declaring project generates an integration itself (its project references the library, or System.Text.Json, which is part of the
+  shared framework), the requesting project uses that nested type in its registration and emits no second one.
+  Calling the registration methods of both projects registers the same type twice, which is harmless.
+- A converter, formatter or serializer attribute that the author of the ID applied by hand wins, as for an ID of the same project.
+
 ## Build cost
 
 The cost of an ID at build time is mostly the C# compiler binding and emitting the generated code, not the generator.
@@ -953,7 +1045,8 @@ By default the generator creates every integration it detects, except the opt-in
 (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
 attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag`, `IdSupportSwashbuckle`, `IdSupportDapper`, `IdSupportMessagePack`, `IdSupportOrleans`, `IdSupportNewtonsoftJson` and `IdSupportSerilog`.
-On an assembly the attribute applies to all IDs, on a single ID only to that ID:
+On an assembly the attribute applies to all IDs, on a single ID only to that ID. The generic form `[assembly: IdSupport*<T>]` requests an integration for one ID of a
+referenced project, see [IDs declared in a referenced project](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#ids-declared-in-a-referenced-project):
 
 ```csharp
 using NetEvolve.Ids;

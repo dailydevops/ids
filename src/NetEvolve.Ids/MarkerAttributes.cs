@@ -80,6 +80,51 @@ internal static class MarkerAttributes
             [global::Microsoft.CodeAnalysis.Embedded]
             [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
             internal sealed class IdSupportSerilogAttribute : global::System.Attribute { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportEntityFrameworkAttribute<T> : global::System.Attribute
+                where T : struct { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportSystemTextJsonAttribute<T> : global::System.Attribute
+                where T : struct { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportOpenApiAttribute<T> : global::System.Attribute
+                where T : struct { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportNSwagAttribute<T> : global::System.Attribute
+                where T : struct { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportSwashbuckleAttribute<T> : global::System.Attribute
+                where T : struct { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportDapperAttribute<T> : global::System.Attribute
+                where T : struct { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportMessagePackAttribute<T> : global::System.Attribute
+                where T : struct { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportOrleansAttribute<T> : global::System.Attribute
+                where T : struct { }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+            internal sealed class IdSupportSerilogAttribute<T> : global::System.Attribute
+                where T : struct { }
         }
         """;
 }

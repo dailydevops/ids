@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The domain project of a layered solution: it references neither Entity Framework Core, nor OpenAPI, nor any other
+       integration library. The IDs get the integrations in the projects that request them. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <!-- Without a documentation file, CS1591 does not ask for comments on the members the generator emits. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- A sample project by name (Xample): not a test project for dotnet test, not packable. -->
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The test packages and analyzers of the test projects have no use in a plain library. -->
+    <PackageReference Remove="TUnit" />
+    <PackageReference Remove="TUnit.Mocks" />
+    <PackageReference Remove="Verify.SourceGenerators" />
+    <PackageReference Remove="Verify.TUnit" />
+    <PackageReference Include="ByteAether.Ulid" />
+    <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

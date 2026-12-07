@@ -9,6 +9,12 @@ internal static class TrackingNames
 
     internal const string GenerationModels = nameof(GenerationModels);
 
+    internal const string ForeignRequests = nameof(ForeignRequests);
+
+    internal const string ForeignModels = nameof(ForeignModels);
+
+    internal const string ForeignResolvedModels = nameof(ForeignResolvedModels);
+
     internal const string ResolvedModels = nameof(ResolvedModels);
 
     internal const string Conventions = nameof(Conventions);

@@ -24,7 +24,8 @@ internal static class SystemTextJsonSourceBuilder
 
     private static string BuildStruct(IdDeclaration declaration)
     {
-        var name = declaration.Name;
+        var name = GeneratedSource.GetReference(declaration);
+        var label = declaration.Name;
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string json = "global::System.Text.Json";
@@ -49,9 +50,10 @@ internal static class SystemTextJsonSourceBuilder
                 + "            return raw.Item2;\n"
                 + "        }";
         // A converter attribute the user applied wins; a second one would be CS0579.
-        var attribute = declaration.HasJsonConverterAttribute
-            ? string.Empty
-            : $"[{json}.Serialization.JsonConverter(typeof({name}.SystemTextJsonConverter))]\n";
+        var attribute =
+            declaration.HasJsonConverterAttribute || declaration.IsForeign
+                ? string.Empty
+                : $"[{json}.Serialization.JsonConverter(typeof({name}.SystemTextJsonConverter))]\n";
         // The converter of the framework reads a number from a string only on the serializer's own path, which a call to
         // its Read bypasses. Without this branch a string such as "7" fails for an ID while the raw value reads it, under
         // JsonNumberHandling.AllowReadingFromString, which is how FastEndpoints binds a query collection. Anything the
@@ -65,7 +67,7 @@ internal static class SystemTextJsonSourceBuilder
                 + $"{pad}    ? new {name}(number)\n{pad}"
             : string.Empty;
         var header = $$"""
-            {{attribute}}{{accessibility}}readonly partial struct {{name}}
+            {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
             {
             """;
 
@@ -82,7 +84,7 @@ internal static class SystemTextJsonSourceBuilder
                             {{json}}.JsonSerializerOptions options
                         ) =>
                             reader.TokenType == {{json}}.JsonTokenType.Null
-                                ? throw new {{json}}.JsonException("A JSON null cannot be converted to a non-nullable {{name}}.")
+                                ? throw new {{json}}.JsonException("A JSON null cannot be converted to a non-nullable {{label}}.")
                                 {{numberInString}}: new {{name}}(Raw(options).Read(ref reader, typeof({{type}}), options)!);
 
                         public override void Write(

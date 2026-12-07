@@ -34,12 +34,13 @@ internal static class DapperTypeHandlerSourceBuilder
 
     private static string BuildStruct(IdDeclaration declaration)
     {
-        var name = declaration.Name;
+        var name = GeneratedSource.GetReference(declaration);
+        var label = declaration.Name;
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         var (dbType, assign, parse) = Describe(name, type);
         var fail =
-            $"_ => throw new global::System.InvalidCastException(\"Cannot convert a value of type \" + value?.GetType() + \" to {name}.\"),";
+            $"_ => throw new global::System.InvalidCastException(\"Cannot convert a value of type \" + value?.GetType() + \" to {label}.\"),";
 
         var cases = parse.Length == 0 ? string.Empty : parse + "\n                ";
         var body = type switch
@@ -48,12 +49,12 @@ internal static class DapperTypeHandlerSourceBuilder
                 $"new {name}(global::System.Convert.{integer.Convert}(value, {Culture}))",
             // Convert.ToString turns DBNull into an empty string, which would become a valid ID.
             "string" =>
-                $"value is global::System.DBNull ? throw new global::System.InvalidCastException(\"Cannot convert DBNull to {name}.\") : new {name}(global::System.Convert.ToString(value, {Culture})!)",
+                $"value is global::System.DBNull ? throw new global::System.InvalidCastException(\"Cannot convert DBNull to {label}.\") : new {name}(global::System.Convert.ToString(value, {Culture})!)",
             _ => $"value switch\n            {{\n                {cases}{fail}\n            }}",
         };
 
         return $$"""
-            {{accessibility}}readonly partial struct {{name}}
+            {{GeneratedSource.GetTypeHeader(declaration)}}
             {
                 /// <summary>
                 /// Reads and writes <see cref="{{name}}"/> as its raw value for Dapper. Dapper passes the value as <see cref="object"/>,
@@ -109,7 +110,7 @@ internal static class DapperTypeHandlerSourceBuilder
     {
         var typeNames = resolvedModels
             .Where(static resolved => resolved.IsValid && resolved.Integrations.HasFlag(Integrations.Dapper))
-            .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
+            .Select(static (resolved, _) => GeneratedSource.GetOwnerName(resolved.Declaration, Integrations.Dapper))
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(

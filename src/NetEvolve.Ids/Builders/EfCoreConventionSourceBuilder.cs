@@ -24,7 +24,8 @@ internal static class EfCoreConventionSourceBuilder
                 static (resolved, _) =>
                     new ConventionId(
                         GeneratedSource.GetTypeName(resolved.Declaration),
-                        GeneratesValue(resolved.Declaration)
+                        GeneratesValue(resolved.Declaration),
+                        GeneratedSource.GetOwnerName(resolved.Declaration, Integrations.EntityFramework)
                     )
             )
             .Collect();
@@ -59,8 +60,14 @@ internal static class EfCoreConventionSourceBuilder
         "global::System.Collections.Generic.IReadOnlyCollection<{0}>",
     ];
 
-    /// <summary>An ID of the convention, and whether EF Core generates its value on add (Guid and Ulid).</summary>
-    internal readonly record struct ConventionId(string Name, bool GeneratesValue);
+    /// <summary>
+    /// An ID of the convention, whether EF Core generates its value on add (Guid and Ulid), and the type that owns the nested
+    /// converter: the ID itself unless the converter of a foreign ID is emitted into the requesting assembly.
+    /// </summary>
+    internal readonly record struct ConventionId(string Name, bool GeneratesValue, string? Owner = null)
+    {
+        internal string ConverterOwner => Owner ?? Name;
+    }
 
     private static bool GeneratesValue(IdDeclaration declaration) =>
         declaration.BackingIsUlid || declaration.BackingType == "global::System.Guid";
@@ -92,13 +99,14 @@ internal static class EfCoreConventionSourceBuilder
             );
 
         var ordered = ids.OrderBy(static n => n.Name, StringComparer.Ordinal).ToArray();
-        foreach (var typeName in ordered.Select(static i => i.Name))
+        foreach (var id in ordered)
         {
+            var typeName = id.Name;
             _ = source
                 .Append("            _ = configurationBuilder.Properties<")
                 .Append(typeName)
                 .Append(">().HaveConversion<")
-                .Append(typeName)
+                .Append(id.ConverterOwner)
                 .Append(".EfCoreValueConverter>();\n");
             foreach (var collection in CollectionShapes)
             {
@@ -133,15 +141,16 @@ internal static class EfCoreConventionSourceBuilder
         );
 
         var keyword = "if";
-        foreach (var typeName in ordered.Select(static i => i.Name))
+        foreach (var id in ordered)
         {
+            var typeName = id.Name;
             _ = source
                 .Append("                ")
                 .Append(keyword)
                 .Append(" (element == typeof(")
                 .Append(typeName)
                 .Append("))\n                {\n                    converter = new ")
-                .Append(typeName)
+                .Append(id.ConverterOwner)
                 .Append(".EfCoreValueConverter();\n                }\n");
             keyword = "else if";
         }

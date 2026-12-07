@@ -91,6 +91,29 @@ internal static class GeneratorHarness
         return (updated, driver);
     }
 
+    /// <summary>
+    /// Runs the generator on a domain project and emits it, as a build does for a referenced project: the requesting
+    /// project sees the compiled assembly (metadata), not source.
+    /// </summary>
+    public static byte[] EmitDomain(
+        string assemblyName,
+        string source,
+        IEnumerable<MetadataReference>? additionalReferences = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (updated, _) = Run(
+            CreateCompilation(assemblyName, source, additionalReferences, cancellationToken),
+            cancellationToken
+        );
+        using var stream = new MemoryStream();
+        var result = updated.Emit(stream, cancellationToken: cancellationToken);
+        return result.Success
+            ? stream.ToArray()
+            : throw new InvalidOperationException(string.Join(Environment.NewLine, result.Diagnostics));
+    }
+
     public static Assembly Load(Compilation compilation)
     {
         using var stream = new MemoryStream();
