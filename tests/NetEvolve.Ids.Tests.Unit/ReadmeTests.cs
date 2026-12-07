@@ -115,7 +115,7 @@ public partial class ReadmeTests
         ];
     }
 
-    // Everything the test host itself loads: the framework, Entity Framework Core, ASP.NET Core OpenAPI and Ulid.
+    // Everything the test host itself loads: the framework, Entity Framework Core, ASP.NET Core OpenAPI, NSwag and Ulid.
     private static IEnumerable<MetadataReference> GetAllReferences() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
