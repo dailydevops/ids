@@ -11,6 +11,7 @@ public class JsonBenchmarks
     private readonly int _int = 123456;
     private readonly long _long = 1234567890123L;
     private readonly Guid _guid = new("7f9619ff-8b86-d011-b42d-00c04fc964ff");
+    private readonly string _string = "order-2024-000042-eu-west-1";
     private readonly ByteAether.Ulid.Ulid _ulid = ByteAether.Ulid.Ulid.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV", null);
 
     /// <summary>Measures Json with the raw int.</summary>
@@ -48,4 +49,13 @@ public class JsonBenchmarks
     [Benchmark, BenchmarkCategory("Ulid")]
     public ByteAether.Ulid.Ulid UlidId() =>
         JsonSerializer.Deserialize<UlidId>(JsonSerializer.SerializeToUtf8Bytes(new UlidId(_ulid))).Value;
+
+    /// <summary>Measures Json with the raw string.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("String")]
+    public string? StringRaw() => JsonSerializer.Deserialize<string>(JsonSerializer.SerializeToUtf8Bytes(_string));
+
+    /// <summary>Measures Json with the generated StringId.</summary>
+    [Benchmark, BenchmarkCategory("String")]
+    public string? StringId() =>
+        JsonSerializer.Deserialize<StringId>(JsonSerializer.SerializeToUtf8Bytes(new StringId(_string))).Value;
 }

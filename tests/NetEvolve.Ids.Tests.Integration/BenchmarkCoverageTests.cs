@@ -21,7 +21,7 @@ public class BenchmarkCoverageTests
         var type = Assembly.Load("NetEvolve.Ids.Benchmarks").GetType($"NetEvolve.Ids.Benchmarks.{operation}Benchmarks");
 
         _ = await Assert.That(type).IsNotNull();
-        foreach (var backing in new[] { "Int", "Long", "Guid" })
+        foreach (var backing in new[] { "Int", "Long", "Guid", "String", "Ulid" })
         {
             var raw = type!
                 .GetMethod($"{backing}Raw")
