@@ -4,21 +4,36 @@ using System.Linq.Expressions;
 using System.Security.Cryptography;
 using JasperFx;
 using Marten;
+using Npgsql;
 
 /// <summary>Marten accepts a generated ID as document identity without generated code.</summary>
 public class MartenTests
 {
-    private static async Task<IDocumentStore> StoreAsync(CancellationToken cancellationToken)
+    // Own database on the shared server: EF Core's EnsureCreated in the seed skips a database that already holds
+    // tables, so Marten must not create its tables next to the EF tables. One store, with its schema applied once,
+    // so parallel tests do not race on the schema DDL.
+    private static readonly AsyncOnce<IDocumentStore> SharedStore = new(async ct =>
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var connection = await ProviderDatabases.ConnectionStringAsync(Provider.PostgreSql, cancellationToken);
-        return DocumentStore.For(options =>
+        var server = await ProviderDatabases.ConnectionStringAsync(Provider.PostgreSql, ct);
+        await using (var admin = new NpgsqlConnection(server))
         {
-            options.Connection(connection);
+            await admin.OpenAsync(ct);
+            await using var create = new NpgsqlCommand("CREATE DATABASE marten_ids", admin);
+            _ = await create.ExecuteNonQueryAsync(ct);
+        }
+
+        var store = DocumentStore.For(options =>
+        {
+            options.Connection(new NpgsqlConnectionStringBuilder(server) { Database = "marten_ids" }.ConnectionString);
             options.DatabaseSchemaName = "marten_ids";
             options.AutoCreateSchemaObjects = AutoCreate.All;
         });
-    }
+        await store.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+        return store;
+    });
+
+    private static Task<IDocumentStore> StoreAsync(CancellationToken cancellationToken) =>
+        SharedStore.GetAsync(cancellationToken);
 
     // Store, then load and query by ID in a second session, so nothing comes from the identity map.
     private static async Task RoundTripAsync<TDocument, TId>(
@@ -31,7 +46,7 @@ public class MartenTests
         where TId : notnull
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var store = await StoreAsync(cancellationToken);
+        var store = await StoreAsync(cancellationToken);
         await using (var session = store.LightweightSession())
         {
             session.Store(document);
@@ -87,7 +102,7 @@ public class MartenTests
     public async Task Int_UnsetId_IsAssignedByHiLo(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var store = await StoreAsync(cancellationToken);
+        var store = await StoreAsync(cancellationToken);
         await using var session = store.LightweightSession();
         var document = new MartenIntDocument { Name = "unset" };
 
@@ -101,7 +116,7 @@ public class MartenTests
     public async Task Long_UnsetId_IsAssignedByHiLo(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var store = await StoreAsync(cancellationToken);
+        var store = await StoreAsync(cancellationToken);
         await using var session = store.LightweightSession();
         var document = new MartenLongDocument { Name = "unset" };
 
@@ -115,7 +130,7 @@ public class MartenTests
     public async Task Guid_UnsetId_IsAssignedByMarten(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var store = await StoreAsync(cancellationToken);
+        var store = await StoreAsync(cancellationToken);
         await using var session = store.LightweightSession();
         var document = new MartenGuidDocument { Name = "unset" };
 
@@ -130,7 +145,7 @@ public class MartenTests
     public async Task String_UnsetId_IsRejected(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var store = await StoreAsync(cancellationToken);
+        var store = await StoreAsync(cancellationToken);
         await using var session = store.LightweightSession();
         Exception? failure = null;
 
