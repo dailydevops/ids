@@ -22,6 +22,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="NSwag.Generation" />
+    <!-- Only where its Microsoft.OpenApi is the one of Microsoft.AspNetCore.OpenApi (net11.0). On net10.0 the versions differ and every
+         in-memory compilation with both reports CS1701. The generated code runs against the real library in the integration tests. -->
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn$(_RoslynVariant).csproj" />

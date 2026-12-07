@@ -48,6 +48,12 @@ public partial class ReadmeTests
         var failures = new List<string>();
         foreach (Match block in blocks)
         {
+            // The project references Swashbuckle only on net11.0, see the project file.
+            if (!HasSwashbuckle() && block.Groups["code"].Value.Contains("AddSwaggerGen", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             var expected = new HashSet<string>(
                 block.Groups["expect"].Success ? block.Groups["expect"].Value.Split(',') : []
             );
@@ -115,7 +121,12 @@ public partial class ReadmeTests
         ];
     }
 
-    // Everything the test host itself loads: the framework, Entity Framework Core, ASP.NET Core OpenAPI, NSwag and Ulid.
+    private static bool HasSwashbuckle() =>
+        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Any(path => Path.GetFileName(path) == "Swashbuckle.AspNetCore.SwaggerGen.dll");
+
+    // Everything the test host itself loads: the framework, Entity Framework Core, ASP.NET Core OpenAPI, NSwag, Swashbuckle (net11.0 only) and Ulid.
     private static IEnumerable<MetadataReference> GetAllReferences() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)

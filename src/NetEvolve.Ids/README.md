@@ -15,7 +15,7 @@ component only and adds no runtime dependency to the consuming project.
 - Entity Framework Core - value converters registered for every ID with one call
 - System.Text.Json - IDs are written and read as their raw value
 - TypeConverter - model binding and configuration binding work out of the box
-- OpenAPI - an ID has the schema of its raw type
+- OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
 - Analyzer - declaration mistakes are reported at compile time
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
 
@@ -131,9 +131,10 @@ The generator detects the integrations of your project and generates the matchin
 | TypeConverter | `System.ComponentModel.TypeConverter` (part of the shared framework) | a nested `TypeConverter` |
 | OpenAPI | `Microsoft.AspNetCore.OpenApi` | `Add{Assembly}IdSchemas` |
 | NSwag | `NJsonSchema` (the schema generator of `NSwag.AspNetCore` and `FastEndpoints.Swagger`) | `Add{Assembly}IdSchemas` for the NJsonSchema settings |
+| Swashbuckle | `Swashbuckle.AspNetCore.SwaggerGen` 10 or later (Microsoft.OpenApi 2 or later) | `Add{Assembly}IdSchemas` for `SwaggerGenOptions` |
 
 The generator looks for each type in the assembly that defines it, found by its name (`Microsoft.EntityFrameworkCore`,
-`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi` and `NJsonSchema`), and in your own assembly. For
+`System.Text.Json`, `System.ComponentModel.TypeConverter`, `Microsoft.AspNetCore.OpenApi`, `NJsonSchema` and `Swashbuckle.AspNetCore.SwaggerGen`), and in your own assembly. For
 `TypeConverter` the `netstandard` and `System` reference assemblies count as well. A library that ships the same
 type under another assembly name, or an assembly that only forwards the type to another one, does not enable the
 integration. Request it with an `IdSupport*` attribute in that case.
@@ -423,6 +424,51 @@ call `settings.SchemaSettings.AddMyShopIdSchemas()` there. The mapping is regist
 builds the schemas by reflection and is not trimming or Native AOT compatible. The parity with raw types is verified for `int`,
 `long`, `Guid` and `string` IDs; `Ulid` IDs are not covered.
 
+### Swashbuckle
+
+Swashbuckle describes every ID as an object with its members unless it is told otherwise. `Add{Assembly}IdSchemas` maps every
+ID and its `Nullable` form with `MapType` to the schema of its raw type (`integer`/`int32`, `string`/`uuid`, ...) and corrects
+the type of route parameters, so the document of an API that uses IDs equals the document of the same API with raw types for
+properties, parameters (route, query and header), nullable IDs, arrays, lists, sets and the values of dictionaries. An ID is
+never a component schema of its own. It extends `SwaggerGenOptions`:
+
+```csharp
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using NetEvolve.Ids;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options => options.AddMyShopIdSchemas());
+
+var app = builder.Build();
+app.UseSwagger();
+app.MapGet("/orders/{id}", (OrderId id) => id.Value);
+app.Run();
+
+[Id<int>]
+public partial struct OrderId;
+```
+
+Swashbuckle.AspNetCore 10 and later (Microsoft.OpenApi 2 and later) is supported. With version 9 or older (Microsoft.OpenApi 1) the
+generator emits nothing and reports nothing, so such a project keeps compiling and gets no mapping. A project that requests the
+integration with `IdSupportSwashbuckle` there gets [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0009.md),
+like a project without the library.
+
+Limits, where `MapType` and the parameter correction do not reach, and the document differs from the one with raw types:
+
+- A string ID is not marked `nullable: true` as a property, a raw `string` property is, because Swashbuckle does not read
+  nullable reference types by default. Every other schema of a string ID equals the one of `string`.
+- A `Ulid` ID is described as `string`, which is what its JSON converter writes. A raw `Ulid` is an object with the members of the
+  struct in Swashbuckle, so there is no raw schema to equal.
+- Dictionary keys are not mapped. Swashbuckle describes only the values of a dictionary, so the document shows no key at all.
+- Everything else that does not go through `SwaggerGenOptions.MapType`, for example a schema that another filter or a
+  polymorphism setting builds, is not touched.
+
+The parity with raw types is verified with a document test for `int`, `long`, `Guid` and `string` IDs, and with the schema generator
+for every other backing type except `Ulid`. The registration is static (no reflection), but Swashbuckle itself builds the schemas by
+reflection and is not trimming or Native AOT compatible; use the OpenAPI integration for Native AOT.
+
 ### FastEndpoints
 
 FastEndpoints binds a single ID from the route, the query string and the JSON body without any registration. It binds a
@@ -448,7 +494,7 @@ public partial struct LineId;
 
 By default the generator creates every integration it detects (`[assembly: IdAutoGeneration(true)]`).
 To opt out, switch the automation off for the assembly and request the integrations explicitly with the `IdSupport*`
-attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi` and `IdSupportNSwag`.
+attributes: `IdSupportEntityFramework`, `IdSupportSystemTextJson`, `IdSupportTypeConverter`, `IdSupportOpenApi`, `IdSupportNSwag` and `IdSupportSwashbuckle`.
 On an assembly the attribute applies to all IDs, on a single ID only to that ID:
 
 ```csharp
@@ -474,7 +520,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
 - Tested with projects targeting .NET 10.0 and .NET 11.0
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi` and `NSwag.AspNetCore` for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore` and `Swashbuckle.AspNetCore` (10 or later) for
   their integrations
 
 ## Documentation
