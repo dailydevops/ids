@@ -154,7 +154,7 @@ public partial class ReadmeTests
     private static IEnumerable<MetadataReference> GetAllReferences() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 
     private static string GetPackageReadmePath() =>
         Path.Combine(BenchmarkDocumentationTests.FindRepositoryRoot(), "src", "NetEvolve.Ids", "README.md");

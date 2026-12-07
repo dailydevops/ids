@@ -237,7 +237,7 @@ public class UlidBackingTypeTests
                     typeof(System.ComponentModel.ITypeDescriptorContext),
                     typeof(System.Collections.ObjectModel.ObservableCollection<>),
                     typeof(System.Threading.Tasks.Parallel),
-                }.Select(type => MetadataReference.CreateFromFile(type.Assembly.Location)),
+                }.Select(type => GeneratorHarness.CreateFileReference(type.Assembly.Location)),
             ],
             cancellationToken
         );

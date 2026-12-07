@@ -282,5 +282,5 @@ public class StringBackingTypeTests
                             or "System.Console.dll"
                             or "System.Threading.Tasks.dll";
             })
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 }

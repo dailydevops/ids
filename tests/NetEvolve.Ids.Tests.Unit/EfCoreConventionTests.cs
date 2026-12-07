@@ -480,7 +480,10 @@ public class EfCoreConventionTests
         var compilation = GeneratorHarness.CreateCompilation(
             assemblyName,
             source,
-            [.. EfCoreReferences(), MetadataReference.CreateFromFile(typeof(ByteAether.Ulid.Ulid).Assembly.Location)],
+            [
+                .. EfCoreReferences(),
+                GeneratorHarness.CreateFileReference(typeof(ByteAether.Ulid.Ulid).Assembly.Location),
+            ],
             cancellationToken
         );
         var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
@@ -507,5 +510,5 @@ public class EfCoreConventionTests
                             or "System.Console.dll"
                             or "System.Threading.Tasks.dll";
             })
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 }

@@ -57,7 +57,7 @@ public class ComparisonMembersTests
                 }
             }
             """,
-            _linqReferencePaths.Select(path => MetadataReference.CreateFromFile(path)),
+            _linqReferencePaths.Select(path => GeneratorHarness.CreateFileReference(path)),
             cancellationToken
         );
         var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);

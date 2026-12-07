@@ -113,7 +113,7 @@ public class UnsupportedBackingTypeTests
         var result = Run(
             $"using NetEvolve.Ids;\n[Id<{backing}>] public partial struct ReleaseId;",
             withIntegrations: false,
-            [MetadataReference.CreateFromFile(typeof(ByteAether.Ulid.Ulid).Assembly.Location)],
+            [GeneratorHarness.CreateFileReference(typeof(ByteAether.Ulid.Ulid).Assembly.Location)],
             cancellationToken
         );
 
@@ -163,5 +163,5 @@ public class UnsupportedBackingTypeTests
                             or "System.Console.dll"
                             or "System.Threading.Tasks.dll";
             })
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 }

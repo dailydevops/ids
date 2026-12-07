@@ -126,7 +126,7 @@ public class ForeignIdRecognitionTests
         {
             GeneratorHarness.CreateReference(MessagePackReferences.Current, cancellationToken),
             GeneratorHarness.CreateReference(OrleansReferences.Current, cancellationToken),
-            MetadataReference.CreateFromFile(typeof(System.Text.Json.JsonSerializer).Assembly.Location),
+            GeneratorHarness.CreateFileReference(typeof(System.Text.Json.JsonSerializer).Assembly.Location),
         };
         const string Source = """
             using NetEvolve.Ids;
