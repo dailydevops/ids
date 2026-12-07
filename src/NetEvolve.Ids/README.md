@@ -16,6 +16,7 @@ component only and adds no runtime dependency to the consuming project.
 - System.Text.Json - IDs are written and read as their raw value
 - TypeConverter - opt-in with `[IdSupportTypeConverter]`, for configuration binding and other `TypeDescriptor` consumers
 - Marten - an ID works as document identity without registration
+- Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body, with limits for query parameters
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
 - Analyzer - declaration mistakes are reported at compile time
 - Zero overhead - same size and allocations as the raw value, verified by tests and benchmarks
@@ -325,6 +326,7 @@ per query and allocates more. The analyzer reports it as
 
 ```csharp
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using NetEvolve.Ids;
@@ -590,6 +592,54 @@ public sealed class Order
     public string Name { get; set; } = string.Empty;
 }
 ```
+
+### Refit
+
+Refit needs no integration and no registration for most places an ID appears. The integration tests run a Refit 17 client
+(`RestService.For` with the `Refit.Reflection` package) against an in-memory handler for `int`, `long`, `Guid`, `Ulid`
+and `string` IDs and check the request that Refit sends:
+
+| Place | Result |
+|-------|--------|
+| Route parameter, `[Get("/items/{id}")]` | works, the raw value is in the path |
+| Header value, `[Header("X-Item-Id")]` | works, the raw value is the header value |
+| Query collection, `IEnumerable<TId>` with `CollectionFormat.Multi` or `CollectionFormat.Csv` | works, `ids=1&ids=2` and `ids=1%2C2` |
+| Member of a System.Text.Json request or response body | works, the ID is written and read as its raw value |
+| Query parameter, `Task Get(TId id)` | **not sent**, the request has no `id` entry |
+| Property of a query object, `[Query] Filter filter` | **not sent**, the other properties of the object are |
+| `[Query(Format = "N")]` on an ID | **not sent**, like any query parameter |
+
+The Refit source generator builds the query string while your project compiles. It cannot see the members that this
+generator adds to an ID, so it finds nothing to send for the ID and leaves it out without a warning. For a handwritten struct with the same members
+the generator emits one query entry per property, `Value=...&IsEmpty=...`, which is not the raw value either. Until that is resolved,
+pass the raw value for a query parameter, for example `id.Value`, or send the ID in the route, a header or a collection:
+
+```csharp
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using NetEvolve.Ids;
+using Refit;
+
+public interface IOrderApi
+{
+    [Get("/orders/{id}")]
+    Task<Order> GetAsync(OrderId id);
+
+    [Get("/orders")]
+    Task<Order[]> ListAsync([Query(CollectionFormat.Multi)] IEnumerable<OrderId> ids);
+
+    [Get("/orders")]
+    Task<Order[]> ByNumberAsync(int number); // pass id.Value, an ID as parameter is not sent
+}
+
+public sealed record Order(OrderId Id, string Name);
+
+[Id<int>]
+public readonly partial struct OrderId;
+```
+
+A client created with `RestService.ForGenerated`, which does not use reflection, was observed to reject a collection of IDs
+with a `NotSupportedException` and to need System.Text.Json type metadata for a body.
 
 ## Build cost
 
