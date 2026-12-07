@@ -55,7 +55,7 @@ public partial class ReadmeTests
             }
 
             // MessagePack is not referenced by this project: its System.Memory reference makes every in-memory compilation that
-            // loads it report CS1701. The integration tests run equivalent code against the real package.
+            // loads it report CS1701. MessagePackReadmeTests in the integration tests builds these blocks against the real package.
             if (block.Groups["code"].Value.Contains("using MessagePack;", StringComparison.Ordinal))
             {
                 continue;

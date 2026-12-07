@@ -594,8 +594,9 @@ public partial struct OrderId;
   too, where a raw `string` would read `null`. A nullable ID (`OrderId?`) reads a nil as `null`.
 - An ID that has a `[MessagePackFormatter]` attribute of its own gets nothing generated and is left out of
   `Add{Assembly}IdFormatters`. A nested type named `MessagePackFormatter` that you declare replaces the generated formatter.
-- With MessagePack 2 the source-generated resolver does not exist, so the attribute is the way; Native AOT needs MessagePack 3 and its
-  source generator. MessagePack itself reports trim and AOT warnings for the parts that use reflection, the generated code reports none.
+- Tested with MessagePack 2.5.307 and 3.1.12: both find the formatter through the attribute and through `Add{Assembly}IdFormatters`.
+  Native AOT was verified with 3.1.12, its source-generated resolver and `Add{Assembly}IdFormatters`; MessagePack itself reports trim
+  and AOT warnings there, the generated code reports none. AOT with MessagePack 2 was not tested.
 
 ### FastEndpoints
 

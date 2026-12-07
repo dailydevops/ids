@@ -108,10 +108,12 @@ public class MessagePackRoundTripTests
     public async Task Id_WithoutAttributeLookupAndRegistration_IsNotRegistered(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // Exactly the options of the registration path, without the registration.
         var options = MessagePackSerializerOptions.Standard.WithResolver(
             MessagePack.Resolvers.CompositeResolver.Create(
                 MessagePack.Resolvers.BuiltinResolver.Instance,
-                MessagePack.Resolvers.DynamicGenericResolver.Instance
+                MessagePack.Resolvers.DynamicGenericResolver.Instance,
+                MessagePack.Resolvers.DynamicObjectResolver.Instance
             )
         );
 

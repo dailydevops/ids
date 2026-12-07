@@ -102,6 +102,16 @@ public partial class MessagePackNativeAotTests
             );
 
             _ = await Assert.That(publishLog).DoesNotMatch(WarningInGeneratedCode());
+            // Every trim or AOT warning, with or without a location and also as the summary of an assembly, is one of MessagePack itself.
+            var foreign = publishLog
+                .Split('\n')
+                .Where(line =>
+                    TrimOrAotWarning().IsMatch(line) && !line.Contains("'MessagePack'", StringComparison.Ordinal)
+                )
+                .ToList();
+            _ = await Assert.That(foreign).IsEmpty();
+            // Guard against a vacuous check: the warnings of MessagePack are in the log.
+            _ = await Assert.That(publishLog).Contains("IL3053");
             _ = await Assert.That(publishExitCode).IsEqualTo(0);
 
             var (runExitCode, runLog) = await NativeAotTests.RunAsync(
@@ -118,6 +128,9 @@ public partial class MessagePackNativeAotTests
             Directory.Delete(consumer, recursive: true);
         }
     }
+
+    [GeneratedRegex(@"\bIL[23]\d{3}\b")]
+    private static partial Regex TrimOrAotWarning();
 
     // A warning of the compiler or the AOT analyzers that points into a generated file.
     [GeneratedRegex(@"\.g\.cs\(\d+,\d+\): warning ")]
