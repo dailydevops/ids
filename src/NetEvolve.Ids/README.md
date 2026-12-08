@@ -1069,8 +1069,11 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 ## Requirements
 
-- .NET SDK 10.0 or higher (C# compiler 5.0 or higher)
-- Tested with projects targeting .NET 10.0 and .NET 11.0
+- .NET SDK 10.0 or higher (C# compiler 5.0 or higher); the package contains a Roslyn 5.0 and a Roslyn 5.6 build, and the SDK loads the highest one its compiler supports
+- Consuming projects target .NET 8 or later: the generated types implement `IUtf8SpanFormattable` and `IUtf8SpanParsable<T>` (.NET 8) without conditional compilation, so earlier targets such as .NET Standard 2.0 or .NET Framework do not compile
+- `New()` of a `Guid` ID calls `Guid.CreateVersion7()` and needs .NET 9 or later; the generated JSON schema registration `Add{Assembly}IdJsonSchemas` is only generated for projects that reference `JsonSchemaExporter` (.NET 9 or later)
+- The generator does not check the C# language version; the generated types implement static abstract interface members (`IParsable<T>`), so the language version must be C# 11 or later, and the default of a project targeting .NET 8 is C# 12
+- Tested with projects targeting .NET 10.0 and .NET 11.0; .NET 8 and .NET 9 are not covered by the tests
 - Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3), `Orleans` (7 or later), `Newtonsoft.Json` and `Serilog` for
   their integrations
 

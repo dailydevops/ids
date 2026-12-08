@@ -47,6 +47,15 @@ The solution consists of one package, its tests and its benchmarks:
 - Analyzer - ten rules for declaration mistakes, documented in [docs/rules/usage](docs/rules/usage)
 - Low overhead - same size as the raw value and no additional allocations for the core operations, verified by tests and benchmarks; measured exceptions are documented in [docs/benchmarks.md](docs/benchmarks.md)
 
+## Requirements
+
+For projects that consume the package, see the [package README](src/NetEvolve.Ids/README.md#requirements):
+
+- .NET SDK 10.0 or higher, the package contains a Roslyn 5.0 and a Roslyn 5.6 build
+- Target framework .NET 8 or later, because the generated types implement `IUtf8SpanFormattable` and `IUtf8SpanParsable<T>`
+- .NET 9 or later for `New()` of `Guid` IDs (`Guid.CreateVersion7()`) and for the generated JSON schema registration (`JsonSchemaExporter`)
+- C# 11 or later, the default of a project targeting .NET 8 is C# 12
+
 ## Getting Started
 
 ### Prerequisites
