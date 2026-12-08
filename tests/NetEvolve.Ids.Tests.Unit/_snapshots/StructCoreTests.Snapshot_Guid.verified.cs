@@ -20,7 +20,11 @@ namespace Shop.Orders
 
         public bool IsEmpty => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.Equals(_value, default);
 
+        #if NET9_0_OR_GREATER
         public static OrderId New() => new OrderId(global::System.Guid.CreateVersion7());
+        #else
+        public static OrderId New() => new OrderId(global::System.Guid.NewGuid());
+        #endif
 
         public bool Equals(OrderId other) => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.Equals(_value, other._value);
 
@@ -60,8 +64,25 @@ namespace Shop.Orders
         public static OrderId Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>
             new OrderId(global::System.Guid.Parse(s, provider));
 
+        #if NET10_0_OR_GREATER
         public static OrderId Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
             new OrderId(global::System.Guid.Parse(utf8Text, provider));
+        #else
+        public static OrderId Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider)
+        {
+            // Guid has the UTF-8 overloads from .NET 10: transcode into a bounded stack buffer (a Guid text is at most 68 chars).
+            global::System.Span<char> chars = stackalloc char[256];
+            if (
+                utf8Text.Length <= chars.Length
+                && global::System.Text.Unicode.Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == global::System.Buffers.OperationStatus.Done
+            )
+            {
+                return new OrderId(global::System.Guid.Parse(chars.Slice(0, written), provider));
+            }
+
+            throw new global::System.FormatException("The value is not a valid UTF-8 encoded Guid.");
+        }
+        #endif
 
         public static bool TryParse(
             [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s,
@@ -95,6 +116,7 @@ namespace Shop.Orders
             return false;
         }
 
+        #if NET10_0_OR_GREATER
         public static bool TryParse(
             global::System.ReadOnlySpan<byte> utf8Text,
             global::System.IFormatProvider? provider,
@@ -110,6 +132,24 @@ namespace Shop.Orders
             result = default;
             return false;
         }
+        #else
+        public static bool TryParse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider, out OrderId result)
+        {
+            global::System.Span<char> chars = stackalloc char[256];
+            if (
+                utf8Text.Length <= chars.Length
+                && global::System.Text.Unicode.Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == global::System.Buffers.OperationStatus.Done
+                && global::System.Guid.TryParse(chars.Slice(0, written), provider, out var value)
+            )
+            {
+                result = new OrderId(value);
+                return true;
+            }
+
+            result = default;
+            return false;
+        }
+        #endif
 
         public static bool operator ==(OrderId left, OrderId right) => left.Equals(right);
 

@@ -78,7 +78,7 @@ public partial struct OrderId;
 The generator adds the constructor, `Value`, `Empty`, `IsEmpty`, equality and comparison (including the operators),
 `ToString`, formatting and parsing (`IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanParsable<T>`) and explicit conversions
 from and to the raw type. A `Guid` or `Ulid` ID also gets `New()`, which creates a time-ordered value
-(`Guid.CreateVersion7()` and `Ulid.New()`):
+(`Guid.CreateVersion7()` on .NET 9 or later, `Guid.NewGuid()` on .NET 8; `Ulid.New()`):
 
 ```csharp
 using System;
@@ -247,7 +247,7 @@ public class Basket
 #### Guid and Ulid ID keys
 
 Like a raw `Guid` key, a `Guid`- or `Ulid`-backed ID key gets a value on add: EF Core calls the `New()` of the ID
-(`Guid.CreateVersion7()`, `Ulid.New()`) when the key is unset, so an `Order` created with `new Order()` is saved with a
+(`Guid.CreateVersion7()` or `Guid.NewGuid()` on .NET 8, `Ulid.New()`) when the key is unset, so an `Order` created with `new Order()` is saved with a
 fresh ID. The value is generated in the client, for every database provider. A `New()` that you declare on the ID
 yourself is the one that is called.
 
@@ -1159,9 +1159,9 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 
 - .NET SDK 10.0 or higher (C# compiler 5.0 or higher); the package contains a Roslyn 5.0 and a Roslyn 5.6 build, and the SDK loads the highest one its compiler supports
 - Consuming projects target .NET 8 or later: the generated types implement `IUtf8SpanFormattable` and `IUtf8SpanParsable<T>` (.NET 8) without conditional compilation, so earlier targets such as .NET Standard 2.0 or .NET Framework do not compile
-- `New()` of a `Guid` ID calls `Guid.CreateVersion7()` and needs .NET 9 or later; the generated JSON schema registration `Add{Assembly}IdJsonSchemas` is only generated for projects that reference `JsonSchemaExporter` (.NET 9 or later)
+- `New()` of a `Guid` ID returns `Guid.CreateVersion7()` on .NET 9 or later and `Guid.NewGuid()` on .NET 8; the generated JSON schema registration `Add{Assembly}IdJsonSchemas` is only generated for projects that reference `JsonSchemaExporter` (.NET 9 or later)
 - The generator does not check the C# language version; the generated types implement static abstract interface members (`IParsable<T>`), so the language version must be C# 11 or later, and the default of a project targeting .NET 8 is C# 12
-- Tested with projects targeting .NET 10.0 and .NET 11.0; .NET 8 and .NET 9 are not covered by the tests
+- Tested with projects targeting .NET 10.0 and .NET 11.0; the generated core code is also compiled against the .NET 8 and .NET 9 reference assemblies (not run on those frameworks)
 - Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2, 3 or 4), `Orleans` (7 or later), `Newtonsoft.Json` and `Serilog` for
   their integrations
 
