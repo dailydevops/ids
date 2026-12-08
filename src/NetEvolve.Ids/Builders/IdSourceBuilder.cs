@@ -98,33 +98,8 @@ internal static class IdSourceBuilder
             return true;
         }
 
-        // A private helper must not collide with, or silently reuse, a user member of the same name.
-        string Unique(string helperName)
-        {
-            while (true)
-            {
-                var plain = "M:" + helperName + "(";
-                var generic = "M:" + helperName + "`";
-                if (
-                    !declared.Any(key =>
-                        key.StartsWith(plain, StringComparison.Ordinal)
-                        || key.StartsWith(generic, StringComparison.Ordinal)
-                    )
-                )
-                {
-                    break;
-                }
-
-                helperName += "_";
-            }
-
-            return helperName;
-        }
-
-        // Integers and Guid have public TryFormat overloads (Guid without a provider, which it ignores):
-        // a direct call needs no generic helper. Only Ulid keeps the helper, as no minimum Ulid version is documented.
-        var useHelper = declaration.BackingIsUlid;
-        var helper = useHelper ? Unique("TryFormatCore") : string.Empty;
+        // Integers, Guid (without a provider, which it ignores) and Ulid (every published version) have public
+        // TryFormat overloads: a direct call needs no generic helper.
         var formatArguments = type == "global::System.Guid" ? "format" : "format, provider";
         var parse = $"{type}.Parse";
         var tryParse = $"{type}.TryParse";
@@ -196,7 +171,7 @@ internal static class IdSourceBuilder
                 """
         );
         // A string has no span TryFormat of its own: the value is copied (UTF-16) or encoded (UTF-8) directly.
-        var needsChars = Add(
+        _ = Add(
             $"M:TryFormat({Chars},out int,{CharsIn},{Provider})",
             isString
                 ? """
@@ -224,14 +199,10 @@ internal static class IdSourceBuilder
                     out int charsWritten,
                     ReadOnlySpan<char> format,
                     IFormatProvider? provider
-                ) => {{(
-                    useHelper
-                        ? $"{helper}(_value, destination, out charsWritten, format, provider)"
-                        : $"_value.TryFormat(destination, out charsWritten, {formatArguments})"
-                )}};
+                ) => _value.TryFormat(destination, out charsWritten, {{formatArguments}});
                 """
         );
-        var needsBytes = Add(
+        _ = Add(
             $"M:TryFormat({Bytes},out int,{CharsIn},{Provider})",
             isString
                 ? """
@@ -263,44 +234,9 @@ internal static class IdSourceBuilder
                     out int bytesWritten,
                     ReadOnlySpan<char> format,
                     IFormatProvider? provider
-                ) => {{(
-                    useHelper
-                        ? $"{helper}(_value, utf8Destination, out bytesWritten, format, provider)"
-                        : $"_value.TryFormat(utf8Destination, out bytesWritten, {formatArguments})"
-                )}};
+                ) => _value.TryFormat(utf8Destination, out bytesWritten, {{formatArguments}});
                 """
         );
-        if (needsChars && useHelper)
-        {
-            members.Add(
-                $$"""
-                // Constrained calls reach interface-only TryFormat overloads (e.g. Guid) without boxing.
-                private static bool {{helper}}<T>(
-                    T value,
-                    Span<char> destination,
-                    out int charsWritten,
-                    ReadOnlySpan<char> format,
-                    IFormatProvider? provider
-                ) where T : ISpanFormattable => value.TryFormat(destination, out charsWritten, format, provider);
-                """
-            );
-        }
-
-        if (needsBytes && useHelper)
-        {
-            members.Add(
-                $$"""
-                private static bool {{helper}}<T>(
-                    T value,
-                    Span<byte> utf8Destination,
-                    out int bytesWritten,
-                    ReadOnlySpan<char> format,
-                    IFormatProvider? provider
-                ) where T : IUtf8SpanFormattable => value.TryFormat(utf8Destination, out bytesWritten, format, provider);
-                """
-            );
-        }
-
         _ = Add(
             $"M:Parse(string,{Provider})",
             isString
