@@ -138,7 +138,7 @@ internal static class IdDeclarationFactory
             hasNewtonsoftJsonConverter
         );
 
-        var invalid = !EfCoreConventionSourceBuilder.IsValid(declaration);
+        var invalid = !DeclarationRules.IsValid(declaration);
         if (!invalid && explicitIntegrations is null)
         {
             return declaration;

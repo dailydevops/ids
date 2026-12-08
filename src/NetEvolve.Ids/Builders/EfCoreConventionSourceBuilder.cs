@@ -273,22 +273,6 @@ internal static class EfCoreConventionSourceBuilder
         return source.Append("    }\n}\n").ToString();
     }
 
-    // Mirrors the checks of DeclarationDiagnostics, which reports through a SourceProductionContext.
-    internal static bool IsValid(IdDeclaration declaration)
-    {
-        var containingTypes = declaration.ContainingTypes.AsImmutableArray();
-        return declaration.Keyword == "struct"
-            && !declaration.HasUnsupportedBackingType
-            && !declaration.IsRefLike
-            && declaration.IsPartial
-            && declaration.TypeParameterCount == 0
-            && containingTypes.All(static t => t.IsPartial && t.TypeParameterCount == 0)
-            && declaration.DuplicateAttributeLocations.AsImmutableArray().IsEmpty
-            && DeclarationDiagnostics.GetEffectiveAccessibility(declaration)
-                is Accessibility.Public
-                    or Accessibility.Internal;
-    }
-
     /// <summary>Keeps letters, digits and underscores of the assembly name, which drops dots and every other character.</summary>
     internal static string ToIdentifier(string? assemblyName)
     {
