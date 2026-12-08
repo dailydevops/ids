@@ -78,7 +78,7 @@ public partial struct OrderId;
 The generator adds the constructor, `Value`, `Empty`, `IsEmpty`, equality and comparison (including the operators),
 `ToString`, formatting and parsing (`IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanParsable<T>`) and explicit conversions
 from and to the raw type. A `Guid` or `Ulid` ID also gets `New()`, which creates a time-ordered value
-(`Guid.CreateVersion7()` and `Ulid.New()`):
+(`Guid.CreateVersion7()` on .NET 9 or later, `Guid.NewGuid()` on .NET 8; `Ulid.New()`):
 
 ```csharp
 using System;
@@ -247,7 +247,7 @@ public class Basket
 #### Guid and Ulid ID keys
 
 Like a raw `Guid` key, a `Guid`- or `Ulid`-backed ID key gets a value on add: EF Core calls the `New()` of the ID
-(`Guid.CreateVersion7()`, `Ulid.New()`) when the key is unset, so an `Order` created with `new Order()` is saved with a
+(`Guid.CreateVersion7()` or `Guid.NewGuid()` on .NET 8, `Ulid.New()`) when the key is unset, so an `Order` created with `new Order()` is saved with a
 fresh ID. The value is generated in the client, for every database provider. A `New()` that you declare on the ID
 yourself is the one that is called.
 

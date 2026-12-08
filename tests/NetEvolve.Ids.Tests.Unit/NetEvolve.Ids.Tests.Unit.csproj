@@ -16,7 +16,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <!-- Test-only: the generator itself never depends on it, it detects the type by name. -->
-    <PackageReference Include="ByteAether.Ulid" />
+    <PackageReference Include="ByteAether.Ulid" GeneratePathProperty="true" />
     <PackageReference Include="Refit" />
     <!-- Test-only: the generated MessagePack 4 formatters are compiled against the real assemblies (the version pinned centrally),
          which also bring SerializerFoundation along. -->
@@ -32,6 +32,14 @@
       Include="MessagePackV3Assemblies"
       Value="$(NuGetPackageRoot)messagepack/$(MessagePackV3Version)/lib/net9.0/MessagePack.dll;$(NuGetPackageRoot)messagepack.annotations/$(MessagePackV3Version)/lib/netstandard2.0/MessagePack.Annotations.dll"
     />
+  </ItemGroup>
+  <PropertyGroup Label="The .NET 8 reference assemblies, the generated core code is compiled against them">
+    <Net8RefVersion>8.0.33</Net8RefVersion>
+  </PropertyGroup>
+  <ItemGroup Label="Restored, never referenced: the project targets a newer framework">
+    <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[$(Net8RefVersion)]" />
+    <AssemblyMetadata Include="Net8UlidAssembly" Value="$(PkgByteAether_Ulid)/lib/net8.0/ByteAether.Ulid.dll" />
+    <AssemblyMetadata Include="Net8ReferenceDirectory" Value="$(NuGetPackageRoot)microsoft.netcore.app.ref/$(Net8RefVersion)/ref/net8.0" />
   </ItemGroup>
   <ItemGroup Label="README samples are compiled against the real OpenAPI integration">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
