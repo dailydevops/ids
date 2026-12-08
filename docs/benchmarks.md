@@ -47,7 +47,7 @@ The tables of the other benchmark classes were not re-run.
 All operations are measured per operation: the equality, hash code and dictionary lookup rows iterate over arrays (`OperationsPerInvoke`), so the JIT cannot fold the operands and the numbers are no longer at the resolution limit of the harness. Every row has a ratio and a standard deviation below 5 % of the mean.
 Two rows are not within 1.00 +/- 0.03: `GuidId` equality is 1.05 on .NET 11 (1.00 on .NET 10) and `UlidId` equality is 1.05 on .NET 10 (0.97 on .NET 11), a difference of 0.02 to 0.04 ns per comparison.
 `DictionaryLookupBenchmarks` `StringId` takes 1.68 to 1.72 times as long as `StringRaw`; `StringIdByValue` (the raw string as key) is at 1.00. That difference is accepted, see [dictionary keys](../README.md#dictionary-keys-string).
-The `String` read of `JsonBenchmarks` allocates the 80 B of the string itself on both sides; as a dictionary key the generated `StringId` allocates 376 B against 296 B for the raw string (ratio 1.16).
+The `String` read of `JsonBenchmarks` allocates the 80 B of the string itself on both sides; as a dictionary key the generated `StringId` allocates 376 B against 296 B for the raw string (ratio 1.16): the extra 80 B is a second string of the key, see [serialization performance](../README.md#serialization-performance-systemtextjson).
 
 ### Second run with `DOTNET_TieredPGO=0` (string categories)
 
