@@ -35,4 +35,51 @@ public class BenchmarkCoverageTests
             _ = await Assert.That(raw!.Baseline).IsTrue();
         }
     }
+
+    [Test]
+    [Arguments("Equality")]
+    [Arguments("HashCode")]
+    [Arguments("DictionaryLookup")]
+    public async Task Operation_RepeatsOverAnArray_SoTheJitCannotFoldIt(
+        string operation,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var type = Assembly.Load("NetEvolve.Ids.Benchmarks").GetType($"NetEvolve.Ids.Benchmarks.{operation}Benchmarks");
+
+        _ = await Assert.That(type).IsNotNull();
+        foreach (
+            var method in type!
+                .GetMethods()
+                .Where(m => m.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>() is not null)
+        )
+        {
+            var attribute = method.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>()!;
+            _ = await Assert.That(attribute.OperationsPerInvoke).IsGreaterThan(1);
+        }
+    }
+
+    [Test]
+    [Arguments("Int")]
+    [Arguments("Long")]
+    [Arguments("Guid")]
+    [Arguments("String")]
+    [Arguments("Ulid")]
+    public async Task Json_ReportsWriteSeparatelyFromRead(string backing, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var type = Assembly.Load("NetEvolve.Ids.Benchmarks").GetType("NetEvolve.Ids.Benchmarks.JsonBenchmarks");
+
+        _ = await Assert.That(type).IsNotNull();
+        var raw = type!
+            .GetMethod($"{backing}RawWrite")
+            ?.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>();
+        var id = type.GetMethod($"{backing}IdWrite")
+            ?.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>();
+
+        _ = await Assert.That(raw).IsNotNull();
+        _ = await Assert.That(id).IsNotNull();
+        _ = await Assert.That(raw!.Baseline).IsTrue();
+    }
 }

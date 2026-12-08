@@ -1,61 +1,213 @@
 namespace NetEvolve.Ids.Benchmarks;
 
 #pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
-/// <summary>Compares Equality for the raw type and the generated ID.</summary>
+/// <summary>
+/// Compares Equality for the raw type and the generated ID.
+/// Every benchmark compares two arrays element by element, so the JIT cannot fold the operands to constants.
+/// The second array holds distinct instances, so strings are compared by their characters and not by reference.
+/// </summary>
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
 public class EqualityBenchmarks
 #pragma warning restore CA1515
 {
-    private readonly int _intA = 42;
-    private readonly int _intB = 42;
-    private readonly long _longA = 42L;
-    private readonly long _longB = 42L;
-    private readonly Guid _guidA = new("7f9619ff-8b86-d011-b42d-00c04fc964ff");
-    private readonly Guid _guidB = new("7f9619ff-8b86-d011-b42d-00c04fc964ff");
+    private const int Count = 1024;
 
-    // A distinct instance, so that string.Equals compares the characters instead of returning on reference equality.
-    private readonly string _stringA = "order-2024-000042-eu-west-1";
-    private readonly string _stringB = new("order-2024-000042-eu-west-1".AsSpan());
-    private readonly ByteAether.Ulid.Ulid _ulidA = ByteAether.Ulid.Ulid.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV", null);
-    private readonly ByteAether.Ulid.Ulid _ulidB = ByteAether.Ulid.Ulid.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV", null);
+    private int[] _ints = [];
+    private int[] _intsB = [];
+    private IntId[] _intIds = [];
+    private IntId[] _intIdsB = [];
+    private long[] _longs = [];
+    private long[] _longsB = [];
+    private LongId[] _longIds = [];
+    private LongId[] _longIdsB = [];
+    private Guid[] _guids = [];
+    private Guid[] _guidsB = [];
+    private GuidId[] _guidIds = [];
+    private GuidId[] _guidIdsB = [];
+    private string[] _strings = [];
+    private string[] _stringsB = [];
+    private StringId[] _stringIds = [];
+    private StringId[] _stringIdsB = [];
+    private ByteAether.Ulid.Ulid[] _ulids = [];
+    private ByteAether.Ulid.Ulid[] _ulidsB = [];
+    private UlidId[] _ulidIds = [];
+    private UlidId[] _ulidIdsB = [];
+
+    /// <summary>Creates synthetic, reproducible values.</summary>
+    [GlobalSetup]
+    public void Setup()
+    {
+        _ints = [.. Enumerable.Range(0, Count).Select(static i => unchecked((i * 1_103_515_245) + 12_345))];
+        _longs =
+        [
+            .. Enumerable
+                .Range(0, Count)
+                .Select(static i => unchecked((i * 6_364_136_223_846_793_005L) + 1_442_695_040_888_963_407L)),
+        ];
+        _guids = [.. Enumerable.Range(0, Count).Select(static i => new Guid(i, 0, 0, [0, 0, 0, 0, 0, 0, 0, 1]))];
+        _strings = [.. Enumerable.Range(0, Count).Select(static i => $"order-2024-{i:D7}-eu-west-1")];
+        _ulids = [.. Enumerable.Range(0, Count).Select(static i => ByteAether.Ulid.Ulid.New(Bytes(i)))];
+        _intIds = [.. _ints.Select(static v => new IntId(v))];
+        _intsB = [.. _ints];
+        _intIdsB = [.. _intsB.Select(static v => new IntId(v))];
+        _longIds = [.. _longs.Select(static v => new LongId(v))];
+        _longsB = [.. _longs];
+        _longIdsB = [.. _longsB.Select(static v => new LongId(v))];
+        _guidIds = [.. _guids.Select(static v => new GuidId(v))];
+        _guidsB = [.. _guids];
+        _guidIdsB = [.. _guidsB.Select(static v => new GuidId(v))];
+        _stringIds = [.. _strings.Select(static v => new StringId(v))];
+        _stringsB = [.. _strings.Select(static v => new string(v.AsSpan()))];
+        _stringIdsB = [.. _stringsB.Select(static v => new StringId(v))];
+        _ulidIds = [.. _ulids.Select(static v => new UlidId(v))];
+        _ulidsB = [.. _ulids];
+        _ulidIdsB = [.. _ulidsB.Select(static v => new UlidId(v))];
+    }
 
     /// <summary>Measures Equality with the raw int.</summary>
-    [Benchmark(Baseline = true), BenchmarkCategory("Int")]
-    public bool IntRaw() => _intA == _intB;
+    [Benchmark(Baseline = true, OperationsPerInvoke = Count), BenchmarkCategory("Int")]
+    public int IntRaw()
+    {
+        var a = _ints;
+        var b = _intsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
     /// <summary>Measures Equality with the generated IntId.</summary>
-    [Benchmark, BenchmarkCategory("Int")]
-    public bool IntId() => new IntId(_intA) == new IntId(_intB);
+    [Benchmark(OperationsPerInvoke = Count), BenchmarkCategory("Int")]
+    public int IntId()
+    {
+        var a = _intIds;
+        var b = _intIdsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
     /// <summary>Measures Equality with the raw long.</summary>
-    [Benchmark(Baseline = true), BenchmarkCategory("Long")]
-    public bool LongRaw() => _longA == _longB;
+    [Benchmark(Baseline = true, OperationsPerInvoke = Count), BenchmarkCategory("Long")]
+    public int LongRaw()
+    {
+        var a = _longs;
+        var b = _longsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
     /// <summary>Measures Equality with the generated LongId.</summary>
-    [Benchmark, BenchmarkCategory("Long")]
-    public bool LongId() => new LongId(_longA) == new LongId(_longB);
+    [Benchmark(OperationsPerInvoke = Count), BenchmarkCategory("Long")]
+    public int LongId()
+    {
+        var a = _longIds;
+        var b = _longIdsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
     /// <summary>Measures Equality with the raw Guid.</summary>
-    [Benchmark(Baseline = true), BenchmarkCategory("Guid")]
-    public bool GuidRaw() => _guidA == _guidB;
+    [Benchmark(Baseline = true, OperationsPerInvoke = Count), BenchmarkCategory("Guid")]
+    public int GuidRaw()
+    {
+        var a = _guids;
+        var b = _guidsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
     /// <summary>Measures Equality with the generated GuidId.</summary>
-    [Benchmark, BenchmarkCategory("Guid")]
-    public bool GuidId() => new GuidId(_guidA) == new GuidId(_guidB);
+    [Benchmark(OperationsPerInvoke = Count), BenchmarkCategory("Guid")]
+    public int GuidId()
+    {
+        var a = _guidIds;
+        var b = _guidIdsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
-    /// <summary>Measures Equality with the raw String.</summary>
-    [Benchmark(Baseline = true), BenchmarkCategory("String")]
-    public bool StringRaw() => _stringA == _stringB;
+    /// <summary>Measures Equality with the raw string.</summary>
+    [Benchmark(Baseline = true, OperationsPerInvoke = Count), BenchmarkCategory("String")]
+    public int StringRaw()
+    {
+        var a = _strings;
+        var b = _stringsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
     /// <summary>Measures Equality with the generated StringId.</summary>
-    [Benchmark, BenchmarkCategory("String")]
-    public bool StringId() => new StringId(_stringA) == new StringId(_stringB);
+    [Benchmark(OperationsPerInvoke = Count), BenchmarkCategory("String")]
+    public int StringId()
+    {
+        var a = _stringIds;
+        var b = _stringIdsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
     /// <summary>Measures Equality with the raw Ulid.</summary>
-    [Benchmark(Baseline = true), BenchmarkCategory("Ulid")]
-    public bool UlidRaw() => _ulidA == _ulidB;
+    [Benchmark(Baseline = true, OperationsPerInvoke = Count), BenchmarkCategory("Ulid")]
+    public int UlidRaw()
+    {
+        var a = _ulids;
+        var b = _ulidsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
 
     /// <summary>Measures Equality with the generated UlidId.</summary>
-    [Benchmark, BenchmarkCategory("Ulid")]
-    public bool UlidId() => new UlidId(_ulidA) == new UlidId(_ulidB);
+    [Benchmark(OperationsPerInvoke = Count), BenchmarkCategory("Ulid")]
+    public int UlidId()
+    {
+        var a = _ulidIds;
+        var b = _ulidIdsB;
+        var result = 0;
+        for (var i = 0; i < a.Length; i++)
+        {
+            result += a[i] == b[i] ? 1 : 0;
+        }
+        return result;
+    }
+
+    private static byte[] Bytes(int value)
+    {
+        var bytes = new byte[16];
+        _ = BitConverter.TryWriteBytes(bytes.AsSpan(12), value);
+        return bytes;
+    }
 }
