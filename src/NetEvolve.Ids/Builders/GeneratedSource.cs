@@ -115,7 +115,7 @@ internal static class GeneratedSource
         declaration.IsForeign ? GetTypeName(declaration) : declaration.Name;
 
     /// <summary>
-    /// Whether the default instance of the ID is written as null: <c>Value</c> of a string ID is empty for <c>default</c>, but
+    /// Whether the default instance of the ID is written as null: <c>Value</c> of a string ID is empty for <see langword="default"/>, but
     /// the serialized output stays the one of a null string. A foreign ID has no <c>IsEmpty</c> to ask.
     /// </summary>
     internal static bool WritesNullWhenDefault(IdDeclaration declaration) =>
