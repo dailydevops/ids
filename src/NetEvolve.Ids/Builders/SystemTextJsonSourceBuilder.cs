@@ -25,7 +25,7 @@ internal static class SystemTextJsonSourceBuilder
     private static string BuildStruct(IdDeclaration declaration)
     {
         var name = GeneratedSource.GetReference(declaration);
-        var label = declaration.Name;
+        var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string json = "global::System.Text.Json";

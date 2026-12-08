@@ -40,7 +40,29 @@ public class RenovateConfigTests
             .And.DoesNotContain("Microsoft.CodeAnalysis.Analyzers");
     }
 
-    private static async Task<string[]> DisabledPackageNamesAsync(CancellationToken cancellationToken)
+    [Test]
+    public async Task RenovateConfig_GroupsNSwagPackages_ToUpdateThemTogether(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var document = await LoadAsync(cancellationToken);
+
+        // NSwag.AspNetCore and NSwag.Generation must move together under central package management (NU1109 otherwise).
+        var rule = document
+            .RootElement.GetProperty("packageRules")
+            .EnumerateArray()
+            .Single(rule => rule.TryGetProperty("groupName", out var group) && group.GetString() == "NSwag packages");
+        _ = await Assert
+            .That(rule.GetProperty("matchPackageNames").EnumerateArray().Select(name => name.GetString()))
+            .Contains("NSwag.*");
+        _ = await Assert
+            .That(rule.GetProperty("matchManagers").EnumerateArray().Select(m => m.GetString()))
+            .Contains("nuget");
+        _ = await Assert
+            .That(rule.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.False)
+            .IsFalse();
+    }
+
+    private static async Task<JsonDocument> LoadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var path = Assembly
@@ -48,7 +70,13 @@ public class RenovateConfigTests
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "RenovateConfig")
             .Value!;
-        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path, cancellationToken));
+        return JsonDocument.Parse(await File.ReadAllTextAsync(path, cancellationToken));
+    }
+
+    private static async Task<string[]> DisabledPackageNamesAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var document = await LoadAsync(cancellationToken);
 
         return
         [

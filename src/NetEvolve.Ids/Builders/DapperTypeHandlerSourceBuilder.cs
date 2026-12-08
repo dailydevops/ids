@@ -35,7 +35,7 @@ internal static class DapperTypeHandlerSourceBuilder
     private static string BuildStruct(IdDeclaration declaration)
     {
         var name = GeneratedSource.GetReference(declaration);
-        var label = declaration.Name;
+        var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         var (dbType, assign, parse) = Describe(name, type);
