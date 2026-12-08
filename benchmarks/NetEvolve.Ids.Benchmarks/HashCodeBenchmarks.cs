@@ -39,7 +39,9 @@ public class HashCodeBenchmarks
 
     /// <summary>Measures HashCode with the raw String.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("String")]
-    public int StringRaw() => _string.GetHashCode(StringComparison.Ordinal);
+#pragma warning disable CA1307 // The generated StringId calls the plain GetHashCode(); the baseline must do the same
+    public int StringRaw() => _string.GetHashCode();
+#pragma warning restore CA1307
 
     /// <summary>Measures HashCode with the generated StringId.</summary>
     [Benchmark, BenchmarkCategory("String")]

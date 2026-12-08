@@ -18,6 +18,30 @@ public class StringBackingTypeTests
     }
 
     [Test]
+    public async Task Id_String_UsesDirectComparisonAndBlockConstructor(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            "using NetEvolve.Ids;\n" + Declaration,
+            cancellationToken: cancellationToken
+        );
+        var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+        var generated = driver
+            .GetRunResult()
+            .Results.Single()
+            .GeneratedSources.Single(s => s.HintName != MarkerAttributes.HintName)
+            .SourceText.ToString();
+
+        _ = await Assert.That(generated).Contains("public bool Equals(OrderId other) => _value == other._value;");
+        _ = await Assert
+            .That(generated)
+            .Contains("public override int GetHashCode() => _value is null ? 0 : _value.GetHashCode();");
+        _ = await Assert.That(generated).Contains("global::System.ArgumentNullException.ThrowIfNull(value);");
+        _ = await Assert.That(generated).DoesNotContain("string.Equals(_value");
+    }
+
+    [Test]
     public async Task Constructor_Null_Throws(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
