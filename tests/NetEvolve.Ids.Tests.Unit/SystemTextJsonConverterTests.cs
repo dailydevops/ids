@@ -165,9 +165,10 @@ public class SystemTextJsonConverterTests
                         new[] { Run<List<{{backing}}>>("[\"7\",\"8\"]", Strings), Run<List<OrderId>>("[\"7\",\"8\"]", Strings) },
                         // A value that spans several segments (HasValueSequence) takes the slow path, at every split point.
                         ..new[] { "\"12\"", "\"1\\u0032\"", "\" 12\"", "\"x2\"" }.SelectMany(json =>
-                            Enumerable.Range(1, json.Length - 1).Select(at => new[]
+                            Enumerable.Range(1, json.Length - 1).SelectMany(at => new[]
                             {
-                                RunSplit<{{backing}}>(json, at, Strings), RunSplit<OrderId>(json, at, Strings),
+                                new[] { RunSplit<{{backing}}>(json, at, Strings), RunSplit<OrderId>(json, at, Strings) },
+                                new[] { RunSplit<{{backing}}>(json, at, Strings), RunConverterSplit(json, at, Strings) },
                             })),
                     ];
 
@@ -182,15 +183,33 @@ public class SystemTextJsonConverterTests
                         }
                     }
 
-                    private static string RunSplit<T>(string json, int at, JsonSerializerOptions options)
+                    private static Utf8JsonReader Split(string json, int at)
                     {
                         var bytes = System.Text.Encoding.UTF8.GetBytes(json);
                         var first = new Segment(bytes.AsMemory(0, at));
                         var last = first.Append(bytes.AsMemory(at));
-                        var sequence = new ReadOnlySequence<byte>(first, 0, last, last.Memory.Length);
+                        return new Utf8JsonReader(new ReadOnlySequence<byte>(first, 0, last, last.Memory.Length));
+                    }
+
+                    // Calls the converter itself, because the serializer hands a converter a contiguous copy of a split value.
+                    private static string RunConverterSplit(string json, int at, JsonSerializerOptions options)
+                    {
                         try
                         {
-                            var reader = new Utf8JsonReader(sequence);
+                            var reader = Split(json, at);
+                            _ = reader.Read();
+                            return Render(new OrderId.SystemTextJsonConverter().Read(ref reader, typeof(OrderId), options));
+                        }
+                        // The serializer reports a failed parse as a JsonException; the converter alone lets it through.
+                        catch (Exception exception) when (exception is FormatException or OverflowException) { return nameof(JsonException); }
+                        catch (Exception exception) { return exception.GetType().Name; }
+                    }
+
+                    private static string RunSplit<T>(string json, int at, JsonSerializerOptions options)
+                    {
+                        try
+                        {
+                            var reader = Split(json, at);
                             return Render(JsonSerializer.Deserialize<T>(ref reader, options));
                         }
                         catch (Exception exception) { return exception.GetType().Name; }
