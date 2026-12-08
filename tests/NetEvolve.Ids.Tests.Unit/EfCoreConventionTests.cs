@@ -50,6 +50,25 @@ public class EfCoreConventionTests
     }
 
     [Test]
+    public async Task Collections_AreRegisteredByOneGenericHelper_NotSixLinesPerId(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(
+            "[Id<int>] partial struct OrderId;\n[Id<System.Guid>] partial struct CustomerId;",
+            withEfCore: true,
+            cancellationToken
+        );
+
+        var text = sources.Single(s => s.HintName == HintName).SourceText.ToString();
+        _ = await Assert.That(text).Contains("AddCollections<global::OrderId>(configurationBuilder);");
+        _ = await Assert.That(text).Contains("AddCollections<global::CustomerId>(configurationBuilder);");
+        _ = await Assert.That(text).DoesNotContain("Properties<global::OrderId[]>");
+        _ = await Assert.That(text).DoesNotContain("List<global::OrderId>");
+        _ = await Assert.That(text).Contains("private static void AddCollections<T>(");
+    }
+
+    [Test]
     public async Task Extension_EfCoreNotReferenced_IsNotGenerated(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

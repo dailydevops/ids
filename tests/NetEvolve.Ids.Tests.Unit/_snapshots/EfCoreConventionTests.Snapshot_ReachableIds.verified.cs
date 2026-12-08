@@ -13,36 +13,27 @@ namespace NetEvolve.Ids
         )
         {
             _ = configurationBuilder.Properties<global::GlobalId>().HaveConversion<global::GlobalId.EfCoreValueConverter>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<global::GlobalId>>();
-            _ = configurationBuilder.Properties<global::GlobalId[]>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<global::GlobalId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<global::GlobalId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::GlobalId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::GlobalId>>();
+            AddCollections<global::GlobalId>(configurationBuilder);
             _ = configurationBuilder.Properties<global::Shop.CustomerId>().HaveConversion<global::Shop.CustomerId.EfCoreValueConverter>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<global::Shop.CustomerId>>();
-            _ = configurationBuilder.Properties<global::Shop.CustomerId[]>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<global::Shop.CustomerId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<global::Shop.CustomerId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::Shop.CustomerId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::Shop.CustomerId>>();
+            AddCollections<global::Shop.CustomerId>(configurationBuilder);
             _ = configurationBuilder.Properties<global::Shop.OrderId>().HaveConversion<global::Shop.OrderId.EfCoreValueConverter>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<global::Shop.OrderId>>();
-            _ = configurationBuilder.Properties<global::Shop.OrderId[]>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<global::Shop.OrderId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<global::Shop.OrderId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::Shop.OrderId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::Shop.OrderId>>();
+            AddCollections<global::Shop.OrderId>(configurationBuilder);
             _ = configurationBuilder.Properties<global::Shop.Outer.LineId>().HaveConversion<global::Shop.Outer.LineId.EfCoreValueConverter>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<global::Shop.Outer.LineId>>();
-            _ = configurationBuilder.Properties<global::Shop.Outer.LineId[]>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<global::Shop.Outer.LineId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<global::Shop.Outer.LineId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<global::Shop.Outer.LineId>>();
-            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<global::Shop.Outer.LineId>>();
+            AddCollections<global::Shop.Outer.LineId>(configurationBuilder);
             configurationBuilder.Conventions.Add(static _ => new CollectionConvention());
             configurationBuilder.Conventions.Add(static _ => new KeyConvention());
             return configurationBuilder;
+        }
+
+        // The collection shapes EF Core maps as a primitive collection of the raw type.
+        private static void AddCollections<T>(global::Microsoft.EntityFrameworkCore.ModelConfigurationBuilder configurationBuilder)
+        {
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.List<T>>();
+            _ = configurationBuilder.Properties<T[]>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<T>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<T>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<T>>();
+            _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<T>>();
         }
 
         private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter>> _converters = new()

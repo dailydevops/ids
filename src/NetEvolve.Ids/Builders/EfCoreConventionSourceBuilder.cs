@@ -49,17 +49,6 @@ internal static class EfCoreConventionSourceBuilder
         });
     }
 
-    // The collection shapes EF Core maps as a primitive collection of the raw type.
-    private static readonly string[] CollectionShapes =
-    [
-        "global::System.Collections.Generic.List<{0}>",
-        "{0}[]",
-        "global::System.Collections.Generic.IList<{0}>",
-        "global::System.Collections.Generic.ICollection<{0}>",
-        "global::System.Collections.Generic.IReadOnlyList<{0}>",
-        "global::System.Collections.Generic.IReadOnlyCollection<{0}>",
-    ];
-
     /// <summary>
     /// An ID of the convention, whether EF Core generates its value on add (Guid and Ulid), and the type that owns the nested
     /// converter: the ID itself unless the converter of a foreign ID is emitted into the requesting assembly.
@@ -108,13 +97,7 @@ internal static class EfCoreConventionSourceBuilder
                 .Append(">().HaveConversion<")
                 .Append(id.ConverterOwner)
                 .Append(".EfCoreValueConverter>();\n");
-            foreach (var collection in CollectionShapes)
-            {
-                _ = source
-                    .Append("            _ = configurationBuilder.Properties<")
-                    .Append(string.Format(CultureInfo.InvariantCulture, collection, typeName))
-                    .Append(">();\n");
-            }
+            _ = source.Append("            AddCollections<").Append(typeName).Append(">(configurationBuilder);\n");
         }
 
         _ = source.Append(
@@ -122,6 +105,17 @@ internal static class EfCoreConventionSourceBuilder
                         configurationBuilder.Conventions.Add(static _ => new CollectionConvention());
                         configurationBuilder.Conventions.Add(static _ => new KeyConvention());
                         return configurationBuilder;
+                    }
+
+                    // The collection shapes EF Core maps as a primitive collection of the raw type.
+                    private static void AddCollections<T>(global::Microsoft.EntityFrameworkCore.ModelConfigurationBuilder configurationBuilder)
+                    {
+                        _ = configurationBuilder.Properties<global::System.Collections.Generic.List<T>>();
+                        _ = configurationBuilder.Properties<T[]>();
+                        _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<T>>();
+                        _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<T>>();
+                        _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<T>>();
+                        _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<T>>();
                     }
             """
         );
