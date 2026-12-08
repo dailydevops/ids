@@ -52,7 +52,7 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.7.1" />
-    <PackageVersion Include="NSwag.Generation" Version="14.7.1" />
+    <PackageVersion Include="NSwag.Generation" Version="14.8.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
