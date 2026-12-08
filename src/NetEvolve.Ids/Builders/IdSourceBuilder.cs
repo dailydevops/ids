@@ -111,7 +111,11 @@ internal static class IdSourceBuilder
             return helperName;
         }
 
-        var helper = Unique("TryFormatCore");
+        // Integers and Guid have public TryFormat overloads (Guid without a provider, which it ignores):
+        // a direct call needs no generic helper. Only Ulid keeps the helper, as no minimum Ulid version is documented.
+        var useHelper = declaration.BackingIsUlid;
+        var helper = useHelper ? Unique("TryFormatCore") : string.Empty;
+        var formatArguments = type == "global::System.Guid" ? "format" : "format, provider";
         var parse = $"{type}.Parse";
         var tryParse = $"{type}.TryParse";
 
@@ -206,7 +210,11 @@ internal static class IdSourceBuilder
                     out int charsWritten,
                     global::System.ReadOnlySpan<char> format,
                     global::System.IFormatProvider? provider
-                ) => {{helper}}(_value, destination, out charsWritten, format, provider);
+                ) => {{(
+                    useHelper
+                        ? $"{helper}(_value, destination, out charsWritten, format, provider)"
+                        : $"_value.TryFormat(destination, out charsWritten, {formatArguments})"
+                )}};
                 """
         );
         var needsBytes = Add(
@@ -241,10 +249,14 @@ internal static class IdSourceBuilder
                     out int bytesWritten,
                     global::System.ReadOnlySpan<char> format,
                     global::System.IFormatProvider? provider
-                ) => {{helper}}(_value, utf8Destination, out bytesWritten, format, provider);
+                ) => {{(
+                    useHelper
+                        ? $"{helper}(_value, utf8Destination, out bytesWritten, format, provider)"
+                        : $"_value.TryFormat(utf8Destination, out bytesWritten, {formatArguments})"
+                )}};
                 """
         );
-        if (needsChars && !isString)
+        if (needsChars && useHelper)
         {
             members.Add(
                 $$"""
@@ -260,7 +272,7 @@ internal static class IdSourceBuilder
             );
         }
 
-        if (needsBytes && !isString)
+        if (needsBytes && useHelper)
         {
             members.Add(
                 $$"""

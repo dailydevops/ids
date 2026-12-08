@@ -37,31 +37,14 @@ internal readonly partial struct OrderId : global::System.IEquatable<OrderId>,
         out int charsWritten,
         global::System.ReadOnlySpan<char> format,
         global::System.IFormatProvider? provider
-    ) => TryFormatCore(_value, destination, out charsWritten, format, provider);
+    ) => _value.TryFormat(destination, out charsWritten, format, provider);
 
     public bool TryFormat(
         global::System.Span<byte> utf8Destination,
         out int bytesWritten,
         global::System.ReadOnlySpan<char> format,
         global::System.IFormatProvider? provider
-    ) => TryFormatCore(_value, utf8Destination, out bytesWritten, format, provider);
-
-    // Constrained calls reach interface-only TryFormat overloads (e.g. Guid) without boxing.
-    private static bool TryFormatCore<T>(
-        T value,
-        global::System.Span<char> destination,
-        out int charsWritten,
-        global::System.ReadOnlySpan<char> format,
-        global::System.IFormatProvider? provider
-    ) where T : global::System.ISpanFormattable => value.TryFormat(destination, out charsWritten, format, provider);
-
-    private static bool TryFormatCore<T>(
-        T value,
-        global::System.Span<byte> utf8Destination,
-        out int bytesWritten,
-        global::System.ReadOnlySpan<char> format,
-        global::System.IFormatProvider? provider
-    ) where T : global::System.IUtf8SpanFormattable => value.TryFormat(utf8Destination, out bytesWritten, format, provider);
+    ) => _value.TryFormat(utf8Destination, out bytesWritten, format, provider);
 
     public static OrderId Parse(string s, global::System.IFormatProvider? provider) =>
         new OrderId(int.Parse(s, provider));
