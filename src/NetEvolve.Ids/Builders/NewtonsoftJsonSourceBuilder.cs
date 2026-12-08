@@ -3,24 +3,25 @@ namespace NetEvolve.Ids.Builders;
 /// <summary>Renders the nested Newtonsoft.Json converter of an ID from its model.</summary>
 internal static class NewtonsoftJsonSourceBuilder
 {
+    private static readonly string[] _usings = ["System.Globalization=CultureInfo", "Newtonsoft.Json=JsonConverter"];
+
     internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, BuildStruct(declaration));
+        GeneratedSource.Wrap(declaration, _usings, BuildStruct(declaration));
 
     private static string BuildStruct(IdDeclaration declaration)
     {
         var name = declaration.Name;
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
-        const string json = "global::Newtonsoft.Json";
         // A Ulid has no writer overload and is no JSON primitive; it is written as its text, like the other integrations do.
         var write = declaration.BackingIsUlid ? "id.Value.ToString()" : "id.Value";
         var read = declaration.BackingIsUlid
-            ? $"{type}.Parse(serializer.Deserialize<string>(reader)!, global::System.Globalization.CultureInfo.InvariantCulture)"
+            ? $"{type}.Parse(serializer.Deserialize<string>(reader)!, CultureInfo.InvariantCulture)"
             : $"serializer.Deserialize<{type}>(reader)!";
         // A converter attribute the user applied wins; a second one would be CS0579.
         var attribute = declaration.HasNewtonsoftJsonConverterAttribute
             ? string.Empty
-            : $"[{json}.JsonConverter(typeof({name}.NewtonsoftJsonConverter))]\n";
+            : $"[JsonConverter(typeof({name}.NewtonsoftJsonConverter))]\n";
         var header = $$"""
             {{attribute}}{{accessibility}}readonly partial struct {{name}}
             {
@@ -34,12 +35,12 @@ internal static class NewtonsoftJsonSourceBuilder
                     /// Reads and writes <see cref="{{name}}"/> as its raw value for Newtonsoft.Json. The API of the library is based on
                     /// <see cref="object"/>, so the ID is boxed on this path.
                     /// </summary>
-                    {{accessibility}}sealed class NewtonsoftJsonConverter : {{json}}.JsonConverter
+                    {{accessibility}}sealed class NewtonsoftJsonConverter : JsonConverter
                     {
                         public override bool CanConvert(global::System.Type objectType) =>
                             objectType == typeof({{name}}) || objectType == typeof({{name}}?);
 
-                        public override void WriteJson({{json}}.JsonWriter writer, object? value, {{json}}.JsonSerializer serializer)
+                        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
                         {
                             if (value is {{name}} id)
                             {
@@ -52,16 +53,16 @@ internal static class NewtonsoftJsonSourceBuilder
                         }
 
                         public override object? ReadJson(
-                            {{json}}.JsonReader reader,
+                            JsonReader reader,
                             global::System.Type objectType,
                             object? existingValue,
-                            {{json}}.JsonSerializer serializer
+                            JsonSerializer serializer
                         )
                         {
-                            if (reader.TokenType == {{json}}.JsonToken.Null)
+                            if (reader.TokenType == JsonToken.Null)
                             {
                                 return objectType == typeof({{name}})
-                                    ? throw new {{json}}.JsonSerializationException("A JSON null cannot be converted to a non-nullable {{name}}.")
+                                    ? throw new JsonSerializationException("A JSON null cannot be converted to a non-nullable {{name}}.")
                                     : null;
                             }
 

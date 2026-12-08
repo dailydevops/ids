@@ -71,7 +71,7 @@ public class MessagePack4RegistrationTests
         _ = await Assert
             .That(text)
             .Contains(
-                "return Create<global::SerializerFoundation.CompatibleArrayPoolListWriteBuffer, global::SerializerFoundation.CompatibleReadOnlySpanReadBuffer>(valueType);"
+                "return Create<CompatibleArrayPoolListWriteBuffer, CompatibleReadOnlySpanReadBuffer>(valueType);"
             );
         _ = await Assert.That(text).DoesNotContain("override object? CreateFormatter<");
         _ = await Assert.That(text).DoesNotContain("MakeGenericType");

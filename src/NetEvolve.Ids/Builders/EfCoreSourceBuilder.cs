@@ -3,8 +3,10 @@ namespace NetEvolve.Ids.Builders;
 /// <summary>Renders the nested Entity Framework Core <c>ValueConverter</c> of an ID from its model.</summary>
 internal static class EfCoreSourceBuilder
 {
+    private static readonly string[] _usings = ["Microsoft.EntityFrameworkCore.Storage.ValueConversion=ValueConverter"];
+
     internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, BuildStruct(declaration));
+        GeneratedSource.Wrap(declaration, _usings, BuildStruct(declaration));
 
     private static string BuildStruct(IdDeclaration declaration)
     {
@@ -19,7 +21,7 @@ internal static class EfCoreSourceBuilder
                 {
                     /// <summary>Maps <see cref="{{name}}"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
                     {{accessibility}}sealed class EfCoreValueConverter
-                        : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<{{name}}, {{type}}>
+                        : ValueConverter<{{name}}, {{type}}>
                     {
                         public EfCoreValueConverter()
                             : base(id => ({{type}})id, value => ({{name}})value) { }
@@ -42,7 +44,7 @@ internal static class EfCoreSourceBuilder
         {
             /// <summary>Maps <see cref="{{name}}"/> to the 16 bytes of its ULID, which sort chronologically in the database.</summary>
             {{accessibility}}sealed class EfCoreValueConverter
-                : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<{{name}}, byte[]>
+                : ValueConverter<{{name}}, byte[]>
             {
                 public EfCoreValueConverter()
                     : base(id => ((global::ByteAether.Ulid.Ulid)id).ToByteArray(), value => FromBytes(value)) { }

@@ -13,6 +13,18 @@ internal static class EfCoreConventionSourceBuilder
 {
     internal const string HintName = "IdModelConfigurationBuilderExtensions.g.cs";
 
+    private static readonly string _header = GeneratedSource.CreateFixedHeader(
+        "Microsoft.EntityFrameworkCore",
+        "Microsoft.EntityFrameworkCore.ChangeTracking",
+        "Microsoft.EntityFrameworkCore.Metadata",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders",
+        "Microsoft.EntityFrameworkCore.Metadata.Conventions",
+        "Microsoft.EntityFrameworkCore.Storage.ValueConversion",
+        "Microsoft.EntityFrameworkCore.ValueGeneration",
+        "System",
+        "System.Collections.Generic"
+    );
+
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
         IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
@@ -63,7 +75,7 @@ internal static class EfCoreConventionSourceBuilder
 
     internal static string Build(ImmutableArray<ConventionId> ids, string assemblyIdentifier)
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_header);
         _ = source
             .Append(
                 """
@@ -73,14 +85,14 @@ internal static class EfCoreConventionSourceBuilder
                     internal static class IdModelConfigurationBuilderExtensions
                     {
                         /// <summary>Registers the converter of every ID as a convention, so no per-property <c>HasConversion</c> is needed.</summary>
-                        internal static global::Microsoft.EntityFrameworkCore.ModelConfigurationBuilder Configure
+                        internal static ModelConfigurationBuilder Configure
                 """
             )
             .Append(assemblyIdentifier)
             .Append(
                 """
                 Ids(
-                            this global::Microsoft.EntityFrameworkCore.ModelConfigurationBuilder configurationBuilder
+                            this ModelConfigurationBuilder configurationBuilder
                         )
                         {
 
@@ -108,14 +120,14 @@ internal static class EfCoreConventionSourceBuilder
                     }
 
                     // The collection shapes EF Core maps as a primitive collection of the raw type.
-                    private static void AddCollections<T>(global::Microsoft.EntityFrameworkCore.ModelConfigurationBuilder configurationBuilder)
+                    private static void AddCollections<T>(ModelConfigurationBuilder configurationBuilder)
                     {
-                        _ = configurationBuilder.Properties<global::System.Collections.Generic.List<T>>();
+                        _ = configurationBuilder.Properties<List<T>>();
                         _ = configurationBuilder.Properties<T[]>();
-                        _ = configurationBuilder.Properties<global::System.Collections.Generic.IList<T>>();
-                        _ = configurationBuilder.Properties<global::System.Collections.Generic.ICollection<T>>();
-                        _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyList<T>>();
-                        _ = configurationBuilder.Properties<global::System.Collections.Generic.IReadOnlyCollection<T>>();
+                        _ = configurationBuilder.Properties<IList<T>>();
+                        _ = configurationBuilder.Properties<ICollection<T>>();
+                        _ = configurationBuilder.Properties<IReadOnlyList<T>>();
+                        _ = configurationBuilder.Properties<IReadOnlyCollection<T>>();
                     }
             """
         );
@@ -123,7 +135,7 @@ internal static class EfCoreConventionSourceBuilder
         GeneratedSource.AppendTypeTable(
             source,
             "_converters",
-            "global::System.Func<global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter>",
+            "Func<ValueConverter>",
             ordered.Select(static id => (id.Name, "static () => new " + id.ConverterOwner + ".EfCoreValueConverter()"))
         );
 
@@ -131,16 +143,16 @@ internal static class EfCoreConventionSourceBuilder
             """
                     // Without this, EF Core cannot tell that a collection of IDs is a collection of mapped values and takes
                     // the property for a navigation. The shapes are registered as properties above, the element is mapped here.
-                    private sealed class CollectionConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IPropertyAddedConvention
+                    private sealed class CollectionConvention : IPropertyAddedConvention
                     {
                         public void ProcessPropertyAdded(
-                            global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionPropertyBuilder propertyBuilder,
-                            global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IConventionContext<global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionPropertyBuilder> context
+                            IConventionPropertyBuilder propertyBuilder,
+                            IConventionContext<IConventionPropertyBuilder> context
                         )
                         {
                             var type = propertyBuilder.Metadata.ClrType;
                             var element = type.IsArray ? type.GetElementType() : IsCollectionShape(type) ? type.GetGenericArguments()[0] : null;
-                            global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter =
+                            ValueConverter? converter =
                                 element is not null && _converters.TryGetValue(element, out var create) ? create() : null;
 
             """
@@ -173,11 +185,11 @@ internal static class EfCoreConventionSourceBuilder
                             }
 
                             var definition = type.GetGenericTypeDefinition();
-                            return definition == typeof(global::System.Collections.Generic.List<>)
-                                || definition == typeof(global::System.Collections.Generic.IList<>)
-                                || definition == typeof(global::System.Collections.Generic.ICollection<>)
-                                || definition == typeof(global::System.Collections.Generic.IReadOnlyList<>)
-                                || definition == typeof(global::System.Collections.Generic.IReadOnlyCollection<>);
+                            return definition == typeof(List<>)
+                                || definition == typeof(IList<>)
+                                || definition == typeof(ICollection<>)
+                                || definition == typeof(IReadOnlyList<>)
+                                || definition == typeof(IReadOnlyCollection<>);
                         }
                     }
             """
@@ -199,11 +211,11 @@ internal static class EfCoreConventionSourceBuilder
                     // EF Core generates the value of a raw Guid key on add but not of a value-converted key. This does the same
                     // for the Guid and Ulid IDs by calling their New(). An explicit value generation configuration or a database default wins,
                     // composite keys are left alone, and so is a key that is also a foreign key.
-                    private sealed class KeyConvention : global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IModelFinalizingConvention
+                    private sealed class KeyConvention : IModelFinalizingConvention
                     {
                         public void ProcessModelFinalizing(
-                            global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionModelBuilder modelBuilder,
-                            global::Microsoft.EntityFrameworkCore.Metadata.Conventions.IConventionContext<global::Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionModelBuilder> context
+                            IConventionModelBuilder modelBuilder,
+                            IConventionContext<IConventionModelBuilder> context
                         )
                         {
                             foreach (var entityType in modelBuilder.Metadata.GetEntityTypes())
@@ -234,8 +246,8 @@ internal static class EfCoreConventionSourceBuilder
 
                                 // Both calls leave an explicit configuration of the user untouched. The generator is only
                                 // set when the value is generated on add, so ValueGeneratedNever() stays in effect.
-                                _ = property.Builder.ValueGenerated(global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd);
-                                if (property.ValueGenerated == global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd)
+                                _ = property.Builder.ValueGenerated(ValueGenerated.OnAdd);
+                                if (property.ValueGenerated == ValueGenerated.OnAdd)
                                 {
                                     _ = property.Builder.HasValueGeneratorFactory(generator);
                                 }
@@ -252,19 +264,19 @@ internal static class EfCoreConventionSourceBuilder
             _ = source
                 .Append("        internal sealed class IdValueGenerator")
                 .Append(i.ToString(CultureInfo.InvariantCulture))
-                .Append(" : global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGenerator<")
+                .Append(" : ValueGenerator<")
                 .Append(name)
                 .Append(
                     ">\n        {\n            public override bool GeneratesTemporaryValues => false;\n\n            public override "
                 )
                 .Append(name)
-                .Append(" Next(global::Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry) => ")
+                .Append(" Next(EntityEntry entry) => ")
                 .Append(name)
                 .Append(".New();\n        }\n\n")
                 .Append("        internal sealed class IdValueGeneratorFactory")
                 .Append(i.ToString(CultureInfo.InvariantCulture))
                 .Append(
-                    " : global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGeneratorFactory\n        {\n            public override global::Microsoft.EntityFrameworkCore.ValueGeneration.ValueGenerator Create(\n                global::Microsoft.EntityFrameworkCore.Metadata.IProperty property,\n                global::Microsoft.EntityFrameworkCore.Metadata.ITypeBase typeBase\n            ) => new IdValueGenerator"
+                    " : ValueGeneratorFactory\n        {\n            public override ValueGenerator Create(\n                IProperty property,\n                ITypeBase typeBase\n            ) => new IdValueGenerator"
                 )
                 .Append(i.ToString(CultureInfo.InvariantCulture))
                 .Append("();\n        }\n\n");

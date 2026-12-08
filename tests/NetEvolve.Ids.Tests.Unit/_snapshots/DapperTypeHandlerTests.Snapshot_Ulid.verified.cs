@@ -2,6 +2,11 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System;
+using System.Data;
+using System.Globalization;
+using Dapper;
+
 namespace Shop
 {
     public readonly partial struct OrderId
@@ -10,11 +15,11 @@ namespace Shop
         /// Reads and writes <see cref="OrderId"/> as its raw value for Dapper. Dapper passes the value as <see cref="object"/>,
         /// so the raw value is boxed on this path.
         /// </summary>
-        public sealed class DapperTypeHandler : global::Dapper.SqlMapper.TypeHandler<OrderId>
+        public sealed class DapperTypeHandler : SqlMapper.TypeHandler<OrderId>
         {
-            public override void SetValue(global::System.Data.IDbDataParameter parameter, OrderId value)
+            public override void SetValue(IDbDataParameter parameter, OrderId value)
             {
-                parameter.DbType = global::System.Data.DbType.Binary;
+                parameter.DbType = DbType.Binary;
                 parameter.Value = value.Value.ToByteArray();
             }
 
@@ -23,8 +28,8 @@ namespace Shop
                 {
                     global::ByteAether.Ulid.Ulid ulid => new OrderId(ulid),
                     byte[] bytes => new OrderId(global::ByteAether.Ulid.Ulid.New(bytes)),
-                    string text => new OrderId(global::ByteAether.Ulid.Ulid.Parse(text, global::System.Globalization.CultureInfo.InvariantCulture)),
-                    _ => throw new global::System.InvalidCastException("Cannot convert a value of type " + value?.GetType() + " to OrderId."),
+                    string text => new OrderId(global::ByteAether.Ulid.Ulid.Parse(text, CultureInfo.InvariantCulture)),
+                    _ => throw new InvalidCastException("Cannot convert a value of type " + value?.GetType() + " to OrderId."),
                 };
         }
     }

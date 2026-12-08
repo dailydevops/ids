@@ -12,7 +12,7 @@ internal static class DapperTypeHandlerSourceBuilder
 {
     internal const string HintName = "IdDapperTypeHandlerRegistration.g.cs";
 
-    private const string Culture = "global::System.Globalization.CultureInfo.InvariantCulture";
+    private const string Culture = "CultureInfo.InvariantCulture";
 
     // The conversion of the widened values a database returns (identity columns come back as long or decimal, for example).
     private static readonly Dictionary<string, (string DbType, string Convert)> IntegerTypes = new(
@@ -29,8 +29,22 @@ internal static class DapperTypeHandlerSourceBuilder
         ["ulong"] = ("UInt64", "ToUInt64"),
     };
 
+    private static readonly string[] _usings =
+    [
+        "System=InvalidCastException,Convert.,DBNull",
+        "System.Data=IDbDataParameter,DbType",
+        "System.Globalization=CultureInfo",
+        "Dapper",
+    ];
+
+    private static readonly string _registrationHeader = GeneratedSource.CreateFixedHeader(
+        "System",
+        "System.Data",
+        "Dapper"
+    );
+
     internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, BuildStruct(declaration));
+        GeneratedSource.Wrap(declaration, _usings, BuildStruct(declaration));
 
     private static string BuildStruct(IdDeclaration declaration)
     {
@@ -40,16 +54,16 @@ internal static class DapperTypeHandlerSourceBuilder
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         var (dbType, assign, parse) = Describe(name, type);
         var fail =
-            $"_ => throw new global::System.InvalidCastException(\"Cannot convert a value of type \" + value?.GetType() + \" to {label}.\"),";
+            $"_ => throw new InvalidCastException(\"Cannot convert a value of type \" + value?.GetType() + \" to {label}.\"),";
 
         var cases = parse.Length == 0 ? string.Empty : parse + "\n                ";
         var body = type switch
         {
             _ when IntegerTypes.TryGetValue(type, out var integer) =>
-                $"new {name}(global::System.Convert.{integer.Convert}(value, {Culture}))",
+                $"new {name}(Convert.{integer.Convert}(value, {Culture}))",
             // Convert.ToString turns DBNull into an empty string, which would become a valid ID.
             "string" =>
-                $"value is global::System.DBNull ? throw new global::System.InvalidCastException(\"Cannot convert DBNull to {label}.\") : new {name}(global::System.Convert.ToString(value, {Culture})!)",
+                $"value is DBNull ? throw new InvalidCastException(\"Cannot convert DBNull to {label}.\") : new {name}(Convert.ToString(value, {Culture})!)",
             _ => $"value switch\n            {{\n                {cases}{fail}\n            }}",
         };
 
@@ -60,11 +74,11 @@ internal static class DapperTypeHandlerSourceBuilder
                 /// Reads and writes <see cref="{{name}}"/> as its raw value for Dapper. Dapper passes the value as <see cref="object"/>,
                 /// so the raw value is boxed on this path.
                 /// </summary>
-                {{accessibility}}sealed class DapperTypeHandler : global::Dapper.SqlMapper.TypeHandler<{{name}}>
+                {{accessibility}}sealed class DapperTypeHandler : SqlMapper.TypeHandler<{{name}}>
                 {
-                    public override void SetValue(global::System.Data.IDbDataParameter parameter, {{name}} value)
+                    public override void SetValue(IDbDataParameter parameter, {{name}} value)
                     {
-                        parameter.DbType = global::System.Data.DbType.{{dbType}};
+                        parameter.DbType = DbType.{{dbType}};
                         parameter.Value = {{assign}};
                     }
 
@@ -84,7 +98,7 @@ internal static class DapperTypeHandlerSourceBuilder
 
         return type switch
         {
-            "string" => ("String", "(object?)value.Value ?? global::System.DBNull.Value", string.Empty),
+            "string" => ("String", "(object?)value.Value ?? DBNull.Value", string.Empty),
             "global::System.Guid" => (
                 "Guid",
                 "value.Value",
@@ -134,7 +148,7 @@ internal static class DapperTypeHandlerSourceBuilder
 
     internal static string BuildRegistration(ImmutableArray<string> typeNames, string assemblyIdentifier)
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_registrationHeader);
         _ = source
             .Append(
                 """
@@ -162,19 +176,19 @@ internal static class DapperTypeHandlerSourceBuilder
 
                         // The nullable handler is registered after the ID handler: Dapper registers the ID handler for
                         // Nullable<ID> too, and that one receives DBNull for a NULL column read on its own but cannot return null.
-                        private static void Add<T>(global::Dapper.SqlMapper.TypeHandler<T> handler)
+                        private static void Add<T>(SqlMapper.TypeHandler<T> handler)
                             where T : struct
                         {
-                            global::Dapper.SqlMapper.AddTypeHandler(handler);
-                            global::Dapper.SqlMapper.AddTypeHandler(new NullableHandler<T>(handler));
+                            SqlMapper.AddTypeHandler(handler);
+                            SqlMapper.AddTypeHandler(new NullableHandler<T>(handler));
                         }
 
                         // Maps NULL to null for Nullable<TId> and delegates every other value to the handler of the ID.
-                        private sealed class NullableHandler<T>(global::Dapper.SqlMapper.TypeHandler<T> inner)
-                            : global::Dapper.SqlMapper.TypeHandler<T?>
+                        private sealed class NullableHandler<T>(SqlMapper.TypeHandler<T> inner)
+                            : SqlMapper.TypeHandler<T?>
                             where T : struct
                         {
-                            public override void SetValue(global::System.Data.IDbDataParameter parameter, T? value)
+                            public override void SetValue(IDbDataParameter parameter, T? value)
                             {
                                 if (value is { } id)
                                 {
@@ -182,12 +196,12 @@ internal static class DapperTypeHandlerSourceBuilder
                                 }
                                 else
                                 {
-                                    parameter.Value = global::System.DBNull.Value;
+                                    parameter.Value = DBNull.Value;
                                 }
                             }
 
                             public override T? Parse(object value) =>
-                                value is null or global::System.DBNull ? null : inner.Parse(value);
+                                value is null or DBNull ? null : inner.Parse(value);
                         }
                     }
                 }

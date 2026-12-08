@@ -2,13 +2,16 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Shop
 {
-    public readonly partial struct OrderId : global::System.IEquatable<OrderId>,
-        global::System.IComparable<OrderId>, global::System.IComparable,
-        global::System.IParsable<OrderId>, global::System.ISpanParsable<OrderId>,
-        global::System.IUtf8SpanParsable<OrderId>, global::System.IFormattable,
-        global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
+    public readonly partial struct OrderId : IEquatable<OrderId>,
+        IComparable<OrderId>, IComparable,
+        IParsable<OrderId>, ISpanParsable<OrderId>,
+        IUtf8SpanParsable<OrderId>, IFormattable,
+        ISpanFormattable, IUtf8SpanFormattable
     {
         private readonly long _value;
 
@@ -24,10 +27,10 @@ namespace Shop
 
         public int CompareTo(OrderId other) => _value.CompareTo(other._value);
 
-        int global::System.IComparable.CompareTo(object? obj) =>
+        int IComparable.CompareTo(object? obj) =>
             obj is null ? 1
             : obj is OrderId other ? CompareTo(other)
-            : throw new global::System.ArgumentException("Object must be of type OrderId.", nameof(obj));
+            : throw new ArgumentException("Object must be of type OrderId.", nameof(obj));
 
         public override bool Equals(object? obj) => obj is OrderId other && Equals(other);
 
@@ -35,35 +38,35 @@ namespace Shop
 
         public override string ToString() => _value.ToString();
 
-        public string ToString(string? format, global::System.IFormatProvider? provider) =>
+        public string ToString(string? format, IFormatProvider? provider) =>
             _value.ToString(format, provider);
 
         public bool TryFormat(
-            global::System.Span<char> destination,
+            Span<char> destination,
             out int charsWritten,
-            global::System.ReadOnlySpan<char> format,
-            global::System.IFormatProvider? provider
+            ReadOnlySpan<char> format,
+            IFormatProvider? provider
         ) => _value.TryFormat(destination, out charsWritten, format, provider);
 
         public bool TryFormat(
-            global::System.Span<byte> utf8Destination,
+            Span<byte> utf8Destination,
             out int bytesWritten,
-            global::System.ReadOnlySpan<char> format,
-            global::System.IFormatProvider? provider
+            ReadOnlySpan<char> format,
+            IFormatProvider? provider
         ) => _value.TryFormat(utf8Destination, out bytesWritten, format, provider);
 
-        public static OrderId Parse(string s, global::System.IFormatProvider? provider) =>
+        public static OrderId Parse(string s, IFormatProvider? provider) =>
             new OrderId(long.Parse(s, provider));
 
-        public static OrderId Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>
+        public static OrderId Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>
             new OrderId(long.Parse(s, provider));
 
-        public static OrderId Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
+        public static OrderId Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
             new OrderId(long.Parse(utf8Text, provider));
 
         public static bool TryParse(
-            [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s,
-            global::System.IFormatProvider? provider,
+            [NotNullWhen(true)] string? s,
+            IFormatProvider? provider,
             out OrderId result
         )
         {
@@ -78,8 +81,8 @@ namespace Shop
         }
 
         public static bool TryParse(
-            global::System.ReadOnlySpan<char> s,
-            global::System.IFormatProvider? provider,
+            ReadOnlySpan<char> s,
+            IFormatProvider? provider,
             out OrderId result
         )
         {
@@ -94,8 +97,8 @@ namespace Shop
         }
 
         public static bool TryParse(
-            global::System.ReadOnlySpan<byte> utf8Text,
-            global::System.IFormatProvider? provider,
+            ReadOnlySpan<byte> utf8Text,
+            IFormatProvider? provider,
             out OrderId result
         )
         {

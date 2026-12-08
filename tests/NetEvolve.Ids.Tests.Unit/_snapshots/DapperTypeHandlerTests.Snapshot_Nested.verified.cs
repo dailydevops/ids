@@ -2,6 +2,11 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System;
+using System.Data;
+using System.Globalization;
+using Dapper;
+
 namespace Shop
 {
     public partial class Outer
@@ -12,16 +17,16 @@ namespace Shop
             /// Reads and writes <see cref="OrderId"/> as its raw value for Dapper. Dapper passes the value as <see cref="object"/>,
             /// so the raw value is boxed on this path.
             /// </summary>
-            internal sealed class DapperTypeHandler : global::Dapper.SqlMapper.TypeHandler<OrderId>
+            internal sealed class DapperTypeHandler : SqlMapper.TypeHandler<OrderId>
             {
-                public override void SetValue(global::System.Data.IDbDataParameter parameter, OrderId value)
+                public override void SetValue(IDbDataParameter parameter, OrderId value)
                 {
-                    parameter.DbType = global::System.Data.DbType.UInt64;
+                    parameter.DbType = DbType.UInt64;
                     parameter.Value = value.Value;
                 }
 
                 public override OrderId Parse(object value) =>
-                    new OrderId(global::System.Convert.ToUInt64(value, global::System.Globalization.CultureInfo.InvariantCulture));
+                    new OrderId(Convert.ToUInt64(value, CultureInfo.InvariantCulture));
             }
         }
     }

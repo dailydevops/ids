@@ -2,35 +2,38 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System.ComponentModel;
+using System.Globalization;
+
 namespace Shop
 {
-    [global::System.ComponentModel.TypeConverterAttribute(typeof(OrderId.TypeConverter))]
+    [TypeConverterAttribute(typeof(OrderId.TypeConverter))]
     public readonly partial struct OrderId
     {
         /// <summary>Converts <see cref="OrderId"/> from and to <see cref="string"/> and its raw value.</summary>
         public sealed class TypeConverter : global::System.ComponentModel.TypeConverter
         {
-            public override bool CanConvertFrom(global::System.ComponentModel.ITypeDescriptorContext? context, global::System.Type sourceType) =>
+            public override bool CanConvertFrom(ITypeDescriptorContext? context, global::System.Type sourceType) =>
                 sourceType == typeof(string) || sourceType == typeof(int) || base.CanConvertFrom(context, sourceType);
 
-            public override bool CanConvertTo(global::System.ComponentModel.ITypeDescriptorContext? context, global::System.Type? destinationType) =>
+            public override bool CanConvertTo(ITypeDescriptorContext? context, global::System.Type? destinationType) =>
                 destinationType == typeof(string) || destinationType == typeof(int) || base.CanConvertTo(context, destinationType);
 
             public override object? ConvertFrom(
-                global::System.ComponentModel.ITypeDescriptorContext? context,
-                global::System.Globalization.CultureInfo? culture,
+                ITypeDescriptorContext? context,
+                CultureInfo? culture,
                 object value
             ) =>
                 value switch
                 {
-                    string text => new OrderId(int.Parse(text, culture ?? global::System.Globalization.CultureInfo.CurrentCulture)),
+                    string text => new OrderId(int.Parse(text, culture ?? CultureInfo.CurrentCulture)),
                     int raw => new OrderId(raw),
                     _ => base.ConvertFrom(context, culture, value),
                 };
 
             public override object? ConvertTo(
-                global::System.ComponentModel.ITypeDescriptorContext? context,
-                global::System.Globalization.CultureInfo? culture,
+                ITypeDescriptorContext? context,
+                CultureInfo? culture,
                 object? value,
                 global::System.Type destinationType
             )
@@ -39,7 +42,7 @@ namespace Shop
                 {
                     if (destinationType == typeof(string))
                     {
-                        return id.ToString(null, culture ?? global::System.Globalization.CultureInfo.CurrentCulture);
+                        return id.ToString(null, culture ?? CultureInfo.CurrentCulture);
                     }
 
                     if (destinationType == typeof(int))

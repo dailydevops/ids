@@ -2,6 +2,8 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
 namespace Shop
 {
     public partial class Outer
@@ -10,7 +12,7 @@ namespace Shop
         {
             /// <summary>Maps <see cref="OrderId"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
             internal sealed class EfCoreValueConverter
-                : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<OrderId, long>
+                : ValueConverter<OrderId, long>
             {
                 public EfCoreValueConverter()
                     : base(id => (long)id, value => (OrderId)value) { }

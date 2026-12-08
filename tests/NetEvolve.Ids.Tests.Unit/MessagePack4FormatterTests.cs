@@ -71,9 +71,7 @@ public class MessagePack4FormatterTests
 
         var text = FormatterText("[Id<int>] partial struct OrderId;", default, cancellationToken);
 
-        _ = await Assert
-            .That(text)
-            .Contains("[global::MessagePack.MessagePackFormatter(typeof(OrderId.MessagePackFormatter<,>))]");
+        _ = await Assert.That(text).Contains("[MessagePackFormatter(typeof(OrderId.MessagePackFormatter<,>))]");
         _ = await Assert.That(text).DoesNotContain("MessagePack.Formatters");
     }
 
@@ -86,12 +84,8 @@ public class MessagePack4FormatterTests
 
         var text = FormatterText("[Id<int>] partial struct OrderId;", LanguageVersion.CSharp13, cancellationToken);
 
-        _ = await Assert
-            .That(text)
-            .Contains("where TWriteBuffer : struct, global::SerializerFoundation.IWriteBuffer, allows ref struct");
-        _ = await Assert
-            .That(text)
-            .Contains("where TReadBuffer : struct, global::SerializerFoundation.IReadBuffer, allows ref struct");
+        _ = await Assert.That(text).Contains("where TWriteBuffer : struct, IWriteBuffer, allows ref struct");
+        _ = await Assert.That(text).Contains("where TReadBuffer : struct, IReadBuffer, allows ref struct");
     }
 
     // The language of the consumer decides: the keyword does not exist before C# 13.
@@ -104,10 +98,8 @@ public class MessagePack4FormatterTests
 
         var text = FormatterText("[Id<int>] partial struct OrderId;", LanguageVersion.CSharp12, cancellationToken);
 
-        _ = await Assert
-            .That(text)
-            .Contains("where TWriteBuffer : struct, global::SerializerFoundation.IWriteBuffer\n");
-        _ = await Assert.That(text).Contains("where TReadBuffer : struct, global::SerializerFoundation.IReadBuffer\n");
+        _ = await Assert.That(text).Contains("where TWriteBuffer : struct, IWriteBuffer\n");
+        _ = await Assert.That(text).Contains("where TReadBuffer : struct, IReadBuffer\n");
         _ = await Assert.That(text).DoesNotContain("allows ref struct");
     }
 
@@ -122,9 +114,7 @@ public class MessagePack4FormatterTests
             cancellationToken
         );
 
-        _ = await Assert
-            .That(text)
-            .Contains("[global::MessagePack.MessagePackFormatter(typeof(OrderId.MessagePackFormatter<,>))]");
+        _ = await Assert.That(text).Contains("[MessagePackFormatter(typeof(OrderId.MessagePackFormatter<,>))]");
         _ = await Assert.That(text).DoesNotContain("IMessagePackFormatter");
     }
 
@@ -192,7 +182,7 @@ public class MessagePack4FormatterTests
         _ = await Assert.That(Errors(compilation)).IsEmpty();
         _ = await Assert
             .That(sources.Single(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal)).SourceText.ToString())
-            .Contains("global::MessagePack.Formatters.IMessagePackFormatter<OrderId>");
+            .Contains("IMessagePackFormatter<OrderId>");
     }
 
     private static LanguageVersion Version(string name) =>

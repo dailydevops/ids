@@ -12,6 +12,15 @@ internal static class SerilogDestructuringSourceBuilder
 {
     internal const string HintName = "IdSerilogDestructuringRegistration.g.cs";
 
+    private static readonly string _header = GeneratedSource.CreateFixedHeader(
+        "Serilog",
+        "Serilog.Configuration",
+        "Serilog.Core",
+        "Serilog.Events",
+        "System",
+        "System.Collections.Generic"
+    );
+
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
         IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
@@ -43,7 +52,7 @@ internal static class SerilogDestructuringSourceBuilder
 
     internal static string BuildRegistration(ImmutableArray<string> typeNames, string assemblyIdentifier)
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_header);
         _ = source
             .Append(
                 """
@@ -56,31 +65,31 @@ internal static class SerilogDestructuringSourceBuilder
                         /// Destructures every ID as its raw value, so <c>{@Order}</c> logs an ID like the raw value it wraps.
                         /// An ID in a message template without <c>@</c> is not affected: Serilog writes it as its text.
                         /// </summary>
-                        internal static global::Serilog.LoggerConfiguration Destructure
+                        internal static LoggerConfiguration Destructure
                 """
             )
             .Append(assemblyIdentifier)
             .Append(
                 """
-                Ids(this global::Serilog.Configuration.LoggerDestructuringConfiguration configuration)
+                Ids(this LoggerDestructuringConfiguration configuration)
                         {
                             if (configuration is null)
                             {
-                                throw new global::System.ArgumentNullException(nameof(configuration));
+                                throw new ArgumentNullException(nameof(configuration));
                             }
 
                             return configuration.With(new IdDestructuringPolicy());
                         }
 
                         // One policy for all IDs: a value is looked up by its type,, and projected to its raw value.
-                        private sealed class IdDestructuringPolicy : global::Serilog.Core.IDestructuringPolicy
+                        private sealed class IdDestructuringPolicy : IDestructuringPolicy
                         {
                             // Serilog marks result with NotNullWhen(true); the attribute does not exist on every target framework.
                 #pragma warning disable CS8767
                             public bool TryDestructure(
                                 object value,
-                                global::Serilog.Core.ILogEventPropertyValueFactory propertyValueFactory,
-                                out global::Serilog.Events.LogEventPropertyValue? result
+                                ILogEventPropertyValueFactory propertyValueFactory,
+                                out LogEventPropertyValue? result
                             )
                             {
                                 if (_projections.TryGetValue(value.GetType(), out var projection))
@@ -100,7 +109,7 @@ internal static class SerilogDestructuringSourceBuilder
         GeneratedSource.AppendTypeTable(
             source,
             "_projections",
-            "global::System.Func<object, object?>",
+            "Func<object, object?>",
             typeNames
                 .OrderBy(static n => n, StringComparer.Ordinal)
                 .Select(static n => (n, "static id => ((" + n + ")id).Value"))

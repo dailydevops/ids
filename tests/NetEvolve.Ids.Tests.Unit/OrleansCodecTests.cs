@@ -56,9 +56,7 @@ public class OrleansCodecTests
             .Single(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))
             .SourceText.ToString();
 
-        _ = await Assert
-            .That(text)
-            .Contains($"OrleansCodec(global::Orleans.Serialization.Codecs.IFieldCodec<{expected}> raw)");
+        _ = await Assert.That(text).Contains($"OrleansCodec(IFieldCodec<{expected}> raw)");
     }
 
     [Test]

@@ -2,19 +2,25 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using NJsonSchema;
+using NJsonSchema.Generation;
+using NJsonSchema.Generation.TypeMappers;
+using System;
+using System.Collections.Generic;
+
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the schema mapping of all IDs of this assembly.</summary>
     internal static class IdNSwagSchemaExtensions
     {
-        /// <summary>Gives every ID the schema of its raw type, also as <see cref="global::System.Nullable{T}"/>.</summary>
-        internal static global::NJsonSchema.Generation.JsonSchemaGeneratorSettings AddConsumerIdSchemas(
-            this global::NJsonSchema.Generation.JsonSchemaGeneratorSettings settings
+        /// <summary>Gives every ID the schema of its raw type, also as <see cref="Nullable{T}"/>.</summary>
+        internal static JsonSchemaGeneratorSettings AddConsumerIdSchemas(
+            this JsonSchemaGeneratorSettings settings
         )
         {
             if (settings is null)
             {
-                throw new global::System.ArgumentNullException(nameof(settings));
+                throw new ArgumentNullException(nameof(settings));
             }
 
             settings.TypeMappers.Add(new IdTypeMapper(typeof(global::GlobalId), typeof(string)));
@@ -28,7 +34,7 @@ namespace NetEvolve.Ids
             return settings;
         }
 
-        internal sealed class IdTypeMapper : global::NJsonSchema.Generation.TypeMappers.ITypeMapper
+        internal sealed class IdTypeMapper : ITypeMapper
         {
             private readonly global::System.Type _rawType;
 
@@ -44,8 +50,8 @@ namespace NetEvolve.Ids
             public bool UseReference => false;
 
             public void GenerateSchema(
-                global::NJsonSchema.JsonSchema schema,
-                global::NJsonSchema.Generation.TypeMappers.TypeMapperContext context
+                JsonSchema schema,
+                TypeMapperContext context
             )
             {
                 var raw = context.JsonSchemaGenerator.Generate(_rawType, context.JsonSchemaResolver);

@@ -2,30 +2,36 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System.Buffers;
+using Orleans.Serialization.Buffers;
+using Orleans.Serialization.Cloning;
+using Orleans.Serialization.Codecs;
+using Orleans.Serialization.WireProtocol;
+
 namespace Shop
 {
     public readonly partial struct OrderId
     {
         /// <summary>Writes and reads <see cref="OrderId"/> with the codec of its raw value, so the bytes equal those of the raw value.</summary>
-        public sealed class OrleansCodec(global::Orleans.Serialization.Codecs.IFieldCodec<string> raw) : global::Orleans.Serialization.Codecs.IFieldCodec<OrderId>
+        public sealed class OrleansCodec(IFieldCodec<string> raw) : IFieldCodec<OrderId>
         {
             public void WriteField<TBufferWriter>(
-                ref global::Orleans.Serialization.Buffers.Writer<TBufferWriter> writer,
+                ref Writer<TBufferWriter> writer,
                 uint fieldIdDelta,
                 global::System.Type? expectedType,
                 OrderId value
             )
-                where TBufferWriter : global::System.Buffers.IBufferWriter<byte> =>
+                where TBufferWriter : IBufferWriter<byte> =>
                 raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof(OrderId) ? typeof(string) : expectedType, value.Value);
 
-            public OrderId ReadValue<TInput>(ref global::Orleans.Serialization.Buffers.Reader<TInput> reader, global::Orleans.Serialization.WireProtocol.Field field) =>
+            public OrderId ReadValue<TInput>(ref Reader<TInput> reader, Field field) =>
                 new OrderId(raw.ReadValue(ref reader, field));
         }
 
         /// <summary>An ID is immutable, so the copy is the value itself.</summary>
-        public sealed class OrleansCopier : global::Orleans.Serialization.Cloning.IDeepCopier<OrderId>
+        public sealed class OrleansCopier : IDeepCopier<OrderId>
         {
-            public OrderId DeepCopy(OrderId input, global::Orleans.Serialization.Cloning.CopyContext context) => input;
+            public OrderId DeepCopy(OrderId input, CopyContext context) => input;
         }
     }
 }

@@ -2,6 +2,11 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System;
+using System.Data;
+using System.Globalization;
+using Dapper;
+
 namespace Shop
 {
     public readonly partial struct OrderId
@@ -10,16 +15,16 @@ namespace Shop
         /// Reads and writes <see cref="OrderId"/> as its raw value for Dapper. Dapper passes the value as <see cref="object"/>,
         /// so the raw value is boxed on this path.
         /// </summary>
-        public sealed class DapperTypeHandler : global::Dapper.SqlMapper.TypeHandler<OrderId>
+        public sealed class DapperTypeHandler : SqlMapper.TypeHandler<OrderId>
         {
-            public override void SetValue(global::System.Data.IDbDataParameter parameter, OrderId value)
+            public override void SetValue(IDbDataParameter parameter, OrderId value)
             {
-                parameter.DbType = global::System.Data.DbType.Int32;
+                parameter.DbType = DbType.Int32;
                 parameter.Value = value.Value;
             }
 
             public override OrderId Parse(object value) =>
-                new OrderId(global::System.Convert.ToInt32(value, global::System.Globalization.CultureInfo.InvariantCulture));
+                new OrderId(Convert.ToInt32(value, CultureInfo.InvariantCulture));
         }
     }
 }

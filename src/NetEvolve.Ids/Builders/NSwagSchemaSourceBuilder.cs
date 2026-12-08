@@ -13,6 +13,14 @@ internal static class NSwagSchemaSourceBuilder
 {
     internal const string HintName = "IdNSwagSchemaExtensions.g.cs";
 
+    private static readonly string _header = GeneratedSource.CreateFixedHeader(
+        "NJsonSchema",
+        "NJsonSchema.Generation",
+        "NJsonSchema.Generation.TypeMappers",
+        "System",
+        "System.Collections.Generic"
+    );
+
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
         IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
@@ -53,7 +61,7 @@ internal static class NSwagSchemaSourceBuilder
         string assemblyIdentifier
     )
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_header);
         _ = source
             .Append(
                 """
@@ -62,20 +70,20 @@ internal static class NSwagSchemaSourceBuilder
                     /// <summary>Registers the schema mapping of all IDs of this assembly.</summary>
                     internal static class IdNSwagSchemaExtensions
                     {
-                        /// <summary>Gives every ID the schema of its raw type, also as <see cref="global::System.Nullable{T}"/>.</summary>
-                        internal static global::NJsonSchema.Generation.JsonSchemaGeneratorSettings Add
+                        /// <summary>Gives every ID the schema of its raw type, also as <see cref="Nullable{T}"/>.</summary>
+                        internal static JsonSchemaGeneratorSettings Add
                 """
             )
             .Append(assemblyIdentifier)
             .Append(
                 """
                 IdSchemas(
-                            this global::NJsonSchema.Generation.JsonSchemaGeneratorSettings settings
+                            this JsonSchemaGeneratorSettings settings
                         )
                         {
                             if (settings is null)
                             {
-                                throw new global::System.ArgumentNullException(nameof(settings));
+                                throw new ArgumentNullException(nameof(settings));
                             }
 
 
@@ -102,7 +110,7 @@ internal static class NSwagSchemaSourceBuilder
                             return settings;
                         }
 
-                        internal sealed class IdTypeMapper : global::NJsonSchema.Generation.TypeMappers.ITypeMapper
+                        internal sealed class IdTypeMapper : ITypeMapper
                         {
                             private readonly global::System.Type _rawType;
 
@@ -118,8 +126,8 @@ internal static class NSwagSchemaSourceBuilder
                             public bool UseReference => false;
 
                             public void GenerateSchema(
-                                global::NJsonSchema.JsonSchema schema,
-                                global::NJsonSchema.Generation.TypeMappers.TypeMapperContext context
+                                JsonSchema schema,
+                                TypeMapperContext context
                             )
                             {
                                 var raw = context.JsonSchemaGenerator.Generate(_rawType, context.JsonSchemaResolver);

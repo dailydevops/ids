@@ -37,7 +37,7 @@ public class StringBackingTypeTests
         _ = await Assert
             .That(generated)
             .Contains("public override int GetHashCode() => _value is null ? 0 : _value.GetHashCode();");
-        _ = await Assert.That(generated).Contains("global::System.ArgumentNullException.ThrowIfNull(value);");
+        _ = await Assert.That(generated).Contains("ArgumentNullException.ThrowIfNull(value);");
         _ = await Assert.That(generated).DoesNotContain("string.Equals(_value");
     }
 

@@ -13,6 +13,14 @@ internal static class SwashbuckleSchemaSourceBuilder
 {
     internal const string HintName = "IdSwashbuckleSchemaExtensions.g.cs";
 
+    private static readonly string _header = GeneratedSource.CreateFixedHeader(
+        "Microsoft.Extensions.DependencyInjection",
+        "Microsoft.OpenApi",
+        "Swashbuckle.AspNetCore.SwaggerGen",
+        "System",
+        "System.Collections.Generic"
+    );
+
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
         IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
@@ -53,7 +61,7 @@ internal static class SwashbuckleSchemaSourceBuilder
         string assemblyIdentifier
     )
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_header);
         _ = source
             .Append(
                 """
@@ -62,20 +70,20 @@ internal static class SwashbuckleSchemaSourceBuilder
                     /// <summary>Registers the schema mapping of all IDs of this assembly.</summary>
                     internal static class IdSwashbuckleSchemaExtensions
                     {
-                        /// <summary>Gives every ID the schema of its raw type, also as <see cref="global::System.Nullable{T}"/>.</summary>
-                        internal static global::Swashbuckle.AspNetCore.SwaggerGen.SwaggerGenOptions Add
+                        /// <summary>Gives every ID the schema of its raw type, also as <see cref="Nullable{T}"/>.</summary>
+                        internal static SwaggerGenOptions Add
                 """
             )
             .Append(assemblyIdentifier)
             .Append(
                 """
                 IdSchemas(
-                            this global::Swashbuckle.AspNetCore.SwaggerGen.SwaggerGenOptions options
+                            this SwaggerGenOptions options
                         )
                         {
                             if (options is null)
                             {
-                                throw new global::System.ArgumentNullException(nameof(options));
+                                throw new ArgumentNullException(nameof(options));
                             }
 
 
@@ -92,12 +100,12 @@ internal static class SwashbuckleSchemaSourceBuilder
 
         _ = source.Append(
             """
-                        global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.AddParameterFilterInstance(options, new IdParameterFilter());
+                        SwaggerGenOptionsExtensions.AddParameterFilterInstance(options, new IdParameterFilter());
                         return options;
                     }
 
                     // The schema of an ID, null for every other type.
-                    private static global::Microsoft.OpenApi.IOpenApiSchema? GetSchema(global::System.Type type) =>
+                    private static IOpenApiSchema? GetSchema(global::System.Type type) =>
                         _schemas.TryGetValue(type, out var create) ? create() : null;
             """
         );
@@ -105,7 +113,7 @@ internal static class SwashbuckleSchemaSourceBuilder
         GeneratedSource.AppendTypeTable(
             source,
             "_schemas",
-            "global::System.Func<global::Microsoft.OpenApi.IOpenApiSchema>",
+            "Func<IOpenApiSchema>",
             ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal)
                 .Select(static id =>
                 {
@@ -123,19 +131,19 @@ internal static class SwashbuckleSchemaSourceBuilder
 
                         // The ApiExplorer describes a route parameter of a type with TryParse (minimal APIs) as string, and MapType never sees
                         // the ID then, so the declared type of the parameter wins.
-                        internal sealed class IdParameterFilter : global::Swashbuckle.AspNetCore.SwaggerGen.IParameterFilter
+                        internal sealed class IdParameterFilter : IParameterFilter
                         {
                             public void Apply(
-                                global::Microsoft.OpenApi.IOpenApiParameter parameter,
-                                global::Swashbuckle.AspNetCore.SwaggerGen.ParameterFilterContext context
+                                IOpenApiParameter parameter,
+                                ParameterFilterContext context
                             )
                             {
                                 // A parameter is never nullable in the document, whatever its type.
                                 var declared = context.ApiParameterDescription.ParameterDescriptor?.ParameterType;
-                                declared = declared is null ? null : global::System.Nullable.GetUnderlyingType(declared) ?? declared;
+                                declared = declared is null ? null : Nullable.GetUnderlyingType(declared) ?? declared;
                                 if (
                                     declared is not null
-                                    && parameter is global::Microsoft.OpenApi.OpenApiParameter concrete
+                                    && parameter is OpenApiParameter concrete
                                     && GetSchema(declared) is { } schema
                                 )
                                 {
@@ -144,21 +152,21 @@ internal static class SwashbuckleSchemaSourceBuilder
                             }
                         }
 
-                        private static global::Microsoft.OpenApi.IOpenApiSchema Integer(string format, bool nullable = false) =>
-                            new global::Microsoft.OpenApi.OpenApiSchema
+                        private static IOpenApiSchema Integer(string format, bool nullable = false) =>
+                            new OpenApiSchema
                             {
                                 Type = nullable
-                                    ? global::Microsoft.OpenApi.JsonSchemaType.Integer | global::Microsoft.OpenApi.JsonSchemaType.Null
-                                    : global::Microsoft.OpenApi.JsonSchemaType.Integer,
+                                    ? JsonSchemaType.Integer | JsonSchemaType.Null
+                                    : JsonSchemaType.Integer,
                                 Format = format,
                             };
 
-                        private static global::Microsoft.OpenApi.IOpenApiSchema Text(string? format, bool nullable = false) =>
-                            new global::Microsoft.OpenApi.OpenApiSchema
+                        private static IOpenApiSchema Text(string? format, bool nullable = false) =>
+                            new OpenApiSchema
                             {
                                 Type = nullable
-                                    ? global::Microsoft.OpenApi.JsonSchemaType.String | global::Microsoft.OpenApi.JsonSchemaType.Null
-                                    : global::Microsoft.OpenApi.JsonSchemaType.String,
+                                    ? JsonSchemaType.String | JsonSchemaType.Null
+                                    : JsonSchemaType.String,
                                 Format = format,
                             };
                     }
@@ -188,7 +196,7 @@ internal static class SwashbuckleSchemaSourceBuilder
         bool nullable
     ) =>
         source
-            .Append("            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<")
+            .Append("            SwaggerGenOptionsExtensions.MapType<")
             .Append(typeName)
             .Append(">(options, static () => ")
             .Append(kind)

@@ -13,6 +13,15 @@ internal static class JsonSchemaSourceBuilder
 {
     internal const string HintName = "IdJsonSchemaExporterOptionsExtensions.g.cs";
 
+    private static readonly string _header = GeneratedSource.CreateFixedHeader(
+        "System",
+        "System.Collections.Generic",
+        "System.Text.Json.Nodes",
+        "System.Text.Json.Schema",
+        "System.Text.Json.Serialization",
+        "System.Text.Json.Serialization.Metadata"
+    );
+
     private const string ExporterOptionsMetadataName = "System.Text.Json.Schema.JsonSchemaExporterOptions";
 
     internal static void Register(
@@ -80,7 +89,7 @@ internal static class JsonSchemaSourceBuilder
 
     internal static string Build(ImmutableArray<IdSchemaEntry> ids, string assemblyIdentifier)
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_header);
         _ = source
             .Append(
                 """
@@ -93,23 +102,23 @@ internal static class JsonSchemaSourceBuilder
                         /// Returns options that give every ID the schema of its raw type and otherwise behave like <paramref name="options"/>.
                         /// A <c>TransformSchemaNode</c> of <paramref name="options"/> is kept and runs after the schema of the ID is set.
                         /// </summary>
-                        internal static global::System.Text.Json.Schema.JsonSchemaExporterOptions Add
+                        internal static JsonSchemaExporterOptions Add
                 """
             )
             .Append(assemblyIdentifier)
             .Append(
                 """
                 IdJsonSchemas(
-                            this global::System.Text.Json.Schema.JsonSchemaExporterOptions options
+                            this JsonSchemaExporterOptions options
                         )
                         {
                             if (options is null)
                             {
-                                throw new global::System.ArgumentNullException(nameof(options));
+                                throw new ArgumentNullException(nameof(options));
                             }
 
                             var next = options.TransformSchemaNode;
-                            return new global::System.Text.Json.Schema.JsonSchemaExporterOptions
+                            return new JsonSchemaExporterOptions
                             {
                                 TreatNullObliviousAsNonNullable = options.TreatNullObliviousAsNonNullable,
                                 TransformSchemaNode = (context, schema) =>
@@ -120,9 +129,9 @@ internal static class JsonSchemaSourceBuilder
                             };
                         }
 
-                        private static global::System.Text.Json.Nodes.JsonNode Transform(
-                            global::System.Text.Json.Schema.JsonSchemaExporterContext context,
-                            global::System.Text.Json.Nodes.JsonNode schema
+                        private static JsonNode Transform(
+                            JsonSchemaExporterContext context,
+                            JsonNode schema
                         )
                         {
                             var type = context.TypeInfo.Type;
@@ -136,8 +145,8 @@ internal static class JsonSchemaSourceBuilder
                             // The exporter does not visit the element of a collection when it has a custom converter, and leaves out its schema.
                             var kind = context.TypeInfo.Kind;
                             if (
-                                schema is global::System.Text.Json.Nodes.JsonObject node
-                                && kind is global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Enumerable or global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Dictionary
+                                schema is JsonObject node
+                                && kind is JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary
                             )
                             {
                                 // The element of an array, otherwise the last type argument: the item or the value (Dictionary<TKey, TValue>).
@@ -145,7 +154,7 @@ internal static class JsonSchemaSourceBuilder
                                 var elementSchema = element is null ? null : Create(element, handling, false);
                                 if (elementSchema is not null)
                                 {
-                                    node[kind == global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Enumerable ? "items" : "additionalProperties"] = elementSchema;
+                                    node[kind == JsonTypeInfoKind.Enumerable ? "items" : "additionalProperties"] = elementSchema;
                                 }
                             }
 
@@ -153,13 +162,13 @@ internal static class JsonSchemaSourceBuilder
                         }
 
                         // The schema of the raw type of an ID, also for its Nullable form. Null for every other type.
-                        private static global::System.Text.Json.Nodes.JsonNode? Create(
+                        private static JsonNode? Create(
                             global::System.Type type,
-                            global::System.Text.Json.Serialization.JsonNumberHandling handling,
+                            JsonNumberHandling handling,
                             bool isProperty
                         )
                         {
-                            var underlying = global::System.Nullable.GetUnderlyingType(type);
+                            var underlying = Nullable.GetUnderlyingType(type);
                             return _schemas.TryGetValue(underlying ?? type, out var create)
                                 ? create(handling, isProperty, underlying is not null)
                                 : null;
@@ -170,7 +179,7 @@ internal static class JsonSchemaSourceBuilder
         GeneratedSource.AppendTypeTable(
             source,
             "_schemas",
-            "global::System.Func<global::System.Text.Json.Serialization.JsonNumberHandling, bool, bool, global::System.Text.Json.Nodes.JsonNode>",
+            "Func<JsonNumberHandling, bool, bool, JsonNode>",
             ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal)
                 .Select(static id => (id.TypeName, "static (handling, isProperty, isNullable) => " + GetSchemaCall(id)))
         );
@@ -179,16 +188,16 @@ internal static class JsonSchemaSourceBuilder
             .Append(
                 """
                         // The exporter writes {"type":"integer"}, or a string or an integer with a pattern when the options allow numbers in strings.
-                        private static global::System.Text.Json.Nodes.JsonNode IntegerSchema(
-                            global::System.Text.Json.Serialization.JsonNumberHandling handling,
+                        private static JsonNode IntegerSchema(
+                            JsonNumberHandling handling,
                             bool isNullable
                         )
                         {
                             var inString =
                                 (handling
-                                    & (global::System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
-                                        | global::System.Text.Json.Serialization.JsonNumberHandling.WriteAsString)) != 0;
-                            var node = new global::System.Text.Json.Nodes.JsonObject();
+                                    & (JsonNumberHandling.AllowReadingFromString
+                                        | JsonNumberHandling.WriteAsString)) != 0;
+                            var node = new JsonObject();
                             if (!inString && !isNullable)
                             {
                                 node["type"] = "integer";
@@ -196,8 +205,8 @@ internal static class JsonSchemaSourceBuilder
                             }
 
                             var types = inString
-                                ? (isNullable ? new global::System.Text.Json.Nodes.JsonArray("string", "integer", "null") : new global::System.Text.Json.Nodes.JsonArray("string", "integer"))
-                                : new global::System.Text.Json.Nodes.JsonArray("integer", "null");
+                                ? (isNullable ? new JsonArray("string", "integer", "null") : new JsonArray("string", "integer"))
+                                : new JsonArray("integer", "null");
                             node["type"] = types;
                             if (inString)
                             {
@@ -207,34 +216,34 @@ internal static class JsonSchemaSourceBuilder
                             return node;
                         }
 
-                        private static global::System.Text.Json.Nodes.JsonNode GuidSchema(bool isNullable)
+                        private static JsonNode GuidSchema(bool isNullable)
                         {
-                            var node = new global::System.Text.Json.Nodes.JsonObject();
+                            var node = new JsonObject();
                             node["type"] = StringType(isNullable);
                             node["format"] = "uuid";
                             return node;
                         }
 
                         // The exporter allows null for a string unless a property is declared non-nullable, which a property of an ID type is.
-                        private static global::System.Text.Json.Nodes.JsonNode StringSchema(bool isProperty, bool isNullable)
+                        private static JsonNode StringSchema(bool isProperty, bool isNullable)
                         {
-                            var node = new global::System.Text.Json.Nodes.JsonObject();
+                            var node = new JsonObject();
                             node["type"] = StringType(isNullable || !isProperty);
                             return node;
                         }
 
                         // The exporter has no schema for a ULID: a string.
-                        private static global::System.Text.Json.Nodes.JsonNode UlidSchema(bool isNullable)
+                        private static JsonNode UlidSchema(bool isNullable)
                         {
-                            var node = new global::System.Text.Json.Nodes.JsonObject();
+                            var node = new JsonObject();
                             node["type"] = StringType(isNullable);
                             return node;
                         }
 
-                        private static global::System.Text.Json.Nodes.JsonNode StringType(bool allowNull) =>
+                        private static JsonNode StringType(bool allowNull) =>
                             allowNull
-                                ? new global::System.Text.Json.Nodes.JsonArray("string", "null")
-                                : global::System.Text.Json.Nodes.JsonValue.Create("string")!;
+                                ? new JsonArray("string", "null")
+                                : JsonValue.Create("string")!;
                     }
                 }
 

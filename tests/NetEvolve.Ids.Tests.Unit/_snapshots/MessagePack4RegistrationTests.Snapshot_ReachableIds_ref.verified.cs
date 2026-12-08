@@ -2,6 +2,9 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using MessagePack;
+using SerializerFoundation;
+
 namespace NetEvolve.Ids
 {
     /// <summary>The formatter factory for all IDs of this assembly.</summary>
@@ -13,9 +16,9 @@ namespace NetEvolve.Ids
         /// <c>new MessagePackSerializerOptions(MessagePackFormatterFactory.Combine(factory, MessagePackFormatterFactory.Default))</c>.
         /// Needed when no lookup through the attribute of the ID happens, for example with an explicit chain without the default one.
         /// </summary>
-        internal static global::MessagePack.MessagePackFormatterFactory CreateConsumerIdFormatterFactory() => Factory.Instance;
+        internal static MessagePackFormatterFactory CreateConsumerIdFormatterFactory() => Factory.Instance;
 
-        private sealed class Factory : global::MessagePack.MessagePackFormatterFactory
+        private sealed class Factory : MessagePackFormatterFactory
         {
             internal static readonly Factory Instance = new();
 
