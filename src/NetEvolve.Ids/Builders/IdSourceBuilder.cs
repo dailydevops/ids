@@ -388,7 +388,10 @@ internal static class IdSourceBuilder
             Key("op_Explicit", type) + ":@self",
             $"public static explicit operator {name}({type} value) => new {name}(value);"
         );
-        _ = Add($"M:op_Explicit(@self):{type}", $"public static explicit operator {type}({name} id) => id._value;");
+        _ = Add(
+            $"M:op_Explicit(@self):{type}",
+            $"public static explicit operator {type}({name} id) => {(isString ? "id.Value" : "id._value")};"
+        );
 
         var formattable =
             $"global::System.IUtf8SpanParsable<{name}>, global::System.IFormattable,\n    global::System.ISpanFormattable, global::System.IUtf8SpanFormattable";

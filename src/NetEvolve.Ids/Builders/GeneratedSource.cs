@@ -115,6 +115,17 @@ internal static class GeneratedSource
         declaration.IsForeign ? GetTypeName(declaration) : declaration.Name;
 
     /// <summary>
+    /// Whether the default instance of the ID is written as null: <c>Value</c> of a string ID is empty for <c>default</c>, but
+    /// the serialized output stays the one of a null string. A foreign ID has no <c>IsEmpty</c> to ask.
+    /// </summary>
+    internal static bool WritesNullWhenDefault(IdDeclaration declaration) =>
+        declaration.BackingType == "string" && !declaration.IsForeign;
+
+    /// <summary>The raw value of <paramref name="id"/> to write; <paramref name="nil"/> for the default instance of a string ID.</summary>
+    internal static string GetWriteValue(IdDeclaration declaration, string id, string nil = "null") =>
+        WritesNullWhenDefault(declaration) ? $"{id}.IsEmpty ? {nil} : {id}.Value" : $"{id}.Value";
+
+    /// <summary>
     /// Declaration of the type that receives the integration types: the partial ID itself, or for a foreign ID the partial
     /// holder class in <see cref="ForeignNamespace"/>.
     /// </summary>

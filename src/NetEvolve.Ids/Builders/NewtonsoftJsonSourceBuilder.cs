@@ -13,7 +13,9 @@ internal static class NewtonsoftJsonSourceBuilder
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string json = "global::Newtonsoft.Json";
         // A Ulid has no writer overload and is no JSON primitive; it is written as its text, like the other integrations do.
-        var write = declaration.BackingIsUlid ? "id.Value.ToString()" : "id.Value";
+        var write = declaration.BackingIsUlid
+            ? "id.Value.ToString()"
+            : GeneratedSource.GetWriteValue(declaration, "id");
         var read = declaration.BackingIsUlid
             ? $"{type}.Parse(serializer.Deserialize<string>(reader)!, global::System.Globalization.CultureInfo.InvariantCulture)"
             : $"serializer.Deserialize<{type}>(reader)!";

@@ -52,6 +52,8 @@ internal static class OrleansCodecSourceBuilder
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string orleans = "global::Orleans.Serialization";
+        // The codec of string takes a non-nullable string; it writes a null as a null reference, as before.
+        var writeValue = GeneratedSource.GetWriteValue(declaration, "value", "null!");
         var declared = declaration.DeclaredMembers.AsImmutableArray();
 
         // A nested type of the same name declared by the user wins; the registration then refers to it.
@@ -68,7 +70,7 @@ internal static class OrleansCodecSourceBuilder
                             {{name}} value
                         )
                             where TBufferWriter : global::System.Buffers.IBufferWriter<byte> =>
-                            raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof({{name}}) ? typeof({{type}}) : expectedType, value.Value);
+                            raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof({{name}}) ? typeof({{type}}) : expectedType, {{writeValue}});
 
                         public {{name}} ReadValue<TInput>(ref {{orleans}}.Buffers.Reader<TInput> reader, {{orleans}}.WireProtocol.Field field) =>
                             new {{name}}(raw.ReadValue(ref reader, field));

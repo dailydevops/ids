@@ -16,7 +16,7 @@ namespace Shop
                 OrderId value
             )
                 where TBufferWriter : global::System.Buffers.IBufferWriter<byte> =>
-                raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof(OrderId) ? typeof(string) : expectedType, value.Value);
+                raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof(OrderId) ? typeof(string) : expectedType, value.IsEmpty ? null! : value.Value);
 
             public OrderId ReadValue<TInput>(ref global::Orleans.Serialization.Buffers.Reader<TInput> reader, global::Orleans.Serialization.WireProtocol.Field field) =>
                 new OrderId(raw.ReadValue(ref reader, field));

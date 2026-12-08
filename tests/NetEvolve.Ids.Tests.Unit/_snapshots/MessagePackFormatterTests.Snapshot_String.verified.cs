@@ -14,7 +14,7 @@ namespace Shop
                 ref global::MessagePack.MessagePackWriter writer,
                 OrderId value,
                 global::MessagePack.MessagePackSerializerOptions options
-            ) => writer.Write(value.Value);
+            ) => writer.Write(value.IsEmpty ? null : value.Value);
 
             public OrderId Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options) =>
                 new OrderId(reader.ReadString() ?? throw new global::MessagePack.MessagePackSerializationException("A nil value cannot be converted to a non-nullable OrderId."));

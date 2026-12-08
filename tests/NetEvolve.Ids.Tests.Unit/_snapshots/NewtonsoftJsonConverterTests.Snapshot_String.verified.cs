@@ -20,7 +20,7 @@ namespace Shop
             {
                 if (value is OrderId id)
                 {
-                    writer.WriteValue(id.Value);
+                    writer.WriteValue(id.IsEmpty ? null : id.Value);
                 }
                 else
                 {

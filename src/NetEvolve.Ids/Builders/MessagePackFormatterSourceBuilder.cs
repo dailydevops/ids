@@ -162,7 +162,7 @@ internal static class MessagePackFormatterSourceBuilder
                 public void Serialize(ref TWriteBuffer buffer, ref {{pack}}.SerializeState state, {{name}} value)
                 {
                     state.Enter();
-                    _raw.Serialize(ref buffer, ref state, value.Value);
+                    _raw.Serialize(ref buffer, ref state, {{GeneratedSource.GetWriteValue(declaration, "value")}});
                     state.Exit();
                 }
 
@@ -217,7 +217,7 @@ internal static class MessagePackFormatterSourceBuilder
         else if (type == "string")
         {
             // A nil is not a valid ID. The raw string reads it as null, the ID of a non-nullable type refuses it.
-            write = "writer.Write(value.Value)";
+            write = $"writer.Write({GeneratedSource.GetWriteValue(declaration, "value")})";
             read =
                 $"new {name}(reader.ReadString() ?? throw new {pack}.MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {label}.\"))";
         }

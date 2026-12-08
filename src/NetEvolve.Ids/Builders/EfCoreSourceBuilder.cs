@@ -12,6 +12,10 @@ internal static class EfCoreSourceBuilder
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         var header = GeneratedSource.GetTypeHeader(declaration);
+        // A string ID maps its default instance to NULL, as before; the cast of the ID returns an empty string for it.
+        var toProvider = GeneratedSource.WritesNullWhenDefault(declaration)
+            ? $"id.IsEmpty ? null! : ({type})id"
+            : $"({type})id";
         var members = declaration.BackingIsUlid
             ? BuildUlid(name, accessibility, header)
             : $$"""
@@ -22,7 +26,7 @@ internal static class EfCoreSourceBuilder
                         : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<{{name}}, {{type}}>
                     {
                         public EfCoreValueConverter()
-                            : base(id => ({{type}})id, value => ({{name}})value) { }
+                            : base(id => {{toProvider}}, value => ({{name}})value) { }
 
                         // EF Core caches type mappings and comparers by converter equality, so one instance per type shares them across properties.
                         public override bool Equals(object? obj) => obj is EfCoreValueConverter;

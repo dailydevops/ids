@@ -20,7 +20,7 @@ namespace Shop
             public void Serialize(ref TWriteBuffer buffer, ref global::MessagePack.SerializeState state, OrderId value)
             {
                 state.Enter();
-                _raw.Serialize(ref buffer, ref state, value.Value);
+                _raw.Serialize(ref buffer, ref state, value.IsEmpty ? null : value.Value);
                 state.Exit();
             }
 

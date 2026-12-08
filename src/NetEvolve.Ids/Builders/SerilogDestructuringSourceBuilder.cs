@@ -17,16 +17,22 @@ internal static class SerilogDestructuringSourceBuilder
         IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
     )
     {
-        var typeNames = resolvedModels
+        var types = resolvedModels
             .Where(static resolved => resolved.IsValid && resolved.Integrations.HasFlag(Integrations.Serilog))
-            .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
+            .Select(
+                static (resolved, _) =>
+                    (
+                        GeneratedSource.GetTypeName(resolved.Declaration),
+                        GeneratedSource.WritesNullWhenDefault(resolved.Declaration)
+                    )
+            )
             .Collect();
 
         var assemblyName = context.CompilationProvider.Select(
             static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
         );
 
-        var registrations = typeNames.Combine(assemblyName).WithTrackingName(TrackingNames.SerilogDestructuring);
+        var registrations = types.Combine(assemblyName).WithTrackingName(TrackingNames.SerilogDestructuring);
 
         context.RegisterSourceOutput(registrations, static (output, pair) =>
         {
@@ -41,7 +47,10 @@ internal static class SerilogDestructuringSourceBuilder
         });
     }
 
-    internal static string BuildRegistration(ImmutableArray<string> typeNames, string assemblyIdentifier)
+    internal static string BuildRegistration(
+        ImmutableArray<(string Name, bool NullWhenDefault)> types,
+        string assemblyIdentifier
+    )
     {
         var source = new StringBuilder(GeneratedSource.Header);
         _ = source
@@ -101,9 +110,16 @@ internal static class SerilogDestructuringSourceBuilder
             source,
             "_projections",
             "global::System.Func<object, object?>",
-            typeNames
-                .OrderBy(static n => n, StringComparer.Ordinal)
-                .Select(static n => (n, "static id => ((" + n + ")id).Value"))
+            types
+                .OrderBy(static t => t.Name, StringComparer.Ordinal)
+                .Select(static t =>
+                    (
+                        t.Name,
+                        t.NullWhenDefault
+                            ? "static id => ((" + t.Name + ")id).IsEmpty ? null : ((" + t.Name + ")id).Value"
+                            : "static id => ((" + t.Name + ")id).Value"
+                    )
+                )
         );
 
         return source.Append("    }\n}\n").ToString();

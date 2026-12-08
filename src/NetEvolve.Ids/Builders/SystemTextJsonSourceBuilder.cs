@@ -29,6 +29,9 @@ internal static class SystemTextJsonSourceBuilder
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string json = "global::System.Text.Json";
+        var writeValue = GeneratedSource.GetWriteValue(declaration, "value");
+        // A property name takes a non-nullable string; the default instance still fails there, as a null string does.
+        var propertyName = GeneratedSource.GetWriteValue(declaration, "value", "null!");
         // The raw type's converter does the work, so output, options (for example number handling) and dictionary
         // key format match the raw value by construction. The ID's value is passed on without boxing or conversion.
         var rawType = $"{json}.Serialization.JsonConverter<{type}{(type == "string" ? "?" : "")}>";
@@ -95,7 +98,7 @@ internal static class SystemTextJsonSourceBuilder
                             {{json}}.Utf8JsonWriter writer,
                             {{name}} value,
                             {{json}}.JsonSerializerOptions options
-                        ) => Raw(options).Write(writer, value.Value, options);
+                        ) => Raw(options).Write(writer, {{writeValue}}, options);
 
                         public override {{name}} ReadAsPropertyName(
                             ref {{json}}.Utf8JsonReader reader,
@@ -107,7 +110,7 @@ internal static class SystemTextJsonSourceBuilder
                             {{json}}.Utf8JsonWriter writer,
                             {{name}} value,
                             {{json}}.JsonSerializerOptions options
-                        ) => Raw(options).WriteAsPropertyName(writer, value.Value, options);
+                        ) => Raw(options).WriteAsPropertyName(writer, {{propertyName}}, options);
 
                         {{rawMember}}
                     }

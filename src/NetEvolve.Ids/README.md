@@ -97,6 +97,9 @@ public partial struct InvoiceId;
 
 `ByteAether.Ulid.Ulid` requires a reference to the `ByteAether.Ulid` package in your project.
 
+For a `string` ID, `Value` and the explicit conversion to `string` return `string.Empty` for `default`; test `IsEmpty`
+to tell it from an ID built from `""`. Serialized and stored output of the default instance is `null`, as for a null string.
+
 ### Your own members
 
 Declare a member in the `partial struct` and the generator does not emit its own version; yours is the one that runs.

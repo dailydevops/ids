@@ -46,7 +46,7 @@ namespace NetEvolve.Ids
 
         private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<object, object?>> _projections = new()
         {
-            [typeof(global::GlobalId)] = static id => ((global::GlobalId)id).Value,
+            [typeof(global::GlobalId)] = static id => ((global::GlobalId)id).IsEmpty ? null : ((global::GlobalId)id).Value,
             [typeof(global::Shop.CustomerId)] = static id => ((global::Shop.CustomerId)id).Value,
             [typeof(global::Shop.OrderId)] = static id => ((global::Shop.OrderId)id).Value,
             [typeof(global::Shop.Outer.LineId)] = static id => ((global::Shop.Outer.LineId)id).Value,

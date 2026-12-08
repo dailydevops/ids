@@ -266,9 +266,8 @@ public class StringBackingTypeTests
                 {
                     public static string Json() => JsonSerializer.Serialize(default(OrderId));
                     public static string Converter() => TypeDescriptor.GetConverter(typeof(OrderId)).ConvertTo(default(OrderId), typeof(string)) as string ?? "<null>";
-                    public static string ConverterRaw() => (TypeDescriptor.GetConverter(typeof(OrderId)).ConvertTo(default(OrderId), typeof(string)) as string) ?? "<null>";
                     public static string Ef() => (string?)new OrderId.EfCoreValueConverter().ConvertToProvider(default(OrderId)) ?? "<null>";
-                    public static string Cast() => (string?)(default(OrderId)) is null ? "<null>" : "text";
+                    public static string Cast() => (string?)(default(OrderId)) ?? "<null>";
                 }
                 """,
                 withIntegrations: true,
@@ -276,10 +275,10 @@ public class StringBackingTypeTests
             )
             .GetType("Probe", throwOnError: true)!;
 
-        _ = await Assert.That(probe.GetMethod("Json")!.Invoke(null, null)).IsEqualTo("\"\"");
+        _ = await Assert.That(probe.GetMethod("Json")!.Invoke(null, null)).IsEqualTo("null");
         _ = await Assert.That(probe.GetMethod("Converter")!.Invoke(null, null)).IsEqualTo(string.Empty);
         _ = await Assert.That(probe.GetMethod("Ef")!.Invoke(null, null)).IsEqualTo("<null>");
-        _ = await Assert.That(probe.GetMethod("Cast")!.Invoke(null, null)).IsEqualTo("<null>");
+        _ = await Assert.That(probe.GetMethod("Cast")!.Invoke(null, null)).IsEqualTo(string.Empty);
     }
 
     private static object Create(Type id, string value) => Activator.CreateInstance(id, value)!;
