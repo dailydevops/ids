@@ -183,7 +183,7 @@ internal static class IdDeclarationFactory
 
     // The stored names are emitted as code, so a name that is a keyword keeps its escape; GeneratedSource.GetHintName removes it.
     internal static string Escape(string name) =>
-        SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : "@" + name;
+        SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : $"@{name}";
 
     internal static SourceLocation ToSourceLocation(SyntaxNode node)
     {
@@ -362,25 +362,23 @@ internal static class IdDeclarationFactory
                 .Where(static member =>
                     !member.IsImplicitlyDeclared && member is not IMethodSymbol { AssociatedSymbol: not null }
                 )
-                .Select(member => member is IMethodSymbol method ? GetMethodKey(symbol, method) : "N:" + member.Name)
+                .Select(member => member is IMethodSymbol method ? GetMethodKey(symbol, method) : $"N:{member.Name}")
                 .Distinct(),
         ];
 
     private static string GetMethodKey(INamedTypeSymbol self, IMethodSymbol method)
     {
-        var arity = method.Arity == 0 ? string.Empty : "`" + method.Arity;
+        var arity = method.Arity == 0 ? string.Empty : $"`{method.Arity}";
         var parameters = string.Join(
             ",",
             method.Parameters.Select(parameter => GetRefPrefix(parameter.RefKind) + GetTypeKey(self, parameter.Type))
         );
         var returns =
-            method.MethodKind == MethodKind.Conversion ? ":" + GetTypeKey(self, method.ReturnType) : string.Empty;
+            method.MethodKind == MethodKind.Conversion ? $":{GetTypeKey(self, method.ReturnType)}" : string.Empty;
 
         // The name of an explicit implementation depends on how the interface was written, so build it from the symbol.
         var name = method.ExplicitInterfaceImplementations.FirstOrDefault() is { } implemented
-            ? implemented.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                + "."
-                + implemented.Name
+            ? $"{implemented.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.{implemented.Name}"
             : method.Name;
         return $"M:{name}{arity}({parameters}){returns}";
     }

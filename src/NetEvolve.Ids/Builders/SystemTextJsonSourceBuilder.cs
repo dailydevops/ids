@@ -44,19 +44,25 @@ internal static class SystemTextJsonSourceBuilder
         // pair, so a converter the user registered in the options is still the one used, and one instance serves several
         // options. The pair is replaced with a single reference write, so racing threads never see a torn pair.
         var rawMember = BuiltInConverters.TryGetValue(type, out var builtIn)
-            ? $"private static {rawType} Raw(JsonSerializerOptions options) =>\n"
-                + $"            JsonMetadataServices.{builtIn};"
-            : $"private Tuple<JsonSerializerOptions, {rawType}>? _raw;\n\n"
-                + $"        private {rawType} Raw(JsonSerializerOptions options)\n"
-                + "        {\n"
-                + "            var raw = _raw;\n"
-                + "            if (raw is null || !ReferenceEquals(raw.Item1, options))\n"
-                + "            {\n"
-                + $"                raw = Tuple.Create(options, ({rawType})options.GetConverter(typeof({type})));\n"
-                + "                _raw = raw;\n"
-                + "            }\n\n"
-                + "            return raw.Item2;\n"
-                + "        }";
+            ? $"""
+                private static {rawType} Raw(JsonSerializerOptions options) =>
+                            JsonMetadataServices.{builtIn};
+                """
+            : $$"""
+                private Tuple<JsonSerializerOptions, {{rawType}}>? _raw;
+
+                        private {{rawType}} Raw(JsonSerializerOptions options)
+                        {
+                            var raw = _raw;
+                            if (raw is null || !ReferenceEquals(raw.Item1, options))
+                            {
+                                raw = Tuple.Create(options, ({{rawType}})options.GetConverter(typeof({{type}})));
+                                _raw = raw;
+                            }
+
+                            return raw.Item2;
+                        }
+                """;
         // A converter attribute the user applied wins; a second one would be CS0579.
         var attribute =
             declaration.HasJsonConverterAttribute || declaration.IsForeign
@@ -71,12 +77,15 @@ internal static class SystemTextJsonSourceBuilder
         var styles = type.StartsWith("u", StringComparison.Ordinal) || type == "byte" ? "None" : "AllowLeadingSign";
         const string pad = "                ";
         var numberInString = IdSourceBuilder.IntegerTypes.Contains(type)
-            ? $": reader.TokenType == JsonTokenType.String\n"
-                + $"{pad}    && (options.NumberHandling & JsonNumberHandling.AllowReadingFromString) != 0\n"
-                + $"{pad}    && (!reader.HasValueSequence && !reader.ValueIsEscaped\n"
-                + $"{pad}        ? {type}.TryParse(reader.ValueSpan, NumberStyles.{styles}, CultureInfo.InvariantCulture, out var number)\n"
-                + $"{pad}        : {type}.TryParse(reader.GetString(), NumberStyles.{styles}, CultureInfo.InvariantCulture, out number))\n"
-                + $"{pad}    ? new {name}(number)\n{pad}"
+            ? $"""
+                : reader.TokenType == JsonTokenType.String
+                {pad}    && (options.NumberHandling & JsonNumberHandling.AllowReadingFromString) != 0
+                {pad}    && (!reader.HasValueSequence && !reader.ValueIsEscaped
+                {pad}        ? {type}.TryParse(reader.ValueSpan, NumberStyles.{styles}, CultureInfo.InvariantCulture, out var number)
+                {pad}        : {type}.TryParse(reader.GetString(), NumberStyles.{styles}, CultureInfo.InvariantCulture, out number))
+                {pad}    ? new {name}(number)
+                {pad}
+                """
             : string.Empty;
         var header = $$"""
             {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
@@ -121,7 +130,7 @@ internal static class SystemTextJsonSourceBuilder
                     }
                 """;
 
-        var members = converter.Length == 0 ? header + "\n}" : header + "\n" + converter + "\n}";
+        var members = converter.Length == 0 ? $"{header}\n}}" : $"{header}\n{converter}\n}}";
 
         return members;
     }

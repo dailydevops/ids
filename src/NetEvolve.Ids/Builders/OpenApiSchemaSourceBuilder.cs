@@ -103,7 +103,7 @@ internal static class OpenApiSchemaSourceBuilder
             "_rawTypes",
             "global::System.Type",
             ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal)
-                .Select(static i => (i.TypeName, "typeof(" + i.BackingType + ")"))
+                .Select(static i => (i.TypeName, $"typeof({i.BackingType})"))
         );
 
         return source

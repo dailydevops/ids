@@ -112,7 +112,7 @@ internal static class SerilogDestructuringSourceBuilder
             "Func<object, object?>",
             typeNames
                 .OrderBy(static n => n, StringComparer.Ordinal)
-                .Select(static n => (n, "static id => ((" + n + ")id).Value"))
+                .Select(static n => (n, $"static id => (({n})id).Value"))
         );
 
         return source.Append("    }\n}\n").ToString();
