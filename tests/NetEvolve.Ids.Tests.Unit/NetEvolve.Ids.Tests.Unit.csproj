@@ -33,13 +33,20 @@
       Value="$(NuGetPackageRoot)messagepack/$(MessagePackV3Version)/lib/net9.0/MessagePack.dll;$(NuGetPackageRoot)messagepack.annotations/$(MessagePackV3Version)/lib/netstandard2.0/MessagePack.Annotations.dll"
     />
   </ItemGroup>
-  <PropertyGroup Label="The .NET 8 reference assemblies, the generated core code is compiled against them">
+  <PropertyGroup Label="The .NET 8 and .NET 9 reference assemblies, the generated core code is compiled against them">
     <Net8RefVersion>8.0.33</Net8RefVersion>
+    <Net9RefVersion>9.0.23</Net9RefVersion>
   </PropertyGroup>
-  <ItemGroup Label="Restored, never referenced: the project targets a newer framework">
-    <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[$(Net8RefVersion)]" />
+  <!-- Restored, never referenced: the project targets a newer framework. One item with both versions (two items give NU1505),
+       only on net11.0, because the net10.0 target already restores its own Microsoft.NETCore.App.Ref (NU1505 again). -->
+  <ItemGroup Label="Restored, never referenced" Condition=" '$(TargetFramework)' == 'net11.0' ">
+    <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[$(Net8RefVersion)];[$(Net9RefVersion)]" />
+  </ItemGroup>
+  <ItemGroup Label="Locations of the older reference assemblies">
     <AssemblyMetadata Include="Net8UlidAssembly" Value="$(PkgByteAether_Ulid)/lib/net8.0/ByteAether.Ulid.dll" />
     <AssemblyMetadata Include="Net8ReferenceDirectory" Value="$(NuGetPackageRoot)microsoft.netcore.app.ref/$(Net8RefVersion)/ref/net8.0" />
+    <AssemblyMetadata Include="Net9UlidAssembly" Value="$(PkgByteAether_Ulid)/lib/net9.0/ByteAether.Ulid.dll" />
+    <AssemblyMetadata Include="Net9ReferenceDirectory" Value="$(NuGetPackageRoot)microsoft.netcore.app.ref/$(Net9RefVersion)/ref/net9.0" />
   </ItemGroup>
   <ItemGroup Label="README samples are compiled against the real OpenAPI integration">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

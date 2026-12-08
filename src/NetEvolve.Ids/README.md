@@ -1161,7 +1161,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 - Consuming projects target .NET 8 or later: the generated types implement `IUtf8SpanFormattable` and `IUtf8SpanParsable<T>` (.NET 8) without conditional compilation, so earlier targets such as .NET Standard 2.0 or .NET Framework do not compile
 - `New()` of a `Guid` ID returns `Guid.CreateVersion7()` on .NET 9 or later and `Guid.NewGuid()` on .NET 8; the generated JSON schema registration `Add{Assembly}IdJsonSchemas` is only generated for projects that reference `JsonSchemaExporter` (.NET 9 or later)
 - The generator does not check the C# language version; the generated types implement static abstract interface members (`IParsable<T>`), so the language version must be C# 11 or later, and the default of a project targeting .NET 8 is C# 12
-- Tested with projects targeting .NET 10.0 and .NET 11.0; .NET 8 and .NET 9 are not covered by the tests
+- Tested with projects targeting .NET 10.0 and .NET 11.0; the generated core code is also compiled against the .NET 8 and .NET 9 reference assemblies (not run on those frameworks)
 - Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2, 3 or 4), `Orleans` (7 or later), `Newtonsoft.Json` and `Serilog` for
   their integrations
 

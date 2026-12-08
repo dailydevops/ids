@@ -5,12 +5,13 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
 /// <summary>
-/// Compiles the generated core code against the .NET 8 reference assemblies with only the .NET 8 symbols defined,
-/// so an API newer than .NET 8 (such as <c>Guid.CreateVersion7</c>) that is not guarded is reported. The code is not run on .NET 8.
+/// Compiles the generated core code against the .NET 8 and .NET 9 reference assemblies with only the symbols of that framework defined,
+/// so an API newer than the framework (such as <c>Guid.CreateVersion7</c> or the UTF-8 overloads of <see cref="Guid"/>) that is not guarded is reported.
+/// The code is not run on these frameworks.
 /// </summary>
-public class Net8CompileTests
+public class ReferenceAssemblyCompileTests
 {
-    // The symbols a project targeting net8.0 defines.
+    // The symbols a project targeting net8.0 defines; net9.0 adds two.
     private static readonly string[] _net8Symbols =
     [
         "NET",
@@ -29,19 +30,27 @@ public class Net8CompileTests
         "NETCOREAPP3_1_OR_GREATER",
     ];
 
-    // One ID per backing type family: integer, string, Guid and Ulid.
+    // One ID per backing type family: integer, string, Guid and Ulid, against each framework.
     [Test]
-    [Arguments("int")]
-    [Arguments("string")]
-    [Arguments("System.Guid")]
-    [Arguments("ByteAether.Ulid.Ulid")]
-    public async Task Generated_AgainstNet8ReferenceAssemblies_Compiles(
+    [Arguments("Net8", "int")]
+    [Arguments("Net8", "string")]
+    [Arguments("Net8", "System.Guid")]
+    [Arguments("Net8", "ByteAether.Ulid.Ulid")]
+    [Arguments("Net9", "int")]
+    [Arguments("Net9", "string")]
+    [Arguments("Net9", "System.Guid")]
+    [Arguments("Net9", "ByteAether.Ulid.Ulid")]
+    public async Task Generated_AgainstOlderReferenceAssemblies_Compiles(
+        string framework,
         string backing,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var options = new CSharpParseOptions(LanguageVersion.CSharp12, preprocessorSymbols: _net8Symbols);
+        var options = new CSharpParseOptions(
+            LanguageVersion.CSharp12,
+            preprocessorSymbols: framework == "Net9" ? [.. _net8Symbols, "NET9_0", "NET9_0_OR_GREATER"] : _net8Symbols
+        );
         var compilation = CSharpCompilation.Create(
             "Consumer",
             [
@@ -51,7 +60,7 @@ public class Net8CompileTests
                     cancellationToken: cancellationToken
                 ),
             ],
-            Net8References(),
+            References(framework),
             GeneratorHarness.CreateOptions(OutputKind.DynamicallyLinkedLibrary)
         );
         var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken, options);
@@ -65,12 +74,14 @@ public class Net8CompileTests
         _ = await Assert.That(errors).IsEmpty();
     }
 
-    private static IEnumerable<MetadataReference> Net8References()
+    private static IEnumerable<MetadataReference> References(string framework)
     {
-        var metadata = typeof(Net8CompileTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToArray();
-        var directory = metadata.Single(a => a.Key == "Net8ReferenceDirectory").Value!;
-        // The net8.0 asset of the package version the project references.
-        var ulid = metadata.Single(a => a.Key == "Net8UlidAssembly").Value!;
+        var metadata = typeof(ReferenceAssemblyCompileTests)
+            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .ToArray();
+        var directory = metadata.Single(a => a.Key == framework + "ReferenceDirectory").Value!;
+        // The asset of the package version the project references.
+        var ulid = metadata.Single(a => a.Key == framework + "UlidAssembly").Value!;
 
         return Directory.EnumerateFiles(directory, "*.dll").Append(ulid).Select(GeneratorHarness.CreateFileReference);
     }

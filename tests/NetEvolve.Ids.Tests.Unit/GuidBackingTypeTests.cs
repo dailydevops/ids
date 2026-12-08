@@ -107,10 +107,84 @@ public class GuidBackingTypeTests
         _ = await Assert.That(id.GetProperty("Value")!.GetValue(created)).IsEqualTo(Guid.Empty);
     }
 
+    private const string ProbeSource = """
+        [Id<System.Guid>] public partial struct OrderId;
+        public static class Probe
+        {
+            public static bool Try(byte[] utf8, out System.Guid value)
+            {
+                var ok = OrderId.TryParse((System.ReadOnlySpan<byte>)utf8, null, out var id);
+                value = id.Value;
+                return ok;
+            }
+
+            public static System.Guid Parse(byte[] utf8) => OrderId.Parse((System.ReadOnlySpan<byte>)utf8, null).Value;
+        }
+        """;
+
+    // Synthetic UTF-8 inputs: valid, braces, empty, invalid text, invalid UTF-8, non-ASCII, and over-long (beyond any Guid format).
+    public static IEnumerable<Func<byte[]>> Utf8Inputs() =>
+        [
+            () => "3f2504e0-4f89-11d3-9a0c-0305e82c3301"u8.ToArray(),
+            () => "{3f2504e0-4f89-11d3-9a0c-0305e82c3301}"u8.ToArray(),
+            () => "3f2504e04f8911d39a0c0305e82c3301"u8.ToArray(),
+            () => [],
+            () => "not-a-guid"u8.ToArray(),
+            () => [0xFF, 0xFE, 0x41],
+            () => System.Text.Encoding.UTF8.GetBytes("3f2504e0-4f89-11d3-9a0c-0305e82c33é"),
+            () => System.Text.Encoding.UTF8.GetBytes(new string('a', 300)),
+            () => System.Text.Encoding.UTF8.GetBytes(new string('a', 100_000)),
+        ];
+
+    [Test]
+    [MethodDataSource(nameof(Utf8Inputs))]
+    public async Task ParseUtf8_WithoutNet10Symbol_MatchesDirectOverload(
+        byte[] input,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var fallback = Load(
+            ProbeSource,
+            cancellationToken,
+            new CSharpParseOptions(preprocessorSymbols: ["NET9_0_OR_GREATER"]),
+            "Probe"
+        );
+        var direct = Load(
+            ProbeSource,
+            cancellationToken,
+            new CSharpParseOptions(preprocessorSymbols: ["NET10_0_OR_GREATER"]),
+            "Probe"
+        );
+
+        var expected = Outcome(direct, input);
+        var actual = Outcome(fallback, input);
+
+        _ = await Assert.That(actual).IsEqualTo(expected);
+    }
+
+    private static string Outcome(Type probe, byte[] input)
+    {
+        var tryArgs = new object?[] { input, null };
+        var ok = (bool)probe.GetMethod("Try")!.Invoke(null, tryArgs)!;
+        string parsed;
+        try
+        {
+            parsed = probe.GetMethod("Parse")!.Invoke(null, [input])!.ToString()!;
+        }
+        catch (System.Reflection.TargetInvocationException ex)
+        {
+            parsed = ex.InnerException!.GetType().Name;
+        }
+
+        return $"{ok}:{(ok ? tryArgs[1] : "-")}|{parsed}";
+    }
+
     private static Type Load(
         string source,
         CancellationToken cancellationToken,
-        CSharpParseOptions? parseOptions = null
+        CSharpParseOptions? parseOptions = null,
+        string typeName = "OrderId"
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -120,6 +194,6 @@ public class GuidBackingTypeTests
             cancellationToken: cancellationToken
         );
         var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken, parseOptions);
-        return GeneratorHarness.Load(updated).GetType("OrderId", throwOnError: true)!;
+        return GeneratorHarness.Load(updated).GetType(typeName, throwOnError: true)!;
     }
 }

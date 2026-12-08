@@ -306,12 +306,34 @@ internal static class IdSourceBuilder
         _ = Add(
             $"M:Parse({BytesIn},{Provider})",
             isString
-                ? $$"""
-                public static {{name}} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
-                    global::System.Text.Unicode.Utf8.IsValid(utf8Text)
-                        ? new {{name}}(global::System.Text.Encoding.UTF8.GetString(utf8Text))
-                        : throw new global::System.FormatException("The value is not valid UTF-8.");
-                """
+                    ? $$"""
+                    public static {{name}} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
+                        global::System.Text.Unicode.Utf8.IsValid(utf8Text)
+                            ? new {{name}}(global::System.Text.Encoding.UTF8.GetString(utf8Text))
+                            : throw new global::System.FormatException("The value is not valid UTF-8.");
+                    """
+                : type == "global::System.Guid"
+                    ? $$"""
+                    #if NET10_0_OR_GREATER
+                    public static {{name}} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
+                        new {{name}}(global::System.Guid.Parse(utf8Text, provider));
+                    #else
+                    public static {{name}} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider)
+                    {
+                        // Guid has the UTF-8 overloads from .NET 10: transcode into a bounded stack buffer (a Guid text is at most 68 chars).
+                        global::System.Span<char> chars = stackalloc char[256];
+                        if (
+                            utf8Text.Length <= chars.Length
+                            && global::System.Text.Unicode.Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == global::System.Buffers.OperationStatus.Done
+                        )
+                        {
+                            return new {{name}}(global::System.Guid.Parse(chars.Slice(0, written), provider));
+                        }
+
+                        throw new global::System.FormatException("The value is not a valid UTF-8 encoded Guid.");
+                    }
+                    #endif
+                    """
                 : $"public static {name} Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>\n    new {name}({parse}(utf8Text, provider));"
         );
         _ = Add(
@@ -345,19 +367,43 @@ internal static class IdSourceBuilder
         _ = Add(
             $"M:TryParse({BytesIn},{Provider},out @self)",
             isString
-                ? $$"""
-                public static bool TryParse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider, out {{name}} result)
-                {
-                    if (global::System.Text.Unicode.Utf8.IsValid(utf8Text))
+                    ? $$"""
+                    public static bool TryParse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider, out {{name}} result)
                     {
-                        result = new {{name}}(global::System.Text.Encoding.UTF8.GetString(utf8Text));
-                        return true;
-                    }
+                        if (global::System.Text.Unicode.Utf8.IsValid(utf8Text))
+                        {
+                            result = new {{name}}(global::System.Text.Encoding.UTF8.GetString(utf8Text));
+                            return true;
+                        }
 
-                    result = default;
-                    return false;
-                }
-                """
+                        result = default;
+                        return false;
+                    }
+                    """
+                : type == "global::System.Guid"
+                    ? "#if NET10_0_OR_GREATER\n"
+                        + TryParse(name, tryParse, "global::System.ReadOnlySpan<byte> utf8Text", "utf8Text")
+                        + $$"""
+
+                        #else
+                        public static bool TryParse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider, out {{name}} result)
+                        {
+                            global::System.Span<char> chars = stackalloc char[256];
+                            if (
+                                utf8Text.Length <= chars.Length
+                                && global::System.Text.Unicode.Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == global::System.Buffers.OperationStatus.Done
+                                && global::System.Guid.TryParse(chars.Slice(0, written), provider, out var value)
+                            )
+                            {
+                                result = new {{name}}(value);
+                                return true;
+                            }
+
+                            result = default;
+                            return false;
+                        }
+                        #endif
+                        """
                 : TryParse(name, tryParse, "global::System.ReadOnlySpan<byte> utf8Text", "utf8Text")
         );
 
