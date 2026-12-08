@@ -3,8 +3,6 @@ namespace NetEvolve.Ids.Tests.Integration;
 using System.Buffers;
 using ByteAether.Ulid;
 using MessagePack;
-using MessagePack.Formatters;
-using MessagePack.Resolvers;
 
 /// <summary>
 /// The standard resolvers of MessagePack have no formatter for a <see cref="Ulid"/>, so a raw Ulid cannot be serialized, and a
@@ -13,70 +11,59 @@ using MessagePack.Resolvers;
 /// </summary>
 public class MessagePackUlidTests
 {
-    private static readonly MessagePackSerializerOptions WithFormatter =
-        MessagePackSerializerOptions.Standard.WithResolver(
-            CompositeResolver.Create(
-                new IMessagePackFormatter[] { new MessagePackUlidFormatter() },
-                [StandardResolver.Instance]
-            )
-        );
+    private static readonly MessagePackFormatterFactory UlidFactory = MessagePackFormatterFactory.Combine(
+        new MessagePackUlidFormatterFactory(),
+        MessagePackFormatterFactory.Default
+    );
+
+    private static readonly MessagePackSerializerOptions WithFormatter = new(
+        MessagePackFormatterFactory.Combine(
+            IdMessagePackFormatterFactories.CreateNetEvolveIdsTestsIntegrationIdFormatterFactory(),
+            UlidFactory
+        )
+    );
 
     [Test]
     public async Task Ulid_WithoutFormatterInTheResolver_FailsLikeTheRawValue(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var options = MessagePackCase.Options();
 
         var raw = await Assert
-            .That(() => MessagePackSerializer.Serialize(Ulid.New(), cancellationToken: cancellationToken))
-            .Throws<MessagePackSerializationException>();
+            .That(() => MessagePackSerializer.Serialize(Ulid.New()))
+            .Throws<InvalidOperationException>();
         var id = await Assert
-            .That(() => MessagePackSerializer.Serialize(MessagePackUlidId.New(), cancellationToken: cancellationToken))
-            .Throws<MessagePackSerializationException>();
+            .That(() => MessagePackSerializer.Serialize(MessagePackUlidId.New(), options))
+            .Throws<InvalidOperationException>();
 
-        _ = await Assert.That(raw!.InnerException).IsTypeOf<FormatterNotRegisteredException>();
-        _ = await Assert.That(id!.InnerException).IsTypeOf<FormatterNotRegisteredException>();
-        _ = await Assert.That(id.InnerException!.Message).IsEqualTo(raw.InnerException!.Message);
+        // The formatter of the ID asks the resolver for the one of the Ulid and fails with the error of the raw value.
+        _ = await Assert.That(id!.Message).IsEqualTo(raw!.Message);
     }
 
     [Test]
-    [Arguments(false)]
-    [Arguments(true)]
     public async Task Ulid_WithFormatterInTheResolver_RoundTripsWithTheBytesOfTheRawValue(
-        bool registered,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // The registration keeps the resolver it was given as the fallback, so it is applied on top of the one with the Ulid.
-        var options = registered ? WithFormatter.AddNetEvolveIdsTestsIntegrationIdFormatters() : WithFormatter;
+        // The options of MessagePack 4 cannot be extended, so the factory of the registration is in front of the one with the Ulid.
+        var options = WithFormatter;
         var raw = Ulid.New();
         var id = new MessagePackUlidId(raw);
 
-        var bytes = MessagePackSerializer.Serialize(id, options, cancellationToken);
+        var bytes = MessagePackSerializer.Serialize(id, options);
 
-        _ = await Assert.That(bytes).IsEquivalentTo(MessagePackSerializer.Serialize(raw, options, cancellationToken));
+        _ = await Assert.That(bytes).IsEquivalentTo(MessagePackSerializer.Serialize(raw, options));
         _ = await Assert.That(bytes.Length).IsEqualTo(18);
-        _ = await Assert
-            .That(MessagePackSerializer.Deserialize<MessagePackUlidId>(bytes, options, cancellationToken))
-            .IsEqualTo(id);
+        _ = await Assert.That(MessagePackSerializer.Deserialize<MessagePackUlidId>(bytes, options)).IsEqualTo(id);
         var holder = MessagePackSerializer.Deserialize<MessagePackHolder<MessagePackUlidId>>(
-            MessagePackSerializer.Serialize(
-                new MessagePackHolder<MessagePackUlidId> { Id = id, Other = id },
-                options,
-                cancellationToken
-            ),
-            options,
-            cancellationToken
+            MessagePackSerializer.Serialize(new MessagePackHolder<MessagePackUlidId> { Id = id, Other = id }, options),
+            options
         );
         _ = await Assert.That(holder.Other).IsEqualTo(id);
         var map = MessagePackSerializer.Deserialize<Dictionary<MessagePackUlidId, int>>(
-            MessagePackSerializer.Serialize(
-                new Dictionary<MessagePackUlidId, int> { [id] = 3 },
-                options,
-                cancellationToken
-            ),
-            options,
-            cancellationToken
+            MessagePackSerializer.Serialize(new Dictionary<MessagePackUlidId, int> { [id] = 3 }, options),
+            options
         );
         _ = await Assert.That(map[id]).IsEqualTo(3);
     }
@@ -116,12 +103,12 @@ public class MessagePackUlidTests
         var idWrite = Measure(() =>
         {
             buffer.Clear();
-            MessagePackSerializer.Serialize(buffer, id, WithFormatter, cancellationToken);
+            MessagePackSerializer.Serialize(buffer, id, WithFormatter);
         });
         var rawWrite = Measure(() =>
         {
             buffer.Clear();
-            MessagePackSerializer.Serialize(buffer, raw, WithFormatter, cancellationToken);
+            MessagePackSerializer.Serialize(buffer, raw, WithFormatter);
         });
 
         _ = await Assert.That(idWrite).IsLessThanOrEqualTo(rawWrite);

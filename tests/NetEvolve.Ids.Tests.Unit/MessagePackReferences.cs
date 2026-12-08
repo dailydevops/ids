@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
+using System.Reflection;
 using Microsoft.CodeAnalysis;
 
 /// <summary>
@@ -20,6 +21,46 @@ internal static class MessagePackReferences
             public sealed class MessagePackFormatterAttribute(System.Type formatterType) : System.Attribute { }
         }
         """;
+
+    /// <summary>
+    /// The stand-in for MessagePack 4, where the interface moved to the namespace <c>MessagePack</c> and takes the buffers as
+    /// type arguments. Like the other one it only needs what the generator detects.
+    /// </summary>
+    internal const string V4 = """
+        namespace MessagePack
+        {
+            public interface IMessagePackFormatter<TWriteBuffer, TReadBuffer, T> { }
+
+            [System.AttributeUsage(System.AttributeTargets.All, AllowMultiple = true)]
+            public sealed class MessagePackFormatterAttribute(System.Type formatterType) : System.Attribute { }
+        }
+        """;
+
+    /// <summary>The real assemblies of MessagePack 4 (the version pinned centrally) and SerializerFoundation.</summary>
+    internal static IEnumerable<MetadataReference> RealV4() =>
+        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(path =>
+                Path.GetFileName(path) is "MessagePack.dll" or "SerializerFoundation.dll" or "System.Memory.dll"
+            )
+            .Select(path => GeneratorHarness.CreateFileReference(path));
+
+    /// <summary>
+    /// The real assemblies of MessagePack 3, restored next to the 4 without being referenced by the project, which cannot
+    /// reference two versions of one package.
+    /// </summary>
+    internal static IEnumerable<MetadataReference> RealV3() =>
+        typeof(MessagePackReferences)
+            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(attribute => attribute.Key == "MessagePackV3Assemblies")
+            .Value!.Split(';')
+            .Concat(
+                // The assemblies of version 3 are built for netstandard2.0 and name its facades.
+                ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+                    .Split(Path.PathSeparator)
+                    .Where(path => Path.GetFileName(path) is "netstandard.dll" or "System.Memory.dll")
+            )
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 
     /// <summary>The real <c>ByteAether.Ulid</c>.</summary>
     internal static IEnumerable<MetadataReference> Ulid() =>

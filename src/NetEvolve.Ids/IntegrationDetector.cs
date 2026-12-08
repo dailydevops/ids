@@ -1,11 +1,16 @@
 namespace NetEvolve.Ids;
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 /// <summary>Detects the integrations of a compilation through a lookup of well-known types in their home assemblies and the auto-generation switch.</summary>
 internal static class IntegrationDetector
 {
     private const string AutoGenerationAttributeName = "NetEvolve.Ids.IdAutoGenerationAttribute";
+
+    // MessagePack 4 moved the formatter interface to the namespace MessagePack and gave it the buffers as type arguments.
+    private const string MessagePack4FormatterName = "MessagePack.IMessagePackFormatter`3";
+    private const string MessagePackAssembly = "MessagePack";
 
     // Every type is looked up only in the assemblies that define it, found by name among the references, and in the
     // source assembly. Compilation.GetTypeByMetadataName would search every reference for every name instead.
@@ -45,6 +50,7 @@ internal static class IntegrationDetector
         // The type handler base class of Dapper; Dapper is the one assembly that defines it.
         (Integrations.Dapper, "Dapper.SqlMapper+TypeHandler`1", ["Dapper"], null),
         // The formatter interface lives in the assembly MessagePack in the versions 2 and 3; the attribute is in MessagePack.Annotations.
+        // Version 4 is found separately, see MessagePack4FormatterName.
         (Integrations.MessagePack, "MessagePack.Formatters.IMessagePackFormatter`1", ["MessagePack"], null),
         // The field codec interface is in Orleans.Serialization since Orleans 7 (Microsoft.Orleans.Serialization, part of the Orleans SDK).
         (Integrations.Orleans, "Orleans.Serialization.Codecs.IFieldCodec`1", ["Orleans.Serialization"], null),
@@ -58,10 +64,20 @@ internal static class IntegrationDetector
     {
         cancellationToken.ThrowIfCancellationRequested();
         var detected = Integrations.None;
+        var hasMessagePack4 = false;
 
         // One pass over the references, comparing names only.
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
         {
+            if (
+                !hasMessagePack4
+                && assembly.Name == MessagePackAssembly
+                && assembly.GetTypeByMetadataName(MessagePack4FormatterName) is not null
+            )
+            {
+                hasMessagePack4 = true;
+            }
+
             foreach (var (integration, metadataName, homeAssemblies, accept) in _wellKnownTypes)
             {
                 if (
@@ -86,14 +102,31 @@ internal static class IntegrationDetector
             }
         }
 
+        hasMessagePack4 |= compilation.Assembly.GetTypeByMetadataName(MessagePack4FormatterName) is not null;
+        var shape = detected.HasFlag(Integrations.MessagePack) ? MessagePackShape.V3 : MessagePackShape.None;
+        if (hasMessagePack4)
+        {
+            detected |= Integrations.MessagePack;
+            shape = SupportsAllowsRefStruct(compilation) ? MessagePackShape.V4AllowsRefStruct : MessagePackShape.V4;
+        }
+
         return new IntegrationSettings(
             detected,
             IsAutoGenerationEnabled(compilation),
             new EquatableArray<ExplicitIntegration>(
                 IdDeclarationFactory.GetExplicitIntegrations(compilation.Assembly, cancellationToken)
-            )
+            ),
+            shape
         );
     }
+
+    // The condition under which MessagePack itself constrains the buffers of a formatter with allows ref struct, evaluated on the
+    // consuming compilation: the runtime can run it (corelib has RuntimeFeature.ByRefLikeGenerics) and the language can express it.
+    private static bool SupportsAllowsRefStruct(Compilation compilation) =>
+        compilation is CSharpCompilation csharp
+        && csharp.LanguageVersion.MapSpecifiedToEffectiveVersion() >= LanguageVersion.CSharp13
+        && compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.RuntimeFeature") is { } runtimeFeature
+        && !runtimeFeature.GetMembers("ByRefLikeGenerics").IsEmpty;
 
     private static bool IsMatch(INamedTypeSymbol? type, Func<INamedTypeSymbol, bool>? accept) =>
         type is not null && (accept is null || accept(type));

@@ -63,5 +63,5 @@ public class MessagePackNilTests
         _ = await Assert.That(Read<MessagePackGuidId?>(Nil)).IsNull();
     }
 
-    private static T Read<T>(byte[] bytes) => MessagePackSerializer.Deserialize<T>(bytes);
+    private static T Read<T>(byte[] bytes) => MessagePackSerializer.Deserialize<T>(bytes, MessagePackCase.Options());
 }

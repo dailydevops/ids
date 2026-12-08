@@ -68,7 +68,8 @@ internal sealed class IdGenerator : IIncrementalGenerator
                     return new ResolvedDeclaration(
                         declaration,
                         settings.Resolve(declaration),
-                        EfCoreConventionSourceBuilder.IsValid(declaration)
+                        EfCoreConventionSourceBuilder.IsValid(declaration),
+                        settings.MessagePackShape
                     );
                 }
             )
@@ -76,7 +77,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(resolvedModels, static (output, resolved) =>
         {
-            var (declaration, integrationsToGenerate, isValid) = resolved;
+            var (declaration, integrationsToGenerate, isValid, messagePackShape) = resolved;
             if (isValid)
             {
                 output.AddSource(GeneratedSource.GetHintName(declaration, "Id"), IdSourceBuilder.Build(declaration));
@@ -126,7 +127,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
                 {
                     output.AddSource(
                         GeneratedSource.GetHintName(declaration, "MessagePack"),
-                        MessagePackFormatterSourceBuilder.Build(declaration)
+                        MessagePackFormatterSourceBuilder.Build(declaration, messagePackShape)
                     );
                 }
                 if (integrationsToGenerate.HasFlag(Integrations.NewtonsoftJson))
@@ -169,7 +170,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
         // The types of a foreign ID are emitted into this assembly, unless the declaring assembly generated them already.
         context.RegisterSourceOutput(foreignResolvedModels, static (output, resolved) =>
         {
-            var (declaration, requested, isValid) = resolved;
+            var (declaration, requested, isValid, messagePackShape) = resolved;
             var emit = requested & ~declaration.ReusedIntegrations;
             if (!isValid)
             {
@@ -202,7 +203,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
             {
                 output.AddSource(
                     GeneratedSource.GetHintName(declaration, "Foreign.MessagePack"),
-                    MessagePackFormatterSourceBuilder.Build(declaration)
+                    MessagePackFormatterSourceBuilder.Build(declaration, messagePackShape)
                 );
             }
             if (emit.HasFlag(Integrations.Orleans) && !declaration.HasOrleansSerializerAttribute)
