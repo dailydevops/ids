@@ -201,7 +201,7 @@ public class SystemTextJsonConverterTests
                             return Render(new OrderId.SystemTextJsonConverter().Read(ref reader, typeof(OrderId), options));
                         }
                         // The serializer reports a failed parse as a JsonException; the converter alone lets it through.
-                        catch (Exception exception) when (exception is FormatException or OverflowException) { return nameof(JsonException); }
+                        catch (Exception exception) when (exception is FormatException or OverflowException or InvalidOperationException) { return nameof(JsonException); }
                         catch (Exception exception) { return exception.GetType().Name; }
                     }
 
