@@ -596,6 +596,8 @@ Both tables below were measured on branch commit `b979db8` (base `72b2dd5`).
 
 To compare two builds of the generator in one run, point `IDS_BASELINE_GENERATOR` at another `NetEvolve.Ids.dll` (a build of the Roslyn 5.0 variant). The baseline is loaded into its own `AssemblyLoadContext`, and a `Generator` column (`Candidate`, `Baseline`) appears in `GeneratorBenchmarks` and `BuildCostBenchmarks`. Without the variable only `Candidate` runs.
 
+Both generators share the JIT state of the process, and BenchmarkDotNet runs `Baseline` first. `BuildCostBenchmarks` warms the JIT up once in the setup so the order barely matters (see below). For an exact allocation comparison use one process per build instead: run the benchmark for build A, then B, then A, then B again, and compare the pairs.
+
 ### GeneratorBenchmarks
 
 50 synthetic ID declarations in one file, and in a second layout with one ID per file in a namespace with `int`, `long`, `System.Guid` and `string` backing types. Every method runs with two reference sets (`References` column): `Runtime` (the 215 trusted platform assemblies of the benchmark process) and `AspNetCore` (the same plus the ASP.NET Core shared framework, 347 references).
@@ -628,7 +630,7 @@ An assembly that requests three integrations (`EntityFramework`, `SystemTextJson
 
 ## Build cost (BuildCostBenchmarks)
 
-Same environment, date and commit as the generator section above.
+Measured with the full default job (candidate only), BenchmarkDotNet v0.15.8, in-process, .NET 11.0.0 (11.0.0-rc.2.26504.105), Intel Core i7-7567U (4 logical cores), on 2026-12-08, at commit `7b08939` (base `c2c720c`). Load average at the start: 0.87.
 `BuildCostBenchmarks` generates 50 synthetic IDs (`int`, `long`, `System.Guid`, `string` in turn) in several named configurations. The `Emit*` methods parse the generated source text again, as the compiler does in a build, and emit single-threaded (`concurrentBuild: false`), so the time adds up on a loaded machine. `Ratio` is against `EmitCoreOnly` and `GeneratorRunCoreOnly` respectively.
 
 - `GeneratorRunCoreOnly`: first generator run on a fresh driver with `[assembly: IdAutoGeneration(false)]`, the core only.
@@ -640,29 +642,31 @@ Same environment, date and commit as the generator section above.
 
 Only integrations whose library the benchmark process references can be generated, so the other integrations have no row.
 
-| Method               | Mean       | Error      | StdDev     | Ratio | Allocated   | Alloc Ratio |
-|--------------------- |-----------:|-----------:|-----------:|------:|------------:|------------:|
-| EmitNone             |   2.364 ms |  0.1564 ms |  0.4281 ms | 0.005 |   735.24 KB |        0.02 |
-| EmitCoreOnly         | 504.923 ms |  8.0050 ms | 15.2303 ms | 1.001 | 44029.28 KB |        1.00 |
-| EmitEntityFramework  | 457.380 ms |  9.1142 ms | 13.0713 ms | 0.907 | 57532.26 KB |        1.31 |
-| EmitSystemTextJson   | 633.370 ms | 21.7173 ms | 63.3504 ms | 1.255 | 59572.13 KB |        1.35 |
-| EmitTypeConverter    | 496.725 ms | 21.3206 ms | 62.8642 ms | 0.985 | 53842.39 KB |        1.22 |
-| EmitAuto             | 604.649 ms |  9.5601 ms | 20.9846 ms | 1.198 | 73189.77 KB |        1.66 |
-| GeneratorRunCoreOnly |   4.100 ms |  0.0549 ms |  0.0429 ms |  1.00 | 2522.17 KB  |        1.00 |
-| GeneratorRunAuto     |   6.902 ms |  0.0789 ms |  0.0738 ms |  1.68 | 4306.79 KB  |        1.71 |
+| Method               | Mean       | Error     | StdDev    | Ratio | Allocated   | Alloc Ratio |
+|--------------------- |-----------:|----------:|----------:|------:|------------:|------------:|
+| EmitNone             |   1.441 ms | 0.0255 ms | 0.0239 ms | 0.007 |   694.84 KB |        0.02 |
+| EmitCoreOnly         | 220.660 ms | 4.2818 ms | 4.9309 ms | 1.000 | 29259.46 KB |        1.00 |
+| EmitEntityFramework  | 296.399 ms | 4.8905 ms | 4.3353 ms | 1.344 | 39153.85 KB |        1.34 |
+| EmitSystemTextJson   | 332.560 ms | 5.2209 ms | 4.6282 ms | 1.508 |  47735.6 KB |        1.63 |
+| EmitTypeConverter    | 287.753 ms | 4.8041 ms | 4.2587 ms | 1.305 | 37302.56 KB |        1.27 |
+| EmitAuto             | 421.937 ms | 8.2963 ms | 8.5197 ms | 1.913 | 59056.98 KB |        2.02 |
+| GeneratorRunCoreOnly |   3.420 ms | 0.0675 ms | 0.0631 ms |  1.00 |  2390.46 KB |        1.00 |
+| GeneratorRunAuto     |   4.141 ms | 0.0450 ms | 0.0399 ms |  1.21 |  4264.09 KB |        1.78 |
 
-Read the table with care: the machine was loaded, and the standard deviation of `EmitSystemTextJson` (10.0 %) and `EmitTypeConverter` (12.7 %) is not below 10 % of the mean, so their times (and the ratio of `EmitEntityFramework`, which points the wrong way) are within the noise. A second run with 40 iterations was noisier still (up to 40 % standard deviation) and is not used. The allocation is the stable figure: the integrations add 22-35 % of allocation to the emit of the core, the default configuration 66 %. Re-run on a quiet machine before drawing a time claim.
+The standard deviation is at most 2.2 % of the mean. The integrations add 27-63 % allocation and 30-51 % time to the emit of the core, the default configuration 102 % and 91 %.
+
+Run order: before the JIT warm-up, the case that ran first measured 2.3-2.6 times the time and up to 27 % more allocation than the identical generator running second, whichever name it had. With the warm-up the times are within 4 % in both orders, and the allocation differs by up to 13 % in `EmitCoreOnly` and by less than 1 % in the other rows.
 
 Generated source (printed by the benchmark setup):
 
 | Configuration   | Generated trees | Generated source (characters) |
 |-----------------|----------------:|------------------------------:|
 | None            | 0               | 0                             |
-| CoreOnly        | 51              | 274,288                       |
-| EntityFramework | 102             | 363,630                       |
-| SystemTextJson  | 103             | 410,086                       |
-| TypeConverter   | 101             | 384,853                       |
-| Auto            | 154             | 499,428                       |
+| CoreOnly        | 51              | 264,214                       |
+| EntityFramework | 102             | 341,074                       |
+| SystemTextJson  | 103             | 408,995                       |
+| TypeConverter   | 101             | 376,729                       |
+| Auto            | 155             | 492,663                       |
 
 To reproduce:
 

@@ -70,6 +70,27 @@ public class BuildCostBenchmarks
         _auto = Generate("Auto", Source(true, null));
         _coreOnlyCompilation = Compile(Source(true, "[assembly: IdAutoGeneration(false)]"));
         _autoCompilation = Compile(Source(true, null));
+        WarmUp();
+    }
+
+    private static bool _warmedUp;
+
+    // The JIT state is shared by all generators in the process. Without this warm-up the case that runs first (the baseline, which
+    // sorts before the candidate) runs Roslyn at a lower JIT tier and measures about 2.5 times the time and up to 25 % more allocation.
+    private void WarmUp()
+    {
+        if (_warmedUp)
+        {
+            return;
+        }
+
+        _warmedUp = true;
+        for (var i = 0; i < 60; i++)
+        {
+            _ = Emit(_auto);
+            _ = Emit(_coreOnly);
+            Thread.Sleep(200);
+        }
     }
 
     private static string Source(bool withAttributes, string? assemblyAttributes)
