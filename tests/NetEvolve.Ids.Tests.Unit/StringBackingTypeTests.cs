@@ -112,6 +112,15 @@ public class StringBackingTypeTests
         _ = await Assert.That((bool)id.GetProperty("IsEmpty")!.GetValue(empty)!).IsTrue();
         _ = await Assert.That((bool)id.GetProperty("IsEmpty")!.GetValue(Create(id, string.Empty))!).IsFalse();
         _ = await Assert.That(empty.ToString()).IsEqualTo(string.Empty);
+        _ = await Assert
+            .That(
+                id.GetMethods()
+                    .Single(m => m.Name == "op_Explicit" && m.ReturnType == typeof(string))
+                    .Invoke(null, [empty])
+            )
+            .IsNull();
+        _ = await Assert.That(id.GetProperty("Empty")!.GetValue(null)).IsEqualTo(empty);
+        _ = await Assert.That(empty.Equals(Create(id, string.Empty))).IsFalse();
         _ = await Assert.That(empty.GetHashCode()).IsEqualTo(0);
         _ = await Assert.That(empty.Equals(Activator.CreateInstance(id))).IsTrue();
         _ = await Assert.That((int)id.GetMethod("CompareTo", [id])!.Invoke(empty, [value])!).IsLessThan(0);
