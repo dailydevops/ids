@@ -5,8 +5,8 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 
 /// <summary>
-/// Renders the one <c>Destructure{Assembly}Ids</c> extension method per compilation that registers a Serilog
-/// destructuring transformation (<c>ByTransforming</c>) from the ID to its raw value for all IDs.
+/// Renders the one <c>Destructure{Assembly}Ids</c> extension method per compilation that registers one Serilog
+/// destructuring policy that projects every ID to its raw value, so a value that is no ID costs one table lookup.
 /// </summary>
 internal static class SerilogDestructuringSourceBuilder
 {
@@ -69,32 +69,43 @@ internal static class SerilogDestructuringSourceBuilder
                                 throw new global::System.ArgumentNullException(nameof(configuration));
                             }
 
+                            return configuration.With(new IdDestructuringPolicy());
+                        }
 
+                        // One policy for all IDs: a value is looked up by its type,, and projected to its raw value.
+                        private sealed class IdDestructuringPolicy : global::Serilog.Core.IDestructuringPolicy
+                        {
+                            // Serilog marks result with NotNullWhen(true); the attribute does not exist on every target framework.
+                #pragma warning disable CS8767
+                            public bool TryDestructure(
+                                object value,
+                                global::Serilog.Core.ILogEventPropertyValueFactory propertyValueFactory,
+                                out global::Serilog.Events.LogEventPropertyValue? result
+                            )
+                            {
+                                if (_projections.TryGetValue(value.GetType(), out var projection))
+                                {
+                                    result = propertyValueFactory.CreatePropertyValue(projection(value), destructureObjects: true);
+                                    return true;
+                                }
+
+                                result = null;
+                                return false;
+                            }
+                #pragma warning restore CS8767
+                        }
                 """
             );
 
-        var first = true;
-        foreach (var typeName in typeNames.OrderBy(static n => n, StringComparer.Ordinal))
-        {
-            _ = source
-                .Append(first ? "            var logger = configuration" : "            logger = logger.Destructure")
-                .Append(".ByTransforming<")
-                .Append(typeName)
-                .Append(">(static id => id.Value);\n");
-            first = false;
-        }
+        GeneratedSource.AppendTypeTable(
+            source,
+            "_projections",
+            "global::System.Func<object, object?>",
+            typeNames
+                .OrderBy(static n => n, StringComparer.Ordinal)
+                .Select(static n => (n, "static id => ((" + n + ")id).Value"))
+        );
 
-        return source
-            .Append(
-                """
-
-                            return logger;
-                        }
-                    }
-                }
-
-                """
-            )
-            .ToString();
+        return source.Append("    }\n}\n").ToString();
     }
 }

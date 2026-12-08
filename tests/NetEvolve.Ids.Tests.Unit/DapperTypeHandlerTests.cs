@@ -255,7 +255,7 @@ public class DapperTypeHandlerTests
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Where(path => Path.GetFileName(path) == "ByteAether.Ulid.dll")
-            .Select(path => MetadataReference.CreateFromFile(path));
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 
     private static CompilationReference UlidReference(CancellationToken cancellationToken) =>
         GeneratorHarness.CreateReference(

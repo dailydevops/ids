@@ -268,7 +268,7 @@ public class ForeignIdGenerationTests
         "IdSupportSerilog",
         SerilogReferences.Current,
         "IdSerilogDestructuringRegistration.g.cs",
-        "ByTransforming<global::Domain.OrderId>"
+        "[typeof(global::Domain.OrderId)]"
     )]
     public async Task Integration_WithRegistrationOnly_ListsForeignAndLocalIds(
         string attribute,
@@ -307,10 +307,10 @@ public class ForeignIdGenerationTests
             "Infra",
             "using NetEvolve.Ids;\n[assembly: IdSupportSystemTextJson<Domain.OrderId>]\n[assembly: IdSupportSystemTextJson<Domain.CustomerId>]",
             [
-                MetadataReference.CreateFromFile(typeof(System.Text.Json.JsonSerializer).Assembly.Location),
-                MetadataReference.CreateFromFile(typeof(System.Text.Json.Nodes.JsonNode).Assembly.Location),
-                MetadataReference.CreateFromFile(Path.Combine(runtime, "System.Collections.dll")),
-                MetadataReference.CreateFromFile(Path.Combine(runtime, "System.Memory.dll")),
+                GeneratorHarness.CreateFileReference(typeof(System.Text.Json.JsonSerializer).Assembly.Location),
+                GeneratorHarness.CreateFileReference(typeof(System.Text.Json.Nodes.JsonNode).Assembly.Location),
+                GeneratorHarness.CreateFileReference(Path.Combine(runtime, "System.Collections.dll")),
+                GeneratorHarness.CreateFileReference(Path.Combine(runtime, "System.Memory.dll")),
             ],
             cancellationToken
         );

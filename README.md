@@ -169,7 +169,9 @@ It is covered by `EfCoreChangeDetectionTests` and `EfCoreChangeDetectionBenchmar
 ## Serialization performance (System.Text.Json)
 
 A System.Text.Json round trip of an ID allocates exactly as much as the raw value and produces the same
-JSON. It takes about 3-4 % longer (a few nanoseconds). That remainder comes from the wrapper that
+JSON, with one exception: reading a `string`-backed ID as a dictionary key allocates 32 bytes more per key than a
+raw `string` key. A number in a JSON string (`JsonNumberHandling.AllowReadingFromString`) is read without
+allocating. The round trip takes about 3-4 % longer (a few nanoseconds). That remainder comes from the wrapper that
 System.Text.Json puts around every custom converter, which built-in types do not go through. The generated
 converter itself delegates straight to the framework converter of the backing type. The overhead is accepted.
 

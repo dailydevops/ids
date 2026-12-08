@@ -41,6 +41,14 @@ public class IntegrationDetectionTests
         (Integrations.Serilog, SerilogReference),
     ];
 
+    private const int ReferenceMaskCount = 2048;
+
+    // Compiled once; a reference is immutable and shared by every combination.
+    private static readonly CompilationReference[] _cachedReferences =
+    [
+        .. _all.Select(entry => GeneratorHarness.CreateReference(entry.Source)),
+    ];
+
     [Test]
     public async Task Detection_TypeConverterReferenced_IsDetectedButNotEnabledAutomatically(
         CancellationToken cancellationToken
@@ -259,40 +267,50 @@ public class IntegrationDetectionTests
         _ = await Assert.That(DetectedOf(result)).IsEqualTo(Integrations.EntityFramework);
     }
 
-    // Every combination of the four referenced libraries and of the same types declared in source must match the
-    // compilation-wide lookup, including the case where source and a reference both declare a type.
+    // Every combination of the referenced libraries and of the same types declared in source must match the
+    // compilation-wide lookup, including the case where source and a reference both declare a type. One case per
+    // source mask loops over all reference masks, so the run does not materialize one test per combination; a
+    // failure names every combination that differs.
     [Test]
-    [MethodDataSource(nameof(Combinations))]
+    [MethodDataSource(nameof(DeclaredCombinations))]
     public async Task Detection_EveryReferenceAndSourceCombination_MatchesCompilationWideLookup(
-        int referenced,
         int declaredInSource,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var references = _all.Where(entry => ((Integrations)referenced).HasFlag(entry.Flag))
-            .Select(entry => Reference(entry.Source))
-            .ToArray();
         var source = string.Concat(
             _all.Where(entry => ((Integrations)declaredInSource).HasFlag(entry.Flag)).Select(entry => entry.Source)
         );
-        var compilation = Create(source, references, cancellationToken);
-        var expected = Integrations.None;
-        foreach (var (flag, name) in _names)
+        var mismatches = new List<string>();
+
+        for (var referenced = 0; referenced < ReferenceMaskCount; referenced++)
         {
-            if (compilation.GetTypeByMetadataName(name) is not null)
+            cancellationToken.ThrowIfCancellationRequested();
+            var references = _cachedReferences
+                .Where((_, index) => ((Integrations)referenced).HasFlag(_all[index].Flag))
+                .ToArray();
+            var compilation = Create(source, references, cancellationToken);
+            var expected = Integrations.None;
+            foreach (var (flag, name) in _names)
             {
-                expected |= flag;
+                if (compilation.GetTypeByMetadataName(name) is not null)
+                {
+                    expected |= flag;
+                }
+            }
+
+            var actual = IntegrationDetector.Detect(compilation, cancellationToken).Detected;
+
+            if (actual != expected)
+            {
+                mismatches.Add(
+                    $"referenced={(Integrations)referenced} ({referenced}), declared={(Integrations)declaredInSource} ({declaredInSource}): expected {expected}, detected {actual}"
+                );
             }
         }
 
-        var result = GeneratorHarness
-            .CreateTrackingDriver()
-            .RunGenerators(compilation, cancellationToken)
-            .GetRunResult()
-            .Results.Single();
-
-        _ = await Assert.That(DetectedOf(result)).IsEqualTo(expected);
+        _ = await Assert.That(mismatches).IsEmpty();
     }
 
     // Behavior change: only the home assembly counts. The same type in an assembly of another name used to be found
@@ -405,10 +423,8 @@ public class IntegrationDetectionTests
         _ = await Assert.That(settings.Detected).IsEqualTo(Integrations.TypeConverter);
     }
 
-    public static IEnumerable<Func<(int, int)>> Combinations() =>
-        from referenced in Enumerable.Range(0, 2048)
-        from declared in _declaredCombinations
-        select (Func<(int, int)>)(() => (referenced, declared));
+    public static IEnumerable<Func<int>> DeclaredCombinations() =>
+        _declaredCombinations.Select(declared => (Func<int>)(() => declared));
 
     private static readonly int[] _declaredCombinations =
     [

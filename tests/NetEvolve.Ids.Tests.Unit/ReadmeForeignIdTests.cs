@@ -46,7 +46,7 @@ public partial class ReadmeForeignIdTests
             [
                 .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
                     .Split(Path.PathSeparator)
-                    .Select(path => MetadataReference.CreateFromFile(path)),
+                    .Select(path => GeneratorHarness.CreateFileReference(path)),
                 domain,
             ],
             new CSharpCompilationOptions(

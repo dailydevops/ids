@@ -2,7 +2,7 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 /// <summary>
 /// Synthetic stand-in for Serilog. The generator detects <c>Serilog.LoggerConfiguration</c> in the assembly
-/// <c>Serilog</c>; the emitted code calls <c>ByTransforming</c> on its <c>Destructure</c> configuration.
+/// <c>Serilog</c>; the emitted code registers an <c>IDestructuringPolicy</c> with <c>With</c> on its <c>Destructure</c> configuration.
 /// </summary>
 internal static class SerilogReferences
 {
@@ -19,8 +19,30 @@ internal static class SerilogReferences
         {
             public class LoggerDestructuringConfiguration
             {
-                public LoggerConfiguration ByTransforming<TValue>(System.Func<TValue, object> transformation) => null!;
+                public LoggerConfiguration With(params Core.IDestructuringPolicy[] policies) => null!;
             }
+        }
+
+        namespace Serilog.Core
+        {
+            public interface IDestructuringPolicy
+            {
+                bool TryDestructure(
+                    object value,
+                    ILogEventPropertyValueFactory propertyValueFactory,
+                    out Events.LogEventPropertyValue? result
+                );
+            }
+
+            public interface ILogEventPropertyValueFactory
+            {
+                Events.LogEventPropertyValue CreatePropertyValue(object? value, bool destructureObjects = false);
+            }
+        }
+
+        namespace Serilog.Events
+        {
+            public abstract class LogEventPropertyValue { }
         }
         """;
 }
