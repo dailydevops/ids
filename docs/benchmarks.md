@@ -614,6 +614,13 @@ The incremental runs use a driver without step tracking, like a build. A second 
 
 For comparison, the same incremental rows with the previous benchmark (the tracking driver for the timed runs, same generator, same session, same machine state): `Runtime` 16.4 ms / 678 KB (unrelated edit) and 13.0 ms / 714 KB (shift), `AspNetCore` 6.6 ms / 696 KB and 13.2 ms / 732 KB. Tracking the steps costs about 30 % of the allocation and, on this machine, a multiple of the time.
 
+### ForeignGeneratorBenchmarks
+
+An assembly that requests three integrations (`EntityFramework`, `SystemTextJson`, `Dapper`) for each of 100 IDs of a domain assembly, 300 `[assembly: IdSupport...<T>]` requests. The domain assembly is built in the setup with the generator under test and added as the last of all references (218 together), so the accessibility checks of the generator look through every other reference first. No local ID is declared.
+
+- `ColdRun`: first run on a fresh driver, so every step is computed.
+- `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without requests. The requests are read from the compilation again on every edit, so this is the cost per keystroke of an assembly that uses IDs of another assembly.
+
 ## Build cost (BuildCostBenchmarks)
 
 Same environment, date and commit as the generator section above.
@@ -656,6 +663,7 @@ To reproduce:
 
 ```shell
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*GeneratorBenchmarks*"
+dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*ForeignGeneratorBenchmarks*"
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*BuildCostBenchmarks*"
 ```
 
