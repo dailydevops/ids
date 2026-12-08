@@ -107,7 +107,7 @@ internal static class MessagePackFormatterSourceBuilder
     private static string BuildStruct4(IdDeclaration declaration, bool allowsRefStruct)
     {
         var name = GeneratedSource.GetReference(declaration);
-        var label = declaration.Name;
+        var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string pack = "global::MessagePack";
@@ -193,7 +193,7 @@ internal static class MessagePackFormatterSourceBuilder
     private static string BuildStruct(IdDeclaration declaration)
     {
         var name = GeneratedSource.GetReference(declaration);
-        var label = declaration.Name;
+        var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         const string pack = "global::MessagePack";

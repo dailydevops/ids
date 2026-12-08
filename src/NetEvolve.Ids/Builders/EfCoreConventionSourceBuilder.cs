@@ -222,26 +222,26 @@ internal static class EfCoreConventionSourceBuilder
 
         _ = source.Append(
             """
-                                    // A database default or computed column wins. The relational annotations are checked by name
-                                    // so this code needs no reference to the relational package.
-                                    if (generator is null
-                                        || property.FindAnnotation("Relational:DefaultValueSql")?.Value is not null
-                                        || property.FindAnnotation("Relational:DefaultValue")?.Value is not null
-                                        || property.FindAnnotation("Relational:ComputedColumnSql")?.Value is not null)
-                                    {
-                                        continue;
-                                    }
+                                // A database default or computed column wins. The relational annotations are checked by name
+                                // so this code needs no reference to the relational package.
+                                if (generator is null
+                                    || property.FindAnnotation("Relational:DefaultValueSql")?.Value is not null
+                                    || property.FindAnnotation("Relational:DefaultValue")?.Value is not null
+                                    || property.FindAnnotation("Relational:ComputedColumnSql")?.Value is not null)
+                                {
+                                    continue;
+                                }
 
-                                    // Both calls leave an explicit configuration of the user untouched. The generator is only
-                                    // set when the value is generated on add, so ValueGeneratedNever() stays in effect.
-                                    _ = property.Builder.ValueGenerated(global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd);
-                                    if (property.ValueGenerated == global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd)
-                                    {
-                                        _ = property.Builder.HasValueGeneratorFactory(generator);
-                                    }
+                                // Both calls leave an explicit configuration of the user untouched. The generator is only
+                                // set when the value is generated on add, so ValueGeneratedNever() stays in effect.
+                                _ = property.Builder.ValueGenerated(global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd);
+                                if (property.ValueGenerated == global::Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd)
+                                {
+                                    _ = property.Builder.HasValueGeneratorFactory(generator);
                                 }
                             }
                         }
+                    }
 
             """
         );
