@@ -18,6 +18,20 @@
     <!-- Test-only: the generator itself never depends on it, it detects the type by name. -->
     <PackageReference Include="ByteAether.Ulid" />
     <PackageReference Include="Refit" />
+    <!-- Test-only: the generated MessagePack 4 formatters are compiled against the real assemblies (the version pinned centrally),
+         which also bring SerializerFoundation along. -->
+    <PackageReference Include="MessagePack" />
+  </ItemGroup>
+  <PropertyGroup Label="The MessagePack 3 reference assemblies, the generated formatters are compiled against them as well">
+    <MessagePackV3Version>3.1.12</MessagePackV3Version>
+  </PropertyGroup>
+  <ItemGroup Label="Restored, never referenced: the project cannot reference two versions of one package">
+    <PackageDownload Include="MessagePack" Version="[$(MessagePackV3Version)]" />
+    <PackageDownload Include="MessagePack.Annotations" Version="[$(MessagePackV3Version)]" />
+    <AssemblyMetadata
+      Include="MessagePackV3Assemblies"
+      Value="$(NuGetPackageRoot)messagepack/$(MessagePackV3Version)/lib/net9.0/MessagePack.dll;$(NuGetPackageRoot)messagepack.annotations/$(MessagePackV3Version)/lib/netstandard2.0/MessagePack.Annotations.dll"
+    />
   </ItemGroup>
   <ItemGroup Label="README samples are compiled against the real OpenAPI integration">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

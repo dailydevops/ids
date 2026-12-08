@@ -3,15 +3,14 @@ namespace NetEvolve.Ids.Tests.Integration;
 using System.Text.RegularExpressions;
 
 /// <summary>
-/// The generated formatters in a NativeAOT application with the source-generated resolver of MessagePack 3. The source generator
-/// of MessagePack does not see the formatters that another generator emits, so the registration of the IDs supplies them.
+/// The generated formatters in a NativeAOT application with the source-generated formatters of MessagePack 4 (<c>DefaultAot</c>).
+/// The source generator of MessagePack does not see the formatters that another generator emits, so the factory of the IDs supplies them.
 /// </summary>
 public partial class MessagePackNativeAotTests
 {
     private const string Program = """
         using System;
         using MessagePack;
-        using MessagePack.Resolvers;
         using NetEvolve.Ids;
 
         [Id<int>] public partial struct IntId;
@@ -26,9 +25,6 @@ public partial class MessagePackNativeAotTests
             [Key(2)] public StrId C { get; set; }
         }
 
-        [GeneratedMessagePackResolver]
-        public partial class ConsumerResolver { }
-
         public static class Entry
         {
             public static int Main()
@@ -36,10 +32,13 @@ public partial class MessagePackNativeAotTests
                 var guid = new Guid("7f9619ff-8b86-d011-b42d-00c04fc964ff");
                 var holder = new Holder { A = new IntId(5), B = new GuidId(guid), C = new StrId("x") };
 
-                // Static resolvers only: the generated one of MessagePack for Holder, the built-in primitives and the IDs.
-                var options = MessagePackSerializerOptions
-                    .Standard.WithResolver(CompositeResolver.Create(ConsumerResolver.Instance, BuiltinResolver.Instance))
-                    .AddConsumerIdFormatters();
+                // Source-generated and built-in formatters only: the one of MessagePack for Holder, the primitives, and the factory of the IDs.
+                var options = new MessagePackSerializerOptions(
+                    MessagePackFormatterFactory.Combine(
+                        IdMessagePackFormatterFactories.CreateConsumerIdFormatterFactory(),
+                        MessagePackFormatterFactory.DefaultAot
+                    )
+                );
                 var bytes = MessagePackSerializer.Serialize(holder, options);
                 var back = MessagePackSerializer.Deserialize<Holder>(bytes, options);
 
@@ -65,8 +64,7 @@ public partial class MessagePackNativeAotTests
         var consumer = Directory.CreateTempSubdirectory("NetEvolve.Ids.MessagePackAot").FullName;
         try
         {
-            // MessagePack itself reports trim and AOT warnings for its reflection-based resolvers, so warnings are not errors here.
-            // The warnings that point into generated code are what this test is about.
+            // Warnings are not errors here, the log is searched for the ones of the trim and AOT analyzers instead.
             await File.WriteAllTextAsync(
                 Path.Combine(consumer, "Consumer.csproj"),
                 $"""
@@ -102,17 +100,10 @@ public partial class MessagePackNativeAotTests
             );
 
             _ = await Assert.That(publishLog).DoesNotMatch(WarningInGeneratedCode());
-            // Every trim or AOT warning, with or without a location and also as the summary of an assembly, is one of MessagePack itself.
-            var foreign = publishLog
-                .Split('\n')
-                .Where(line =>
-                    TrimOrAotWarning().IsMatch(line) && !line.Contains("'MessagePack'", StringComparison.Ordinal)
-                )
-                .ToList();
-            _ = await Assert.That(foreign).IsEmpty();
-            // Guard against a vacuous check: the warnings of MessagePack are in the log.
-            _ = await Assert.That(publishLog).Contains("IL3053");
-            _ = await Assert.That(publishExitCode).IsEqualTo(0);
+            // The default chain of MessagePack 4 for NativeAOT reports no trim or AOT warning, with or without a location and also as
+            // the summary of an assembly, and neither does the generated code.
+            _ = await Assert.That(publishLog).DoesNotMatch(TrimOrAotWarning());
+            _ = await Assert.That(publishExitCode).IsEqualTo(0).Because(publishLog);
 
             var (runExitCode, runLog) = await NativeAotTests.RunAsync(
                 Path.Combine(consumer, "out", "Consumer"),

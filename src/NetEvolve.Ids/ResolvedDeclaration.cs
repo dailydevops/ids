@@ -7,4 +7,10 @@ namespace NetEvolve.Ids;
 /// <param name="Declaration">The declaration without source locations.</param>
 /// <param name="Integrations">The integrations generated for the declaration.</param>
 /// <param name="IsValid">Whether the declaration passes every check that blocks generation.</param>
-internal readonly record struct ResolvedDeclaration(IdDeclaration Declaration, Integrations Integrations, bool IsValid);
+/// <param name="MessagePackShape">The API of the MessagePack the compilation references, for the formatter.</param>
+internal readonly record struct ResolvedDeclaration(
+    IdDeclaration Declaration,
+    Integrations Integrations,
+    bool IsValid,
+    MessagePackShape MessagePackShape = MessagePackShape.None
+);

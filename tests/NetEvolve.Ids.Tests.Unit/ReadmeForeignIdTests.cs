@@ -49,11 +49,7 @@ public partial class ReadmeForeignIdTests
                     .Select(path => GeneratorHarness.CreateFileReference(path)),
                 domain,
             ],
-            new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: NullableContextOptions.Enable,
-                generalDiagnosticOption: ReportDiagnostic.Error
-            )
+            GeneratorHarness.CreateOptions(OutputKind.DynamicallyLinkedLibrary)
         );
         var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
         return updated

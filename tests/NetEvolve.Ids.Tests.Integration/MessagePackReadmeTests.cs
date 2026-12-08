@@ -19,13 +19,15 @@ public partial class MessagePackReadmeTests
             .Matches(await File.ReadAllTextAsync(readme, cancellationToken))
             .Select(match => match.Groups["code"].Value)
             .Where(code => code.Contains("using MessagePack;", StringComparison.Ordinal))
+            // The samples of MessagePack 2 and 3 cannot build against the 4 this project references.
+            .Where(code => !code.Contains("not built by the tests", StringComparison.Ordinal))
             .ToList();
 
-        // Guard against a vacuous test: the README shows the attribute path and the registration.
-        _ = await Assert.That(blocks.Count).IsGreaterThanOrEqualTo(2);
+        // Guard against a vacuous test: the README shows the factory of MessagePack 4.
+        _ = await Assert.That(blocks.Count).IsGreaterThanOrEqualTo(1);
         foreach (var block in blocks)
         {
-            // The assembly is named MyShop like the one of the samples, which is the name in Add{Assembly}IdFormatters.
+            // The assembly is named MyShop like the one of the samples, which is the name in Create{Assembly}IdFormatterFactory.
             var root = Directory.CreateTempSubdirectory("NetEvolve.Ids.MessagePackReadme").FullName;
             var consumer = Path.Combine(root, "MyShop");
             _ = Directory.CreateDirectory(consumer);

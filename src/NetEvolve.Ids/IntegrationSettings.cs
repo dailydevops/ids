@@ -7,10 +7,12 @@ namespace NetEvolve.Ids;
 /// <param name="Detected">Integrations whose library is referenced by the compilation.</param>
 /// <param name="AutoGeneration">Whether integrations are generated automatically, see <c>IdAutoGenerationAttribute</c>.</param>
 /// <param name="AssemblyRequests">Integrations requested through assembly-level <c>[IdSupport…]</c> attributes.</param>
+/// <param name="MessagePackShape">The API of the referenced MessagePack, which decides how its formatter is emitted.</param>
 internal sealed record IntegrationSettings(
     Integrations Detected,
     bool AutoGeneration,
-    EquatableArray<ExplicitIntegration> AssemblyRequests = default
+    EquatableArray<ExplicitIntegration> AssemblyRequests = default,
+    MessagePackShape MessagePackShape = MessagePackShape.None
 )
 {
     /// <summary>Whether an assembly-level attribute requests the integration.</summary>

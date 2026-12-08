@@ -1,7 +1,6 @@
 namespace NetEvolve.Ids.Tests.Integration;
 
 using MessagePack;
-using MessagePack.Resolvers;
 
 /// <summary>One ID type that is serialized with MessagePack, next to its raw value.</summary>
 public abstract class MessagePackCase(string name)
@@ -9,22 +8,16 @@ public abstract class MessagePackCase(string name)
     public override string ToString() => name;
 
     /// <summary>
-    /// The options of one of the two ways to use the generated formatters. The attribute path is the standard resolver, which finds
-    /// the formatter through the attribute of the ID. The registration path starts from a resolver that looks up no attribute and no
-    /// nested type, so the formatters can only come from the generated <c>Add{Assembly}IdFormatters</c>.
+    /// The options with the factory of the generated formatters in front of the default chain of MessagePack. The source generator
+    /// of MessagePack does not see the attribute of the generated formatter, so a type of this assembly is served by the factory only.
     /// </summary>
-    public static MessagePackSerializerOptions Options(bool registered) =>
-        registered
-            ? MessagePackSerializerOptions
-                .Standard.WithResolver(
-                    CompositeResolver.Create(
-                        BuiltinResolver.Instance,
-                        DynamicGenericResolver.Instance,
-                        DynamicObjectResolver.Instance
-                    )
-                )
-                .AddNetEvolveIdsTestsIntegrationIdFormatters()
-            : MessagePackSerializerOptions.Standard;
+    public static MessagePackSerializerOptions Options() =>
+        new(
+            MessagePackFormatterFactory.Combine(
+                IdMessagePackFormatterFactories.CreateNetEvolveIdsTestsIntegrationIdFormatterFactory(),
+                MessagePackFormatterFactory.Default
+            )
+        );
 
     /// <summary>The bytes of the ID and of the raw value for the same shapes, as <c>(id, raw)</c> pairs of hexadecimal text.</summary>
     public abstract (string Id, string Raw)[] Compare(MessagePackSerializerOptions options);
