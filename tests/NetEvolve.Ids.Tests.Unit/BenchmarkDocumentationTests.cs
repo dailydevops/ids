@@ -1,5 +1,7 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
+using System.Text.RegularExpressions;
+
 public class BenchmarkDocumentationTests
 {
     [Test]
@@ -20,6 +22,34 @@ public class BenchmarkDocumentationTests
         foreach (var name in classes)
         {
             _ = await Assert.That(text).Contains(name!);
+        }
+    }
+
+    [Test]
+    [Arguments("GeneratorBenchmarks")]
+    [Arguments("BuildCostBenchmarks")]
+    public async Task EveryBenchmarkMethod_OfGeneratorClasses_IsListedInBenchmarkPage(
+        string className,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var root = FindRepositoryRoot();
+        var text = await File.ReadAllTextAsync(Path.Combine(root, "docs", "benchmarks.md"), cancellationToken);
+        var source = await File.ReadAllTextAsync(
+            Path.Combine(root, "benchmarks", "NetEvolve.Ids.Benchmarks", className + ".cs"),
+            cancellationToken
+        );
+
+        var methods = Regex
+            .Matches(source, @"\[Benchmark(?:\([^)]*\))?\]\s+(?:\[[^\]]*\]\s+)*public \S+ (\w+)\(")
+            .Select(match => match.Groups[1].Value)
+            .ToArray();
+
+        _ = await Assert.That(methods).IsNotEmpty();
+        foreach (var method in methods)
+        {
+            _ = await Assert.That(text).Contains($"`{method}`");
         }
     }
 

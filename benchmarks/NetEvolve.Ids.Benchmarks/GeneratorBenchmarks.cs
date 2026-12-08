@@ -8,23 +8,31 @@ using Microsoft.CodeAnalysis.CSharp;
 #pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
 /// <summary>
 /// Measures the cold run of the generator, the incremental re-run after an edit that only shifts the position of the
-/// ID declarations (a comment line inserted above them) and the re-run after an edit in an unrelated file. The fresh
-/// variant of the unrelated edit hands the driver a new compilation on every call, like a keystroke in an IDE, and so
-/// pays everything that depends on the compilation, such as probing the references for the integrations.
+/// ID declarations (a comment line inserted above them) and the re-run after an edit in an unrelated file, on one file
+/// with 50 IDs and on a layout of one ID per file. The incremental runs use a driver without step tracking, like a
+/// build; a second, tracking driver only prints the tracked steps once in the setup.
 /// </summary>
 public class GeneratorBenchmarks
 #pragma warning restore CA1515
 {
     private const int DeclarationCount = 50;
 
-    private SyntaxTree _unrelatedTree = null!;
-    private SyntaxTree[] _unrelatedEdits = null!;
-    private bool _flip;
+    private static readonly string[] _backingTypes = ["int", "long", "System.Guid", "string"];
+
+    private GeneratorDriver _layoutDriver = null!;
+    private CSharpCompilation _layoutUnrelated = null!;
     private GeneratorDriver _driver = null!;
     private GeneratorDriver _cold = null!;
     private CSharpCompilation _compilation = null!;
     private CSharpCompilation _shifted = null!;
     private CSharpCompilation _unrelated = null!;
+
+    /// <summary>The generator under test, see <see cref="GeneratorLoader"/>.</summary>
+    [ParamsSource(nameof(Generators))]
+    public string Generator { get; set; } = GeneratorLoader.Candidate;
+
+    /// <summary>The generators to measure.</summary>
+    public static IEnumerable<string> Generators() => GeneratorLoader.Names;
 
     /// <summary>
     /// The metadata references: the runtime of the benchmark process, or additionally the ASP.NET Core shared framework
@@ -70,31 +78,10 @@ public class GeneratorBenchmarks
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
         );
-        var generator = (IIncrementalGenerator)
-            Activator.CreateInstance(
-                Assembly
-                    .Load("NetEvolve.Ids")
-                    .GetTypes()
-                    .Single(type => typeof(IIncrementalGenerator).IsAssignableFrom(type)),
-                nonPublic: true
-            )!;
+        var generator = GeneratorLoader.Create(Generator);
         _compilation = compilation;
         _cold = CSharpGeneratorDriver.Create(generator.AsSourceGenerator());
-        _driver = CSharpGeneratorDriver
-            .Create(
-                [generator.AsSourceGenerator()],
-                driverOptions: new GeneratorDriverOptions(
-                    IncrementalGeneratorOutputKind.None,
-                    trackIncrementalGeneratorSteps: true
-                )
-            )
-            .RunGenerators(compilation);
-        _unrelatedTree = compilation.SyntaxTrees[1];
-        _unrelatedEdits =
-        [
-            CSharpSyntaxTree.ParseText("class Unrelated { int First; }"),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Second; }"),
-        ];
+        _driver = _cold.RunGenerators(compilation);
         _unrelated = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees[1],
             CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }")
@@ -104,9 +91,41 @@ public class GeneratorBenchmarks
             CSharpSyntaxTree.ParseText("// shifts every span below\n" + source)
         );
 
-        // Tracked step results of the incremental re-runs, printed once next to the timings.
-        PrintTrackedSteps("shift", _driver.RunGenerators(_shifted));
-        PrintTrackedSteps("fresh unrelated edit", _driver.RunGenerators(NextFreshCompilation()));
+        // One ID per file in a namespace, with mixed backing types, and one file without IDs that gets edited.
+        var layoutTrees = Enumerable
+            .Range(0, DeclarationCount)
+            .Select(i =>
+                CSharpSyntaxTree.ParseText(
+                    $"namespace Synthetic.Ids;\nusing NetEvolve.Ids;\n[Id<{_backingTypes[i % _backingTypes.Length]}>] partial struct PerFileId{i};\n"
+                )
+            )
+            .Append(CSharpSyntaxTree.ParseText("class Unrelated { }"))
+            .ToArray();
+        var layout = CSharpCompilation.Create(
+            "SyntheticLayout",
+            layoutTrees,
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
+        _layoutDriver = _cold.RunGenerators(layout);
+        _layoutUnrelated = layout.ReplaceSyntaxTree(
+            layoutTrees[^1],
+            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }")
+        );
+
+        // The driver of the benchmarks tracks no steps, as a build does. Tracking is on a separate driver that only prints
+        // the tracked step results of the incremental re-runs once next to the timings.
+        var tracking = CSharpGeneratorDriver
+            .Create(
+                [generator.AsSourceGenerator()],
+                driverOptions: new GeneratorDriverOptions(
+                    IncrementalGeneratorOutputKind.None,
+                    trackIncrementalGeneratorSteps: true
+                )
+            )
+            .RunGenerators(compilation);
+        PrintTrackedSteps("shift", tracking.RunGenerators(_shifted));
+        PrintTrackedSteps("unrelated edit", tracking.RunGenerators(_unrelated));
     }
 
     private static void PrintTrackedSteps(string scenario, GeneratorDriver driver)
@@ -128,12 +147,6 @@ public class GeneratorBenchmarks
             .GroupBy(output => output.Reason)
             .Select(group => $"{group.Key}={group.Count()}");
         Console.WriteLine($"TrackedOutputSteps: {string.Join(", ", outputReasons)}");
-    }
-
-    private CSharpCompilation NextFreshCompilation()
-    {
-        _flip = !_flip;
-        return _compilation.ReplaceSyntaxTree(_unrelatedTree, _unrelatedEdits[_flip ? 0 : 1]);
     }
 
     private static List<string> GetAspNetCoreAssemblies()
@@ -178,7 +191,8 @@ public class GeneratorBenchmarks
     [Benchmark]
     public GeneratorDriver IncrementalRerunAfterShift() => _driver.RunGenerators(_shifted);
 
-    /// <summary>Measures the incremental run after an edit in a file without IDs, on a new compilation per call.</summary>
+    /// <summary>Measures the incremental run after an edit in a file without IDs, with one ID per file.</summary>
     [Benchmark]
-    public GeneratorDriver IncrementalRerunAfterFreshUnrelatedEdit() => _driver.RunGenerators(NextFreshCompilation());
+    public GeneratorDriver IncrementalRerunAfterUnrelatedEditPerFileLayout() =>
+        _layoutDriver.RunGenerators(_layoutUnrelated);
 }

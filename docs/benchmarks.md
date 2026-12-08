@@ -412,58 +412,77 @@ Relational operators `<`, `<=`, `>`, `>=` (per comparison of two neighbouring ar
 
 ## Generator
 
-Measured once on .NET 11 only, with the same environment as above.
+Measured once on .NET 11 only, with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET SDK 11.0.100-rc.2, Intel Core i7-7567U (4 logical cores), on 2026-12-08.
+The machine is shared and was loaded while measuring (load average 3-6 on 4 cores, other jobs running), so read the allocation and the ratios, not single times.
+Both tables below were measured on branch commit `b979db8` (base `72b2dd5`).
+
+To compare two builds of the generator in one run, point `IDS_BASELINE_GENERATOR` at another `NetEvolve.Ids.dll` (a build of the Roslyn 5.0 variant). The baseline is loaded into its own `AssemblyLoadContext`, and a `Generator` column (`Candidate`, `Baseline`) appears in `GeneratorBenchmarks` and `BuildCostBenchmarks`. Without the variable only `Candidate` runs.
 
 ### GeneratorBenchmarks
 
-50 synthetic ID declarations, measured on the branch head of the generator transform change (full default job, .NET 11):
+50 synthetic ID declarations in one file, and in a second layout with one ID per file in a namespace with `int`, `long`, `System.Guid` and `string` backing types. Every method runs with two reference sets (`References` column): `Runtime` (the 215 trusted platform assemblies of the benchmark process) and `AspNetCore` (the same plus the ASP.NET Core shared framework, 347 references).
+The incremental runs use a driver without step tracking, like a build. A second driver with step tracking is used only to print the tracked steps once in the setup.
 
 - `ColdRun`: first run on a fresh driver, so every step is computed.
 - `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without IDs.
 - `IncrementalRerunAfterShift`: incremental run after a comment line was inserted above the declarations. Only the position of the declarations changes, so the generation step stays unchanged.
-- `IncrementalRerunAfterFreshUnrelatedEdit`: like `IncrementalRerunAfterUnrelatedEdit`, but every call hands the driver a new compilation, like a keystroke in an IDE.
+- `IncrementalRerunAfterUnrelatedEditPerFileLayout`: like `IncrementalRerunAfterUnrelatedEdit`, on the one-ID-per-file layout.
 
-Every method runs with two reference sets (`References` column): `Runtime` (the 215 trusted platform assemblies of the benchmark process) and `AspNetCore` (the same plus the ASP.NET Core shared framework, 347 references, like an ASP.NET Core and EF Core application). The table below predates this parameter and shows the `Runtime` set only.
+| Method                                          | References | Generator | Mean     | Error     | StdDev    | Allocated  |
+|------------------------------------------------ |----------- |---------- |---------:|----------:|----------:|-----------:|
+| ColdRun                                         | Runtime    | Candidate | 6.059 ms | 0.4422 ms | 1.2546 ms | 4336.34 KB |
+| IncrementalRerunAfterUnrelatedEdit              | Runtime    | Candidate | 1.637 ms | 0.0148 ms | 0.0123 ms |  449.61 KB |
+| IncrementalRerunAfterShift                      | Runtime    | Candidate | 1.792 ms | 0.0208 ms | 0.0194 ms |  489.06 KB |
+| IncrementalRerunAfterUnrelatedEditPerFileLayout | Runtime    | Candidate | 2.868 ms | 0.0441 ms | 0.0368 ms |  678.02 KB |
+| ColdRun                                         | AspNetCore | Candidate | 5.815 ms | 0.3403 ms | 1.0035 ms | 4354.25 KB |
+| IncrementalRerunAfterUnrelatedEdit              | AspNetCore | Candidate | 2.559 ms | 0.0099 ms | 0.0093 ms |  467.08 KB |
+| IncrementalRerunAfterShift                      | AspNetCore | Candidate | 2.708 ms | 0.0174 ms | 0.0154 ms |  506.11 KB |
+| IncrementalRerunAfterUnrelatedEditPerFileLayout | AspNetCore | Candidate | 3.618 ms | 0.1894 ms | 0.5586 ms |  697.12 KB |
 
-The integrations are detected by looking each type up in its home assembly, found by name among the references, instead of searching every reference. Measured against the lookup over all references (three interleaved runs each, means), the incremental runs are 4.6-9.3 % faster (about 0.1-0.2 ms), the cold run is unchanged within the noise (-1.3 to -3.8 %), and the allocation changes by less than 0.5 %. The pull request of the change lists the full table.
-
-| Method                             | Mean     | Error     | StdDev    | Gen0      | Gen1     | Gen2    | Allocated |
-|----------------------------------- |---------:|----------:|----------:|----------:|---------:|--------:|----------:|
-| ColdRun                            | 5.196 ms | 0.1036 ms | 0.2580 ms | 1500.0000 | 281.2500 | 31.2500 | 9004.7 KB |
-| IncrementalRerunAfterUnrelatedEdit | 1.850 ms | 0.0114 ms | 0.0106 ms |  162.1094 |  70.3125 |       - |  588.8 KB |
-| IncrementalRerunAfterShift         | 1.946 ms | 0.0163 ms | 0.0127 ms |  164.0625 |  66.4063 |       - | 624.54 KB |
-
-The times of these runs depend strongly on the load of the shared machine; the allocation is the stable figure.
+For comparison, the same incremental rows with the previous benchmark (the tracking driver for the timed runs, same generator, same session, same machine state): `Runtime` 16.4 ms / 678 KB (unrelated edit) and 13.0 ms / 714 KB (shift), `AspNetCore` 6.6 ms / 696 KB and 13.2 ms / 732 KB. Tracking the steps costs about 30 % of the allocation and, on this machine, a multiple of the time.
 
 ## Build cost (BuildCostBenchmarks)
 
-Measured once on .NET 11 with the full default job and the same environment as above (BenchmarkDotNet v0.15.8, in-process, .NET SDK 11.0.100-rc.2, Intel Core i7-7567U, 215 trusted platform assemblies as references), on top of `df922d3`.
-`BuildCostBenchmarks` generates 50 synthetic IDs (`int`, `long`, `System.Guid`, `string` in turn) and measures the generator run (`GeneratorRun`) and the `Compilation.Emit` of a fresh compilation that contains the generated sources (`EmitGeneratedSources`). `TypeConverter=False` is the default, `TypeConverter=True` adds `[assembly: IdSupportTypeConverter]`.
+Same environment, date and commit as the generator section above.
+`BuildCostBenchmarks` generates 50 synthetic IDs (`int`, `long`, `System.Guid`, `string` in turn) in several named configurations. The `Emit*` methods parse the generated source text again, as the compiler does in a build, and emit single-threaded (`concurrentBuild: false`), so the time adds up on a loaded machine. `Ratio` is against `EmitCoreOnly` and `GeneratorRunCoreOnly` respectively.
 
-The TypeConverter is opt-in because the C# compiler, not the generator, pays for it: every ID gets one more source file that has to be bound and emitted.
+- `GeneratorRunCoreOnly`: first generator run on a fresh driver with `[assembly: IdAutoGeneration(false)]`, the core only.
+- `GeneratorRunAuto`: the same with the integrations detected from the references.
+- `EmitNone`: parse and emit of the IDs without generated code, the floor.
+- `EmitCoreOnly`: the core only (baseline).
+- `EmitEntityFramework`, `EmitSystemTextJson`, `EmitTypeConverter`: the core plus that one integration (`[assembly: IdSupport...]`).
+- `EmitAuto`: the default, all detected integrations except the opt-in ones (TypeConverter, Newtonsoft.Json).
 
-| Method               | TypeConverter | Mean       | Error      | StdDev     | Median     | Allocated |
-|--------------------- |-------------- |-----------:|-----------:|-----------:|-----------:|----------:|
-| GeneratorRun         | False         |   5.257 ms |  0.6878 ms |  2.0280 ms |   4.447 ms |   4.08 MB |
-| GeneratorRun         | True          |   4.355 ms |  0.0857 ms |  0.0880 ms |   4.346 ms |    5.2 MB |
-| EmitGeneratedSources | False         | 292.071 ms | 24.7694 ms | 70.6684 ms | 272.469 ms |  45.92 MB |
-| EmitGeneratedSources | True          | 256.314 ms | 10.2861 ms | 27.6329 ms | 246.412 ms |  56.18 MB |
+Only integrations whose library the benchmark process references can be generated, so the other integrations have no row.
+
+| Method               | Mean       | Error      | StdDev     | Ratio | Allocated   | Alloc Ratio |
+|--------------------- |-----------:|-----------:|-----------:|------:|------------:|------------:|
+| EmitNone             |   2.364 ms |  0.1564 ms |  0.4281 ms | 0.005 |   735.24 KB |        0.02 |
+| EmitCoreOnly         | 504.923 ms |  8.0050 ms | 15.2303 ms | 1.001 | 44029.28 KB |        1.00 |
+| EmitEntityFramework  | 457.380 ms |  9.1142 ms | 13.0713 ms | 0.907 | 57532.26 KB |        1.31 |
+| EmitSystemTextJson   | 633.370 ms | 21.7173 ms | 63.3504 ms | 1.255 | 59572.13 KB |        1.35 |
+| EmitTypeConverter    | 496.725 ms | 21.3206 ms | 62.8642 ms | 0.985 | 53842.39 KB |        1.22 |
+| EmitAuto             | 604.649 ms |  9.5601 ms | 20.9846 ms | 1.198 | 73189.77 KB |        1.66 |
+| GeneratorRunCoreOnly |   4.100 ms |  0.0549 ms |  0.0429 ms |  1.00 | 2522.17 KB  |        1.00 |
+| GeneratorRunAuto     |   6.902 ms |  0.0789 ms |  0.0738 ms |  1.68 | 4306.79 KB  |        1.71 |
+
+Read the table with care: the machine was loaded, and the standard deviation of `EmitSystemTextJson` (10.0 %) and `EmitTypeConverter` (12.7 %) is not below 10 % of the mean, so their times (and the ratio of `EmitEntityFramework`, which points the wrong way) are within the noise. A second run with 40 iterations was noisier still (up to 40 % standard deviation) and is not used. The allocation is the stable figure: the integrations add 22-35 % of allocation to the emit of the core, the default configuration 66 %. Re-run on a quiet machine before drawing a time claim.
 
 Generated source (printed by the benchmark setup):
 
-| TypeConverter | Generated trees | Generated source (characters) | of which `*.TypeConverter.g.cs` |
-|---------------|----------------:|------------------------------:|--------------------------------:|
-| False         | 154             | 499,969                       | 0                               |
-| True          | 204             | 610,534                       | 110,565 (about 2,211 per ID)    |
-
-Opting in adds 50 trees and 22 % source characters, 1.12 MB (+27 %) of allocation in the generator run and 10.26 MB (+22 %) of allocation in the emit.
-The times do not show the cost: the machine was shared, and the standard deviation of the emit rows (25-71 ms) is larger than the difference between them, which even points the wrong way (the `True` rows are faster). Read the allocation, it is the stable figure, and do not take a time claim from this table.
-The issue measured about 1-1.2 ms per ID of compile time for the TypeConverter file on a quieter machine, which is not reproduced here.
-The `True` rows were run with a build that still reported the then-redundant `NEID0008` warning for the attribute (`Diagnostics: 1` in the setup output); the warning does not change the generated sources.
+| Configuration   | Generated trees | Generated source (characters) |
+|-----------------|----------------:|------------------------------:|
+| None            | 0               | 0                             |
+| CoreOnly        | 51              | 274,288                       |
+| EntityFramework | 102             | 363,630                       |
+| SystemTextJson  | 103             | 410,086                       |
+| TypeConverter   | 101             | 384,853                       |
+| Auto            | 154             | 499,428                       |
 
 To reproduce:
 
 ```shell
+dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*GeneratorBenchmarks*"
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*BuildCostBenchmarks*"
 ```
 
