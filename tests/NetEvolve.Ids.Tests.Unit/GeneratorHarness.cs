@@ -106,14 +106,19 @@ internal static class GeneratorHarness
             ]
         );
 
+    /// <summary>Runs the generators on the compilation and returns the updated compilation and the driver.</summary>
+    /// <param name="compilation">The compilation to run on.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="parseOptions">The options the generated files are parsed with; they have to name the language version of the compilation.</param>
     public static (Compilation Compilation, GeneratorDriver Driver) Run(
         CSharpCompilation compilation,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        CSharpParseOptions? parseOptions = null
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var driver = CSharpGeneratorDriver
-            .Create(CreateGenerators())
+            .Create(CreateGenerators(), parseOptions: parseOptions)
             .RunGeneratorsAndUpdateCompilation(compilation, out var updated, out _, cancellationToken);
         return (RestoreNullableAnalysis(updated), driver);
     }

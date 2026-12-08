@@ -144,7 +144,7 @@ and [Newtonsoft.Json](https://github.com/dailydevops/ids/blob/main/src/NetEvolve
 | NSwag | `NJsonSchema` (the schema generator of `NSwag.AspNetCore` and `FastEndpoints.Swagger`) | `Add{Assembly}IdSchemas` for the NJsonSchema settings |
 | Swashbuckle | `Swashbuckle.AspNetCore.SwaggerGen` 10 or later (Microsoft.OpenApi 2 or later) | `Add{Assembly}IdSchemas` for `SwaggerGenOptions` |
 | Dapper | `Dapper` | a nested `SqlMapper.TypeHandler` and `Add{Assembly}IdTypeHandlers` |
-| MessagePack | `MessagePack` 2 or 3 (MessagePack-CSharp) | a nested `IMessagePackFormatter<T>` and `Add{Assembly}IdFormatters` |
+| MessagePack | `MessagePack` 2, 3 or 4 (MessagePack-CSharp) | version 2 and 3: a nested `IMessagePackFormatter<T>` and `Add{Assembly}IdFormatters`; version 4: a nested `IMessagePackFormatter<TWriteBuffer, TReadBuffer, T>` and `Create{Assembly}IdFormatterFactory` |
 | Orleans | `Orleans.Serialization` (`Microsoft.Orleans.Serialization`, part of the Orleans SDK and the server and client packages) | a nested `IFieldCodec<T>` and `IDeepCopier<T>`, registered by a type manifest of the assembly |
 | Newtonsoft.Json | only on request with `IdSupportNewtonsoftJson` (the library is referenced transitively by many projects that do not use it) | a nested `JsonConverter`, attached with `[JsonConverter]`, and the nested `TypeConverter` |
 | Serilog | `Serilog` | `Destructure{Assembly}Ids`, which registers a destructuring transformation for every ID |
@@ -652,10 +652,54 @@ Limits:
 ### MessagePack
 
 An ID is written and read as its raw value. The bytes equal the bytes of the raw value, and the ID allocates no more than the
-raw value, as a property, a top-level value, a collection element and a dictionary key. The formatter is nested in the ID and attached with
-a `MessagePackFormatter` attribute, so the standard resolver picks it up without any registration (MessagePack-CSharp 2 and 3):
+raw value, as a property, a top-level value, a collection element and a dictionary key. The generator detects the major version
+of the referenced MessagePack by its formatter interface and emits the matching formatter: `IMessagePackFormatter<T>` with the
+writer and reader for MessagePack 2 and 3, and `IMessagePackFormatter<TWriteBuffer, TReadBuffer, T>` for MessagePack 4, where the
+formatter is generic over the buffers and carries their constraints (with `allows ref struct` where the language and the runtime
+have it, as MessagePack itself writes them).
+
+#### MessagePack 4
+
+The source generator of MessagePack 4 does not see the formatter or the attribute of another generator, so the type-level
+`MessagePackFormatter` attribute on the ID does not make MessagePack find the formatter. `Create{Assembly}IdFormatterFactory`
+returns a `MessagePackFormatterFactory` that serves the formatter of every ID. The options of MessagePack 4 cannot be extended,
+so build them with the factory in front of the chain you use (`Default`, or `DefaultAot` for Native AOT):
 
 ```csharp
+using MessagePack;
+using NetEvolve.Ids;
+
+var options = new MessagePackSerializerOptions(
+    MessagePackFormatterFactory.Combine(
+        IdMessagePackFormatterFactories.CreateMyShopIdFormatterFactory(),
+        MessagePackFormatterFactory.Default
+    )
+);
+var bytes = MessagePackSerializer.Serialize(new Order { Id = new OrderId(42) }, options);
+
+[MessagePackObject]
+public partial class Order
+{
+    [Key(0)]
+    public OrderId Id { get; set; }
+}
+
+[Id<int>]
+public partial struct OrderId;
+```
+
+Create the options once and keep them: they hold the cache of the formatters. The factory does not use reflection, so it is safe
+for trimming and Native AOT (`MessagePackFormatterFactory.DefaultAot` instead of `Default`; publishing for Native AOT with it
+reports no trim or AOT warning). Where the buffers cannot allow `ref struct` (a language before C# 13 or a runtime before .NET 9)
+the Type-based member of the factory dispatches over the fallback buffers of the library instead of overriding the generic one.
+
+#### MessagePack 2 and 3
+
+The formatter is nested in the ID and attached with a `MessagePackFormatter` attribute, so the standard resolver picks it up without
+any registration:
+
+```csharp
+// MessagePack 2 and 3, not built by the tests of this repository
 using MessagePack;
 using NetEvolve.Ids;
 
@@ -673,6 +717,7 @@ returns new options (they are immutable) that know the formatter of every ID and
 source-generated resolver, with a composite resolver without the standard ones, and for Native AOT:
 
 ```csharp
+// MessagePack 2 and 3, not built by the tests of this repository
 using MessagePack;
 using MessagePack.Resolvers;
 using NetEvolve.Ids;
@@ -696,18 +741,25 @@ public partial class OrderResolver { }
 public partial struct OrderId;
 ```
 
+#### Behavior of the formatters
+
 - Integer IDs use the writer and reader methods of their raw type. A `Guid` ID delegates to the formatter of `Guid` from the
-  resolver of the options, so it writes what a raw `Guid` writes under the same options.
-- MessagePack has no formatter for `ByteAether.Ulid.Ulid`. A raw `Ulid` fails with `FormatterNotRegisteredException` and so does a `Ulid` ID:
-  its formatter delegates to the formatter of `Ulid` from the resolver and adds no storage format of its own. Register a formatter for
-  `Ulid` in your resolver and the IDs use it, with the same bytes as the raw value.
+  resolver of the options, so it writes what a raw `Guid` writes under the same options. With MessagePack 4 a `string` ID delegates
+  to the formatter of `string` as well, so string interning applies to it; with 2 and 3 it uses the writer and reader of `string`.
+- MessagePack has no formatter for `ByteAether.Ulid.Ulid`. A raw `Ulid` fails (with `FormatterNotRegisteredException` in MessagePack 2 and 3,
+  with an `InvalidOperationException` of the resolver in MessagePack 4) and so does a `Ulid` ID: its formatter delegates to the
+  formatter of `Ulid` from the resolver and adds no storage format of its own. Register a formatter for `Ulid` in your resolver
+  (with MessagePack 4 in a `MessagePackFormatterFactory` ahead of the default chain) and the IDs use it, with the same bytes as the raw value.
 - A nil is not a valid ID: reading it into a non-nullable ID throws a `MessagePackSerializationException`, for a `string` ID
   too, where a raw `string` would read `null`. A nullable ID (`OrderId?`) reads a nil as `null`.
 - An ID that has a `[MessagePackFormatter]` attribute of its own gets nothing generated and is left out of
-  `Add{Assembly}IdFormatters`. A nested type named `MessagePackFormatter` that you declare replaces the generated formatter.
-- Tested with MessagePack 2.5.307 and 3.1.12: both find the formatter through the attribute and through `Add{Assembly}IdFormatters`.
-  Native AOT was verified with 3.1.12, its source-generated resolver and `Add{Assembly}IdFormatters`; MessagePack itself reports trim
-  and AOT warnings there, the generated code reports none. AOT with MessagePack 2 was not tested.
+  `Add{Assembly}IdFormatters` and of the factory. A nested type named `MessagePackFormatter` (with MessagePack 4, `MessagePackFormatter<TWriteBuffer, TReadBuffer>`)
+  that you declare replaces the generated formatter.
+- Supported versions and what is tested: MessagePack 4 (4.0.0, the version this repository pins) is covered by the integration tests,
+  which round-trip every backing type, nil, the Ulid, the formatters of the user and IDs of another project, and publish for Native AOT. MessagePack 2 and 3
+  are covered by the unit tests, which compile the generated code against the reference assemblies of 3.1.12 and check that its text did not
+  change; the generated code of 2 and 3 ran against 2.5.307 and 3.1.12 (attribute, `Add{Assembly}IdFormatters`, and Native AOT with 3.1.12 and its source-generated resolver) before the
+  integration tests moved to 4, and no test of this repository runs it against 2 or 3 any more. AOT with MessagePack 2 was not tested.
 
 
 ### Orleans
@@ -1025,7 +1077,8 @@ Rules and limits:
 - The IDs of the declaring project carry the `[MessagePackFormatter]` and `[JsonConverter]` attributes only if that project
   generated them. The requesting project adds no attribute: a request for MessagePack, and for System.Text.Json when the
   declaring project does not generate the converter itself, works through the options returned by `Add{Assembly}IdFormatters` and
-  `Add{Assembly}IdConverters`. `MessagePackSerializer.Serialize(id)` with the default options does not find the formatter.
+  `Add{Assembly}IdConverters`. `MessagePackSerializer.Serialize(id)` with the default options does not find the formatter. With MessagePack 4 the registration is a
+  factory, `Create{Assembly}IdFormatterFactory()`, for `MessagePackFormatterFactory.Combine`.
 - If the declaring project generates an integration itself (its project references the library, or System.Text.Json, which is part of the
   shared framework), the requesting project uses that nested type in its registration and emits no second one.
   Calling the registration methods of both projects registers the same type twice, which is harmless.
@@ -1074,7 +1127,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 - `New()` of a `Guid` ID calls `Guid.CreateVersion7()` and needs .NET 9 or later; the generated JSON schema registration `Add{Assembly}IdJsonSchemas` is only generated for projects that reference `JsonSchemaExporter` (.NET 9 or later)
 - The generator does not check the C# language version; the generated types implement static abstract interface members (`IParsable<T>`), so the language version must be C# 11 or later, and the default of a project targeting .NET 8 is C# 12
 - Tested with projects targeting .NET 10.0 and .NET 11.0; .NET 8 and .NET 9 are not covered by the tests
-- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2 or 3), `Orleans` (7 or later), `Newtonsoft.Json` and `Serilog` for
+- Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2, 3 or 4), `Orleans` (7 or later), `Newtonsoft.Json` and `Serilog` for
   their integrations
 
 ## Documentation
