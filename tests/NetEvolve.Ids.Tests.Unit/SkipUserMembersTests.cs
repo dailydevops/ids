@@ -84,6 +84,64 @@ public class SkipUserMembersTests
     }
 
     [Test]
+    public async Task Id_UlidUserDeclaredHelperName_GeneratedHelperIsRenamedAndUserMemberStays(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            """
+            using System;
+            using NetEvolve.Ids;
+
+            namespace Shop;
+
+            [Id<ByteAether.Ulid.Ulid>]
+            public partial struct OrderId
+            {
+                private static bool TryFormatCore<T>(
+                    T value,
+                    Span<char> destination,
+                    out int charsWritten,
+                    ReadOnlySpan<char> format,
+                    IFormatProvider? provider
+                ) where T : ISpanFormattable
+                {
+                    destination[0] = 'u';
+                    charsWritten = 1;
+                    return true;
+                }
+            }
+            """,
+            ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+                .Split(Path.PathSeparator)
+                .Where(path => Path.GetFileName(path) == "ByteAether.Ulid.dll")
+                .Select(path => GeneratorHarness.CreateFileReference(path)),
+            cancellationToken
+        );
+        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
+
+        // Without the unique name the generated char helper would be a second TryFormatCore<T> with the same signature.
+        _ = await Assert.That(updated.GetDiagnostics(cancellationToken)).IsEmpty();
+
+        var id = GeneratorHarness.Load(updated).GetType("Shop.OrderId", throwOnError: true)!;
+        var instance = Activator.CreateInstance(id)!;
+        // The generated code calls its renamed helper, so the ID formats its real value (a Ulid is 26 characters) ...
+        var buffer = new char[40];
+        _ = await Assert.That(((ISpanFormattable)instance).TryFormat(buffer, out var written, default, null)).IsTrue();
+        _ = await Assert.That(written).IsEqualTo(26);
+        var utf8 = new byte[40];
+        _ = await Assert.That(((IUtf8SpanFormattable)instance).TryFormat(utf8, out var bytes, default, null)).IsTrue();
+        _ = await Assert.That(bytes).IsEqualTo(26);
+
+        // ... and the user's own member stays the only TryFormatCore; the generated helpers carry the renamed name.
+        var helpers = id.GetMethods(BindingFlags.Static | BindingFlags.NonPublic);
+        _ = await Assert.That(helpers.Count(m => m.Name == "TryFormatCore")).IsEqualTo(1);
+        _ = await Assert.That(helpers.Count(m => m.Name == "TryFormatCore_")).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task Id_GuidUserDeclaredGetHashCode_IsTheOneThatRuns(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
