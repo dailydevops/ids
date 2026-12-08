@@ -92,15 +92,26 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 
 ## Benchmarks
 
-Each library is declared as its documentation recommends: `[Id<T>]`; `[StronglyTypedId(Template.Int)]` with the `int-efcore`, `guid-efcore` and `string-efcore` templates for EF Core; `[ValueObject<T>(conversions: Conversions.Default | Conversions.EfCoreValueConverter)]` created with `From`. "Vogen without validation" is the same declaration compiled with the documented switch `VOGEN_NO_VALIDATION`, which removes the initialization check Vogen includes by default; it lives in `benchmarks/NetEvolve.Ids.Benchmarks.VogenNoValidation`. Types are `int`, `System.Guid` and `string` where the operation applies. The classes are the `Comparison*` classes of `benchmarks/NetEvolve.Ids.Benchmarks`, listed in [benchmarks.md](benchmarks.md#comparison-with-stronglytypedid-and-vogen).
+<!--
+Generated tables: every table of this section sits between a marker pair named
+benchmarks:KEY:start and benchmarks:KEY:end (written as HTML comments). The tables
+between the markers are generated and must not be edited by hand. Headings and
+text outside the markers are maintained by hand. Keys:
+ratio-equality, ratio-format-parse, ratio-json-efcore, build-cost, environment,
+raw-comparison-equality, raw-comparison-hash-code, raw-comparison-dictionary-lookup,
+raw-comparison-span-format, raw-comparison-parse, raw-comparison-json,
+raw-comparison-ef-core, raw-comparison-build-cost.
+-->
 
-<!-- benchmarks:start -->
+Each library is declared as its documentation recommends: `[Id<T>]`; `[StronglyTypedId(Template.Int)]` with the `int-efcore`, `guid-efcore` and `string-efcore` templates for EF Core; `[ValueObject<T>(conversions: Conversions.Default | Conversions.EfCoreValueConverter)]` created with `From`. "Vogen without validation" is the same declaration compiled with the documented switch `VOGEN_NO_VALIDATION`, which removes the initialization check Vogen includes by default; it lives in `benchmarks/NetEvolve.Ids.Benchmarks.VogenNoValidation`. Types are `int`, `System.Guid` and `string` where the operation applies. The classes are the `Comparison*` classes of `benchmarks/NetEvolve.Ids.Benchmarks`, listed in [benchmarks.md](benchmarks.md#comparison-with-stronglytypedid-and-vogen).
 
 ### Ratio to the raw value
 
 Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not times across tables.
 
 #### Equality, hash code, dictionary lookup
+
+<!-- benchmarks:ratio-equality:start -->
 
 | Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
 |---|---:|---:|---:|---:|
@@ -114,7 +125,11 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 | Dictionary lookup, `Guid` | 0.97 | 1.00 | 1.34 | 0.99 |
 | Dictionary lookup, `string` | 1.34 | 1.37 | 1.45 | 1.47 |
 
+<!-- benchmarks:ratio-equality:end -->
+
 #### Format and parse
+
+<!-- benchmarks:ratio-format-parse:start -->
 
 | Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
 |---|---:|---:|---:|---:|
@@ -125,7 +140,11 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 | Parse, `int` | 1.01 | 1.01 | 1.02 | 1.00 |
 | Parse, `Guid` | 1.21 | 1.21 | 1.36 | 1.21 |
 
+<!-- benchmarks:ratio-format-parse:end -->
+
 #### System.Text.Json and EF Core
+
+<!-- benchmarks:ratio-json-efcore:start -->
 
 | Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
 |---|---:|---:|---:|---:|
@@ -138,11 +157,15 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 | EF Core query, `int` | 1.01 | 1.32 † | 1.19 † | 1.03 |
 | EF Core query, `string` | 0.98 | 0.99 | 0.98 | 0.99 |
 
+<!-- benchmarks:ratio-json-efcore:end -->
+
 † standard deviation above 10 % of the mean, not a difference. The EF Core `Guid` group is left out because its raw baseline was noisy; its figures are in the raw tables below.
 
 ### Build cost
 
 50 IDs (`int`, `System.Guid`, `string` in turn). "Generator run" is the first run on a fresh driver; "emit" parses the generated sources and compiles single-threaded. NetEvolve.Ids is set to TypeConverter and System.Text.Json only (`[assembly: IdAutoGeneration(false)]`), the defaults of the other two. The generators ran as incremental generators in the compiler API, not through an IDE or the other analyzers of each package.
+
+<!-- benchmarks:build-cost:start -->
 
 | | NetEvolve.Ids | StronglyTypedId | Vogen | No generator |
 |---|---:|---:|---:|---:|
@@ -153,7 +176,11 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 | Generated files | 153 | 53 | 51 | |
 | Generated characters | 499,163 | 518,735 | 1,435,881 | |
 
+<!-- benchmarks:build-cost:end -->
+
 ### Environment
+
+<!-- benchmarks:environment:start -->
 
 | | |
 |---|---|
@@ -167,12 +194,16 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 | Packages | NetEvolve.Ids from commit `f7d7644`, StronglyTypedId 1.0.0-beta08, StronglyTypedId.Templates 1.0.0-beta08, Vogen 8.0.7, Microsoft.EntityFrameworkCore.Sqlite 11.0.0 |
 | Not measured | .NET 10 (one runtime was measured; the full job takes about 53 minutes per runtime), the generators in an IDE or with the other analyzers of the packages |
 
+<!-- benchmarks:environment:end -->
+
 <details>
 <summary>Raw tables with Mean and Allocated</summary>
 
 Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operation. † marks a standard deviation above 10 % of the mean.
 
 #### `ComparisonEqualityBenchmarks`: `Equals`, one operation is one comparison (`OperationsPerInvoke = 1024`)
+
+<!-- benchmarks:raw-comparison-equality:start -->
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
@@ -192,7 +223,11 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | StringVogen | 1.20 | 5.9210 ns | 0 B |
 | StringVogenNoValidation | 1.05 | 5.1702 ns | 0 B |
 
+<!-- benchmarks:raw-comparison-equality:end -->
+
 #### `ComparisonHashCodeBenchmarks`: `GetHashCode`, one operation is one hash
+
+<!-- benchmarks:raw-comparison-hash-code:start -->
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
@@ -212,7 +247,11 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | StringVogen | 1.01 | 20.7541 ns | 0 B |
 | StringVogenNoValidation | 1.00 | 20.4738 ns | 0 B |
 
+<!-- benchmarks:raw-comparison-hash-code:end -->
+
 #### `ComparisonDictionaryLookupBenchmarks`: lookup in a `Dictionary<T, int>` of 1024 keys, one operation is one lookup
+
+<!-- benchmarks:raw-comparison-dictionary-lookup:start -->
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
@@ -232,7 +271,11 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | StringVogen | 1.45 | 40.354 ns | 0 B |
 | StringVogenNoValidation | 1.47 | 41.097 ns | 0 B |
 
+<!-- benchmarks:raw-comparison-dictionary-lookup:end -->
+
 #### `ComparisonSpanFormatBenchmarks`: `TryFormat` into a `Span<char>` and a `Span<byte>` (UTF-8), one operation is one value
+
+<!-- benchmarks:raw-comparison-span-format:start -->
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
@@ -257,7 +300,11 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | IntVogenChars | 1.01 | 9.483 ns | 0 B |
 | IntVogenNoValidationChars | 1.02 | 9.553 ns | 0 B |
 
+<!-- benchmarks:raw-comparison-span-format:end -->
+
 #### `ComparisonParseBenchmarks`: `ISpanParsable<T>.Parse` of a `ReadOnlySpan<char>`, one operation is one value
+
+<!-- benchmarks:raw-comparison-parse:start -->
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
@@ -272,7 +319,11 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | IntVogen | 1.02 | 21.16 ns | 0 B |
 | IntVogenNoValidation | 1.00 | 20.74 ns | 0 B |
 
+<!-- benchmarks:raw-comparison-parse:end -->
+
 #### `ComparisonJsonBenchmarks`: System.Text.Json, the `Write` rows serialize into a reused buffer, the other rows deserialize prepared bytes
+
+<!-- benchmarks:raw-comparison-json:start -->
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
@@ -307,7 +358,11 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | StringVogenWrite | 0.98 | 44.03 ns | 0 B |
 | StringVogenNoValidationWrite | 0.99 | 44.60 ns | 0 B |
 
+<!-- benchmarks:raw-comparison-json:end -->
+
 #### `ComparisonEfCoreBenchmarks`: one query by key on in-memory SQLite, one operation is one query
+
+<!-- benchmarks:raw-comparison-ef-core:start -->
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
@@ -327,7 +382,11 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | StringVogen | 0.98 | 33.44 us | 7.93 KB |
 | StringVogenNoValidation | 0.99 | 33.53 us | 7.97 KB |
 
+<!-- benchmarks:raw-comparison-ef-core:end -->
+
 #### `ComparisonBuildCostBenchmarks`: 50 IDs, one operation is one generator run or one emit of the compilation
+
+<!-- benchmarks:raw-comparison-build-cost:start -->
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
@@ -339,9 +398,9 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | GeneratorRunStronglyTyped | 0.64 | 3.259 ms | 4421.54 KB |
 | GeneratorRunVogen | 104.90 | 530.102 ms | 120524.36 KB |
 
-</details>
+<!-- benchmarks:raw-comparison-build-cost:end -->
 
-<!-- benchmarks:end -->
+</details>
 
 ## Sources
 

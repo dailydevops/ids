@@ -74,9 +74,21 @@ public class BenchmarkDocumentationTests
             _ = await Assert.That(text).Contains(name!);
         }
 
-        // One block holds all measured tables, so it can be refreshed as a whole.
-        _ = await Assert.That(text).Contains("<!-- benchmarks:start -->");
-        _ = await Assert.That(text).Contains("<!-- benchmarks:end -->");
+        // Every generated table sits between its own marker pair, so a job can refresh the tables alone.
+        var starts = Regex
+            .Matches(text, @"^<!-- benchmarks:([a-z0-9]+(?:-[a-z0-9]+)*):start -->$", RegexOptions.Multiline)
+            .Select(match => match.Groups[1].Value)
+            .ToArray();
+        var ends = Regex
+            .Matches(text, @"^<!-- benchmarks:([a-z0-9]+(?:-[a-z0-9]+)*):end -->$", RegexOptions.Multiline)
+            .Select(match => match.Groups[1].Value)
+            .ToArray();
+
+        _ = await Assert.That(starts).IsNotEmpty();
+        _ = await Assert.That(starts.Distinct().Count()).IsEqualTo(starts.Length);
+        _ = await Assert
+            .That(ends.OrderBy(key => key, StringComparer.Ordinal).ToArray())
+            .IsEquivalentTo(starts.OrderBy(key => key, StringComparer.Ordinal).ToArray());
         foreach (var linking in new[] { "README.md", Path.Combine("docs", "benchmarks.md") })
         {
             var linkingText = await File.ReadAllTextAsync(Path.Combine(root, linking), cancellationToken);
