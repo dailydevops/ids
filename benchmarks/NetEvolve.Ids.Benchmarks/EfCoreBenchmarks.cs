@@ -57,6 +57,10 @@ public class EfCoreBenchmarks : IDisposable
         _context.ChangeTracker.Clear();
     }
 
+    /// <summary>Releases the database after the last iteration, so the connection is not held until the process ends.</summary>
+    [GlobalCleanup]
+    public void Cleanup() => Dispose();
+
     /// <summary>Releases the database.</summary>
     public void Dispose()
     {
