@@ -123,11 +123,7 @@ public partial class ReadmeTests
             "MyShop",
             [CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
             GetAllReferences(),
-            new CSharpCompilationOptions(
-                OutputKind.ConsoleApplication,
-                nullableContextOptions: NullableContextOptions.Enable,
-                generalDiagnosticOption: ReportDiagnostic.Error
-            )
+            GeneratorHarness.CreateOptions(OutputKind.ConsoleApplication)
         );
         var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
         return

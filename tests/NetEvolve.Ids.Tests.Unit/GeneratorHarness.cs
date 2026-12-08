@@ -86,11 +86,24 @@ internal static class GeneratorHarness
             assemblyName,
             [CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
             [.. _references, .. additionalReferences ?? []],
-            new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: NullableContextOptions.Enable,
-                generalDiagnosticOption: ReportDiagnostic.Error
-            )
+            CreateOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
+
+    /// <summary>
+    /// Warnings are errors, except the two version-binding warnings (CS1701, CS1702) that the SDK suppresses in every
+    /// build by default: the references here are the test host's, and a package whose assembly version lags its
+    /// dependency's (NJsonSchema against Namotion.Reflection) is not a defect of the generated code.
+    /// </summary>
+    public static CSharpCompilationOptions CreateOptions(OutputKind outputKind) =>
+        new(
+            outputKind,
+            nullableContextOptions: NullableContextOptions.Enable,
+            generalDiagnosticOption: ReportDiagnostic.Error,
+            specificDiagnosticOptions:
+            [
+                new("CS1701", ReportDiagnostic.Suppress),
+                new("CS1702", ReportDiagnostic.Suppress),
+            ]
         );
 
     public static (Compilation Compilation, GeneratorDriver Driver) Run(
