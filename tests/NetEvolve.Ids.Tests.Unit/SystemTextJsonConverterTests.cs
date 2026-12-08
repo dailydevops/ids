@@ -98,12 +98,15 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
-    [Arguments("int", "42")]
-    [Arguments("long", "42L")]
-    [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
+    [Arguments("int", "42", 0L)]
+    [Arguments("long", "42L", 0L)]
+    [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")", 0L)]
+    // A string key read into an ID allocates 32 bytes more per key than a raw string key, which the README documents.
+    [Arguments("string", "\"abc\"", 32L)]
     public async Task Json_AllocatesNoMoreThanTheRawValue(
         string backing,
         string value,
+        long extraPerKey,
         CancellationToken cancellationToken
     )
     {
@@ -114,7 +117,7 @@ public class SystemTextJsonConverterTests
 
         // [id write, raw write, id read, raw read, id read of a quoted value, raw read of a quoted value]
         _ = await Assert.That(bytes[0]).IsLessThanOrEqualTo(bytes[1]);
-        _ = await Assert.That(bytes[2]).IsLessThanOrEqualTo(bytes[3]);
+        _ = await Assert.That(bytes[2]).IsLessThanOrEqualTo(bytes[3] + extraPerKey);
         _ = await Assert.That(bytes[4]).IsLessThanOrEqualTo(bytes[5]);
     }
 
