@@ -106,7 +106,7 @@ internal static class ForeignIdFactory
                 .Select(model => new ResolvedDeclaration(
                     model.Declaration,
                     model.Requested & settings.Detected,
-                    EfCoreConventionSourceBuilder.IsValid(model.Declaration),
+                    DeclarationRules.IsValid(model.Declaration),
                     settings.MessagePackShape
                 )),
         ];

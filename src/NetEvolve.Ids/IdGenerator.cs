@@ -68,7 +68,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
                     return new ResolvedDeclaration(
                         declaration,
                         settings.Resolve(declaration),
-                        EfCoreConventionSourceBuilder.IsValid(declaration),
+                        DeclarationRules.IsValid(declaration),
                         settings.MessagePackShape
                     );
                 }

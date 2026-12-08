@@ -151,90 +151,26 @@ internal static class DeclarationDiagnostics
         }
     }
 
-    /// <summary>Reports every diagnostic of the declaration.</summary>
+    /// <summary>Reports every diagnostic of the declaration, as defined by <see cref="DeclarationRules"/>.</summary>
     /// <returns><see langword="true"/> when at least one diagnostic was reported, so no source must be generated.</returns>
     internal static bool Report(SourceProductionContext context, IdDeclaration declaration)
     {
-        var reported = false;
-        var location = ToLocation(declaration.Location);
-
-        void Report(DiagnosticDescriptor descriptor, Location where, params object[] args)
+        var violations = DeclarationRules.Check(declaration);
+        foreach (var violation in violations)
         {
-            context.ReportDiagnostic(Diagnostic.Create(descriptor, where, args));
-            reported = true;
-        }
-
-        if (declaration.Keyword != "struct" || declaration.IsRefLike)
-        {
-            Report(
-                NotPlainStruct,
-                location,
-                declaration.Name,
-                declaration.IsRefLike ? "ref " + declaration.Keyword : declaration.Keyword
-            );
-        }
-        else if (!declaration.IsPartial)
-        {
-            Report(NotPartial, location, declaration.Name);
-        }
-
-        var containingTypes = declaration.ContainingTypes.AsImmutableArray();
-        if (declaration.TypeParameterCount > 0 || containingTypes.Any(static t => t.TypeParameterCount > 0))
-        {
-            Report(GenericType, location, declaration.Name);
-        }
-
-        foreach (var containingType in containingTypes.Where(static t => !t.IsPartial))
-        {
-            Report(ContainingTypeNotPartial, location, declaration.Name, containingType.Name);
-        }
-
-        var narrowest = GetEffectiveAccessibility(declaration);
-        if (narrowest is not (Accessibility.Public or Accessibility.Internal))
-        {
-            Report(NotPublicOrInternal, location, declaration.Name, Describe(narrowest));
-        }
-
-        if (declaration.HasUnsupportedBackingType)
-        {
-            Report(
-                UnsupportedBackingType,
-                ToLocation(declaration.BackingTypeLocation),
-                declaration.BackingType.Replace("global::", string.Empty)
-            );
-        }
-
-        foreach (var duplicate in declaration.DuplicateAttributeLocations.AsImmutableArray())
-        {
-            Report(DuplicateAttribute, ToLocation(duplicate), declaration.Name);
-        }
-
-        return reported;
-    }
-
-    /// <summary>The narrowest accessibility along the declaration and its containing types.</summary>
-    internal static Accessibility GetEffectiveAccessibility(IdDeclaration declaration)
-    {
-        var narrowest = declaration.Accessibility;
-        foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
-        {
-            if (containingType.Accessibility is not (Accessibility.Public or Accessibility.Internal))
+            var location = violation.Site switch
             {
-                narrowest = containingType.Accessibility;
-            }
+                DeclarationRules.Site.BackingType => declaration.BackingTypeLocation,
+                DeclarationRules.Site.Duplicate => declaration.DuplicateAttributeLocations.AsImmutableArray()[
+                    violation.Index
+                ],
+                _ => declaration.Location,
+            };
+            context.ReportDiagnostic(Diagnostic.Create(violation.Descriptor, ToLocation(location), violation.Args));
         }
 
-        return narrowest;
+        return !violations.IsEmpty;
     }
-
-    private static string Describe(Accessibility accessibility) =>
-        accessibility switch
-        {
-            Accessibility.ProtectedOrInternal => "protected internal",
-            Accessibility.ProtectedAndInternal => "private protected",
-            Accessibility.Protected => "protected",
-            _ => "private",
-        };
 
     private static Location ToLocation(SourceLocation location) =>
         Location.Create(location.FilePath, location.Span, location.LineSpan);
