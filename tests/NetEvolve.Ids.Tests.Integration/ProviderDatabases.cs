@@ -9,11 +9,28 @@ internal static class ProviderDatabases
 {
     private static readonly AsyncOnce<string> SqlServerConnection = new(async ct =>
     {
-        var container = new MsSqlBuilder( /* dockerimage */
-            "mcr.microsoft.com/mssql/server:2025-CU11-GDR1-ubuntu-22.04"
-        ).Build();
-        await container.StartAsync(ct);
-        return container.GetConnectionString();
+        string? connection = null;
+        await ContainerStart.StartAsync(
+            async token =>
+            {
+                var container = new MsSqlBuilder( /* dockerimage */
+                    "mcr.microsoft.com/mssql/server:2025-CU11-GDR1-ubuntu-22.04"
+                ).Build();
+                try
+                {
+                    await container.StartAsync(token);
+                    connection = container.GetConnectionString();
+                }
+                catch
+                {
+                    // The container that exited is not needed anymore; its log is in the exception.
+                    await container.DisposeAsync();
+                    throw;
+                }
+            },
+            ct
+        );
+        return connection!;
     });
 
     private static readonly AsyncOnce<string> PostgreSqlConnection = new(async ct =>
