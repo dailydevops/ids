@@ -29,7 +29,7 @@ namespace Shop
                     global::ByteAether.Ulid.Ulid ulid => new OrderId(ulid),
                     byte[] bytes => new OrderId(global::ByteAether.Ulid.Ulid.New(bytes)),
                     string text => new OrderId(global::ByteAether.Ulid.Ulid.Parse(text, CultureInfo.InvariantCulture)),
-                    _ => throw new InvalidCastException("Cannot convert a value of type " + value?.GetType() + " to OrderId."),
+                    _ => throw new InvalidCastException($"Cannot convert a value of type {value?.GetType()} to OrderId."),
                 };
         }
     }

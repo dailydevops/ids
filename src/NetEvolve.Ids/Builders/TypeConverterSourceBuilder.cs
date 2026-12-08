@@ -81,7 +81,7 @@ internal static class TypeConverterSourceBuilder
                     }
                 """;
 
-        var members = converter.Length == 0 ? header + "\n}" : header + "\n" + converter + "\n}";
+        var members = converter.Length == 0 ? $"{header}\n}}" : $"{header}\n{converter}\n}}";
 
         return members;
     }

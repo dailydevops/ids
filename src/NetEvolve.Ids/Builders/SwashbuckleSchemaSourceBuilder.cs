@@ -95,7 +95,7 @@ internal static class SwashbuckleSchemaSourceBuilder
             var (kind, format) = Describe(id.BackingType);
             // A string is nullable on its own, the others get the null type, as their Nullable form does in the raw schema.
             AppendMapping(source, id.TypeName, kind, format, false);
-            AppendMapping(source, id.TypeName + "?", kind, format, id.BackingType != "string");
+            AppendMapping(source, $"{id.TypeName}?", kind, format, id.BackingType != "string");
         }
 
         _ = source.Append(
@@ -118,10 +118,7 @@ internal static class SwashbuckleSchemaSourceBuilder
                 .Select(static id =>
                 {
                     var (kind, format) = Describe(id.BackingType);
-                    return (
-                        id.TypeName,
-                        "static () => " + kind + "(" + (format is null ? "null" : "\"" + format + "\"") + ")"
-                    );
+                    return (id.TypeName, $"static () => {kind}({(format is null ? "null" : $"\"{format}\"")})");
                 })
         );
 
@@ -201,7 +198,7 @@ internal static class SwashbuckleSchemaSourceBuilder
             .Append(">(options, static () => ")
             .Append(kind)
             .Append('(')
-            .Append(format is null ? "null" : "\"" + format + "\"")
+            .Append(format is null ? "null" : $"\"{format}\"")
             .Append(nullable ? ", true" : string.Empty)
             .Append("));\n");
 }

@@ -181,7 +181,7 @@ internal static class JsonSchemaSourceBuilder
             "_schemas",
             "Func<JsonNumberHandling, bool, bool, JsonNode>",
             ids.OrderBy(static i => i.TypeName, StringComparer.Ordinal)
-                .Select(static id => (id.TypeName, "static (handling, isProperty, isNullable) => " + GetSchemaCall(id)))
+                .Select(static id => (id.TypeName, $"static (handling, isProperty, isNullable) => {GetSchemaCall(id)}"))
         );
 
         return source

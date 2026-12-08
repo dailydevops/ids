@@ -136,7 +136,7 @@ internal static class EfCoreConventionSourceBuilder
             source,
             "_converters",
             "Func<ValueConverter>",
-            ordered.Select(static id => (id.Name, "static () => new " + id.ConverterOwner + ".EfCoreValueConverter()"))
+            ordered.Select(static id => (id.Name, $"static () => new {id.ConverterOwner}.EfCoreValueConverter()"))
         );
 
         _ = source.Append(
@@ -202,7 +202,7 @@ internal static class EfCoreConventionSourceBuilder
             "global::System.Type",
             generating.Select(
                 static (id, i) =>
-                    (id.Name, "typeof(IdValueGeneratorFactory" + i.ToString(CultureInfo.InvariantCulture) + ")")
+                    (id.Name, $"typeof(IdValueGeneratorFactory{i.ToString(CultureInfo.InvariantCulture)})")
             )
         );
 

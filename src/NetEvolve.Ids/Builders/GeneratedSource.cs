@@ -172,8 +172,8 @@ internal static class GeneratedSource
     /// </summary>
     internal static string GetTypeHeader(IdDeclaration declaration) =>
         declaration.IsForeign
-            ? "internal static partial class " + GetHolderName(declaration)
-            : GetAccessibility(declaration.Accessibility) + "readonly partial struct " + declaration.Name;
+            ? $"internal static partial class {GetHolderName(declaration)}"
+            : $"{GetAccessibility(declaration.Accessibility)}readonly partial struct {declaration.Name}";
 
     /// <summary>
     /// The type that owns the nested integration type of the ID, to be followed by <c>.Nested</c>: the ID itself, or the holder
@@ -181,7 +181,7 @@ internal static class GeneratedSource
     /// </summary>
     internal static string GetOwnerName(IdDeclaration declaration, Integrations integration) =>
         declaration.IsForeign && !declaration.ReusedIntegrations.HasFlag(integration)
-            ? "global::" + ForeignNamespace + "." + GetHolderName(declaration)
+            ? $"global::{ForeignNamespace}.{GetHolderName(declaration)}"
             : GetTypeName(declaration);
 
     // One class per foreign ID; the dotted path of the ID makes the name unique. An underscore of the path is doubled, so A.B_C and A_B.C stay apart.

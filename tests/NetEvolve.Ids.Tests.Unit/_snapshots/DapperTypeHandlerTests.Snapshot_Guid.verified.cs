@@ -28,7 +28,7 @@ namespace Shop
                     global::System.Guid guid => new OrderId(guid),
                     string text => new OrderId(global::System.Guid.Parse(text)),
                     byte[] bytes => new OrderId(new global::System.Guid(bytes)),
-                    _ => throw new InvalidCastException("Cannot convert a value of type " + value?.GetType() + " to OrderId."),
+                    _ => throw new InvalidCastException($"Cannot convert a value of type {value?.GetType()} to OrderId."),
                 };
         }
     }
