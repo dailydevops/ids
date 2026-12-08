@@ -97,6 +97,9 @@ public partial struct InvoiceId;
 
 `ByteAether.Ulid.Ulid` requires a reference to the `ByteAether.Ulid` package in your project.
 
+The default instance of a `string` ID has no value: `Value` is `null` for it, so check `IsEmpty`. Integrations write `null` for it
+(JSON `null`, MessagePack nil, SQL `NULL`).
+
 ### Your own members
 
 Declare a member in the `partial struct` and the generator does not emit its own version; yours is the one that runs.
