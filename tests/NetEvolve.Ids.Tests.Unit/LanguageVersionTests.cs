@@ -40,6 +40,7 @@ public class LanguageVersionTests
 
     private static Diagnostic[] Compile(string backing, LanguageVersion language, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var options = new CSharpParseOptions(language);
         var probe = GeneratorHarness.CreateCompilation("Consumer", "", MessagePackReferences.Ulid(), cancellationToken);
         var compilation = CSharpCompilation.Create(
