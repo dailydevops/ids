@@ -27,7 +27,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 | Class, record | ❌ | ❌ | ✅ |
 | Backing types | ✅ 11 types | 🟡 4 built in, more by template | ✅ any type |
 | Custom backing types | ❌ | ✅ template | ✅ |
-| Validation | ❌ | 🟡 `string` rejects `null` | ✅ `Validate` method |
+| Validation | 🟡 `string` rejects `null` | 🟡 `string` rejects `null` | ✅ `Validate` method |
 | Normalization | ❌ | ❌ | ✅ |
 | Pre-set instances | ❌ | ❌ | ✅ |
 | Custom code generation | ❌ | ✅ templates | 🟡 options only |
