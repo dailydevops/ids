@@ -54,6 +54,36 @@ public class BenchmarkDocumentationTests
         }
     }
 
+    [Test]
+    public async Task ComparisonPage_ListsEveryComparisonBenchmarkClass_AndIsLinked(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var root = FindRepositoryRoot();
+        var page = Path.Combine(root, "docs", "comparison.md");
+        _ = await Assert.That(File.Exists(page)).IsTrue();
+        var text = await File.ReadAllTextAsync(page, cancellationToken);
+
+        var classes = Directory
+            .GetFiles(Path.Combine(root, "benchmarks", "NetEvolve.Ids.Benchmarks"), "Comparison*Benchmarks.cs")
+            .Select(Path.GetFileNameWithoutExtension)
+            .ToArray();
+
+        _ = await Assert.That(classes).IsNotEmpty();
+        foreach (var name in classes)
+        {
+            _ = await Assert.That(text).Contains(name!);
+        }
+
+        // One block holds all measured tables, so it can be refreshed as a whole.
+        _ = await Assert.That(text).Contains("<!-- benchmarks:start -->");
+        _ = await Assert.That(text).Contains("<!-- benchmarks:end -->");
+        foreach (var linking in new[] { "README.md", Path.Combine("docs", "benchmarks.md") })
+        {
+            var linkingText = await File.ReadAllTextAsync(Path.Combine(root, linking), cancellationToken);
+            _ = await Assert.That(linkingText).Contains("comparison.md");
+        }
+    }
+
     internal static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
