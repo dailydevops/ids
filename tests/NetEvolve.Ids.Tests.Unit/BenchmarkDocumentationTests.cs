@@ -27,6 +27,7 @@ public class BenchmarkDocumentationTests
 
     [Test]
     [Arguments("GeneratorBenchmarks")]
+    [Arguments("ForeignGeneratorBenchmarks")]
     [Arguments("BuildCostBenchmarks")]
     public async Task EveryBenchmarkMethod_OfGeneratorClasses_IsListedInBenchmarkPage(
         string className,
