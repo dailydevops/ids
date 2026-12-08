@@ -23,6 +23,11 @@ internal static class EfCoreSourceBuilder
                     {
                         public EfCoreValueConverter()
                             : base(id => ({{type}})id, value => ({{name}})value) { }
+
+                        // EF Core caches type mappings and comparers by converter equality, so one instance per type shares them across properties.
+                        public override bool Equals(object? obj) => obj is EfCoreValueConverter;
+
+                        public override int GetHashCode() => typeof(EfCoreValueConverter).GetHashCode();
                     }
                 }
                 """;
@@ -41,6 +46,11 @@ internal static class EfCoreSourceBuilder
             {
                 public EfCoreValueConverter()
                     : base(id => ((global::ByteAether.Ulid.Ulid)id).ToByteArray(), value => FromBytes(value)) { }
+
+                // EF Core caches type mappings and comparers by converter equality, so one instance per type shares them across properties.
+                public override bool Equals(object? obj) => obj is EfCoreValueConverter;
+
+                public override int GetHashCode() => typeof(EfCoreValueConverter).GetHashCode();
 
                 private static {{name}} FromBytes(byte[] value) => new {{name}}(global::ByteAether.Ulid.Ulid.New(value));
             }

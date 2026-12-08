@@ -12,6 +12,11 @@ namespace Shop
         {
             public EfCoreValueConverter()
                 : base(id => (int)id, value => (OrderId)value) { }
+
+            // EF Core caches type mappings and comparers by converter equality, so one instance per type shares them across properties.
+            public override bool Equals(object? obj) => obj is EfCoreValueConverter;
+
+            public override int GetHashCode() => typeof(EfCoreValueConverter).GetHashCode();
         }
     }
 }
