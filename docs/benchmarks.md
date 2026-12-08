@@ -118,6 +118,11 @@ EF Core query by key (SQLite in-memory).
 | UlidRaw   | 34.08 μs | 0.417 μs | 0.390 μs |  1.00 |    0.02 | 3.8452 |   7.92 KB |        1.00 |
 | UlidId    | 33.69 μs | 0.152 μs | 0.135 μs |  0.99 |    0.01 | 3.8452 |   7.93 KB |        1.00 |
 
+### EfCoreStartupBenchmarks
+
+A fresh EF Core model with 200 ID properties (20 property bag entity types with 10 IDs each, covering all five backing types), one insert and one query per entity type, on SQLite in memory. A new internal service provider per invocation, so the model and the type mappings are built from scratch.
+Figures: see the pull request that added it.
+
 ### EfCoreChangeDetectionBenchmarks
 
 EF Core `DetectChanges()` over 1000 tracked entities (SQLite in-memory). The `StringId` row allocates 48 bytes per entity more than

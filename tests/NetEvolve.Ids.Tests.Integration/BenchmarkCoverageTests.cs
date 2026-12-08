@@ -114,4 +114,32 @@ public class BenchmarkCoverageTests
         _ = await Assert.That(id).IsNotNull();
         _ = await Assert.That(raw!.Baseline).IsTrue();
     }
+
+    [Test]
+    public async Task EfCoreStartup_BuildsAModelWithAtLeast200IdProperties(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Assembly.Load("NetEvolve.Ids.Benchmarks");
+        var type = assembly.GetType("NetEvolve.Ids.Benchmarks.EfCoreStartupBenchmarks");
+        var context = assembly.GetType("NetEvolve.Ids.Benchmarks.StartupContext");
+
+        _ = await Assert.That(type).IsNotNull();
+        _ = await Assert.That(context).IsNotNull();
+        var benchmark = type!
+            .GetMethods()
+            .Where(m => m.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>() is not null);
+        var entityTypes = (int)
+            context!.GetField("EntityTypes", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
+        var properties = (int)
+            context
+                .GetField("PropertiesPerEntityType", BindingFlags.NonPublic | BindingFlags.Static)!
+                .GetRawConstantValue()!;
+
+        _ = await Assert.That(benchmark).HasSingleItem();
+        _ = await Assert.That(entityTypes * properties).IsGreaterThanOrEqualTo(200);
+        // One row is found per entity type, so the benchmark measures a working insert and query.
+        _ = await Assert
+            .That(new NetEvolve.Ids.Benchmarks.EfCoreStartupBenchmarks().ModelInsertAndQuery())
+            .IsEqualTo(entityTypes);
+    }
 }
