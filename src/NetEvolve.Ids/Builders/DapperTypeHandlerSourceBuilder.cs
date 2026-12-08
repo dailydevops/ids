@@ -54,9 +54,9 @@ internal static class DapperTypeHandlerSourceBuilder
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         var (dbType, assign, parse) = Describe(name, type);
         var fail =
-            $"_ => throw new InvalidCastException(\"Cannot convert a value of type \" + value?.GetType() + \" to {label}.\"),";
+            $"_ => throw new InvalidCastException($\"Cannot convert a value of type {{value?.GetType()}} to {label}.\"),";
 
-        var cases = parse.Length == 0 ? string.Empty : parse + "\n                ";
+        var cases = parse.Length == 0 ? string.Empty : $"{parse}\n                ";
         var body = type switch
         {
             _ when IntegerTypes.TryGetValue(type, out var integer) =>
@@ -102,17 +102,21 @@ internal static class DapperTypeHandlerSourceBuilder
             "global::System.Guid" => (
                 "Guid",
                 "value.Value",
-                $"{type} guid => new {name}(guid),\n"
-                    + $"                string text => new {name}({type}.Parse(text)),\n"
-                    + $"                byte[] bytes => new {name}(new {type}(bytes)),"
+                $"""
+                {type} guid => new {name}(guid),
+                                string text => new {name}({type}.Parse(text)),
+                                byte[] bytes => new {name}(new {type}(bytes)),
+                """
             ),
             // The 16 bytes are big-endian and start with the timestamp, as in the Entity Framework Core converter.
             _ => (
                 "Binary",
                 "value.Value.ToByteArray()",
-                $"{type} ulid => new {name}(ulid),\n"
-                    + $"                byte[] bytes => new {name}({type}.New(bytes)),\n"
-                    + $"                string text => new {name}({type}.Parse(text, {Culture})),"
+                $"""
+                {type} ulid => new {name}(ulid),
+                                byte[] bytes => new {name}({type}.New(bytes)),
+                                string text => new {name}({type}.Parse(text, {Culture})),
+                """
             ),
         };
     }

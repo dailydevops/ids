@@ -39,7 +39,7 @@ internal static class IdSourceBuilder
         return GeneratedSource.Wrap(declaration, _usings, length, (source, prefix) =>
         {
             GeneratedSource.AppendIndented(source, prefix, header);
-            var memberPrefix = prefix + "    ";
+            var memberPrefix = $"{prefix}    ";
             for (var i = 0; i < members.Count; i++)
             {
                 if (i > 0)
@@ -103,8 +103,8 @@ internal static class IdSourceBuilder
         {
             while (true)
             {
-                var plain = "M:" + helperName + "(";
-                var generic = "M:" + helperName + "`";
+                var plain = $"M:{helperName}(";
+                var generic = $"M:{helperName}`";
                 if (
                     !declared.Any(key =>
                         key.StartsWith(plain, StringComparison.Ordinal)
@@ -391,29 +391,28 @@ internal static class IdSourceBuilder
                     }
                     """
                 : type == "global::System.Guid"
-                    ? "#if NET10_0_OR_GREATER\n"
-                        + TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text")
-                        + $$"""
-
-                        #else
-                        public static bool TryParse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider, out {{name}} result)
+                    ? $$"""
+                    #if NET10_0_OR_GREATER
+                    {{TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text")}}
+                    #else
+                    public static bool TryParse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider, out {{name}} result)
+                    {
+                        Span<char> chars = stackalloc char[256];
+                        if (
+                            utf8Text.Length <= chars.Length
+                            && Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == OperationStatus.Done
+                            && global::System.Guid.TryParse(chars.Slice(0, written), provider, out var value)
+                        )
                         {
-                            Span<char> chars = stackalloc char[256];
-                            if (
-                                utf8Text.Length <= chars.Length
-                                && Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == OperationStatus.Done
-                                && global::System.Guid.TryParse(chars.Slice(0, written), provider, out var value)
-                            )
-                            {
-                                result = new {{name}}(value);
-                                return true;
-                            }
-
-                            result = default;
-                            return false;
+                            result = new {{name}}(value);
+                            return true;
                         }
-                        #endif
-                        """
+
+                        result = default;
+                        return false;
+                    }
+                    #endif
+                    """
                 : TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text")
         );
 
@@ -445,7 +444,7 @@ internal static class IdSourceBuilder
             $"public static bool operator >=({name} left, {name} right) => {lhs} >= {rhs};"
         );
         _ = Add(
-            Key("op_Explicit", type) + ":@self",
+            $"{Key("op_Explicit", type)}:@self",
             $"public static explicit operator {name}({type} value) => new {name}(value);"
         );
         _ = Add($"M:op_Explicit(@self):{type}", $"public static explicit operator {type}({name} id) => id._value;");

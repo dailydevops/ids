@@ -98,7 +98,7 @@ internal static class OrleansCodecSourceBuilder
             {
             """;
         var members = string.Join("\n\n", new[] { codec, copier }.Where(static m => m.Length > 0));
-        return members.Length == 0 ? header + "\n}" : header + "\n" + members + "\n}";
+        return members.Length == 0 ? $"{header}\n}}" : $"{header}\n{members}\n}}";
     }
 
     private static readonly string _manifestHeader = GeneratedSource.CreateFixedHeader(

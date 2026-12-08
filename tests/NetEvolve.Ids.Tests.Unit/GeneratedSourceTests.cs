@@ -1,6 +1,8 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using NetEvolve.Ids.Builders;
@@ -17,6 +19,23 @@ public class GeneratedSourceTests
     [Arguments(Accessibility.NotApplicable, "")]
     public async Task GetAccessibility_ReturnsKeyword(Accessibility accessibility, string expected) =>
         _ = await Assert.That(GeneratedSource.GetAccessibility(accessibility)).IsEqualTo(expected);
+
+    [Test]
+    public async Task Snapshots_UseInterpolationNotStringConcatenation(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var concat = new Regex(@"""\s*\+|\+\s*\$?""");
+        var files = Directory.GetFiles(SnapshotDirectory(), "*.verified.cs");
+        _ = await Assert.That(files).IsNotEmpty();
+
+        foreach (var file in files)
+        {
+            _ = await Assert.That(concat.IsMatch(await File.ReadAllTextAsync(file, cancellationToken))).IsFalse();
+        }
+    }
+
+    private static string SnapshotDirectory([CallerFilePath] string path = "") =>
+        Path.Combine(Path.GetDirectoryName(path)!, "_snapshots");
 
     [Test]
     public async Task Header_KeepsAnnotationsAndSkipsFlowAnalysis() =>

@@ -54,7 +54,7 @@ internal static class DeclarationRules
                 Site.Identifier,
                 0,
                 declaration.Name,
-                declaration.IsRefLike ? "ref " + declaration.Keyword : declaration.Keyword
+                declaration.IsRefLike ? $"ref {declaration.Keyword}" : declaration.Keyword
             );
         }
         else if (!declaration.IsPartial)

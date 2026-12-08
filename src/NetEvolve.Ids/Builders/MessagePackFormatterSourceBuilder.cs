@@ -144,7 +144,7 @@ internal static class MessagePackFormatterSourceBuilder
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
         if (declaration.DeclaredMembers.AsImmutableArray().Contains("N:MessagePackFormatter"))
         {
-            return header + "\n}";
+            return $"{header}\n}}";
         }
 
         // allows ref struct only where the library has it: the generated formatter has to satisfy the constraint of the interface.
@@ -264,7 +264,7 @@ internal static class MessagePackFormatterSourceBuilder
                     }
                 """;
 
-        return formatter.Length == 0 ? header + "\n}" : header + "\n" + formatter + "\n}";
+        return formatter.Length == 0 ? $"{header}\n}}" : $"{header}\n{formatter}\n}}";
     }
 
     private static string Indent(string text, string prefix)
