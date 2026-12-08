@@ -1,113 +1,154 @@
 # Comparison with StronglyTypedId and Vogen
 
-This page compares NetEvolve.Ids with two other source generators that remove primitive obsession in .NET: [StronglyTypedId](https://github.com/andrewlock/StronglyTypedId) (Andrew Lock) and [Vogen](https://github.com/SteveDunn/Vogen) (Steve Dunn). It has two parts: a [feature comparison](#feature-comparison) and [measured benchmarks](#benchmarks) against the raw value.
+[StronglyTypedId](https://github.com/andrewlock/StronglyTypedId) (Andrew Lock), [Vogen](https://github.com/SteveDunn/Vogen) (Steve Dunn) and NetEvolve.Ids are source generators that remove primitive obsession in .NET. Read on 2026-12-08.
 
-## Versions compared
+## Summary
 
-Read on 2026-12-08.
+- **NetEvolve.Ids**: IDs as structs with 11 backing types and integrations that are detected from the project references.
+- **StronglyTypedId**: IDs as structs with user-defined templates for custom code and custom backing types, for any target framework.
+- **Vogen**: general value objects (struct, class, record) with validation, normalization, pre-set instances and any wrapped type.
 
-| Library | Version | Released | Source of the statements |
-|---------|---------|----------|--------------------------|
-| NetEvolve.Ids | 0.41.0 (NuGet); the code and READMEs of this repository at commit `073ca01` | 2026-12-07 | [README](../README.md), [package README](../src/NetEvolve.Ids/README.md) and the code in this repository |
-| StronglyTypedId | 1.0.0-beta08 | 2024-04-25 | [README at tag `v1.0.0-beta08`](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md), the generator source at that tag and the contents of the [NuGet package](https://www.nuget.org/packages/StronglyTypedId/1.0.0-beta08) |
-| Vogen | 8.0.7 | 2026-07-21 | [documentation at tag `8.0.7`](https://github.com/SteveDunn/Vogen/tree/8.0.7/docs/site/Writerside/topics), the generator source at that tag and the contents of the [NuGet package](https://www.nuget.org/packages/Vogen/8.0.7) |
-
-Two things to know about the versions:
-
-- StronglyTypedId has no stable release of the current design. Its stable versions on NuGet are 0.1.2 (2019) to 0.2.1 (2020), which predate the template system and the incremental generator; every version since 1.0.0-beta01 (2021) is a pre-release, and 1.0.0-beta08 is the newest. This page compares 1.0.0-beta08, the version its README tells you to install, and does not describe 0.x.
-- Vogen has a 9.0.0 pre-release (beta.2, 2026-07-21); this page compares the stable 8.0.7.
-
-The community templates (`StronglyTypedId.Templates` 1.0.0-beta08) are part of the StronglyTypedId column wherever a cell says "template".
-
-## Scope
-
-NetEvolve.Ids and StronglyTypedId generate IDs: a struct around one raw value that identifies an entity. Vogen is a general value object generator. An ID is one use of it, but the same attribute also creates a validated `Age`, a normalized `Postcode` or a wrapper around a `decimal` or a `DateTime`, as a struct, a class or a record. That is why Vogen has features the two ID generators do not have (validation, normalization, pre-set instances, a broad choice of wrapped types), and why some of its defaults differ: a Vogen type is by default constructed through `From`, validated and checked for initialization, which an ID generator does not need. The benchmarks below show the cost of those defaults where it is measurable.
+| Library | Version | Released | Note |
+|---------|---------|----------|------|
+| NetEvolve.Ids | 0.41.0 | 2026-12-07 | code and READMEs of this repository at commit `cd14174` |
+| StronglyTypedId | 1.0.0-beta08 | 2024-04-25 | the version its README installs; latest stable is 0.2.1 from 2020 |
+| Vogen | 8.0.7 | 2026-07-21 | latest stable; newest pre-release is 9.0.0-beta.1 |
 
 ## Feature comparison
 
-A cell with "not verified" means the statement could not be confirmed in the documentation or the source of the version above, which is not the same as "not supported". Links point to the source of a non-obvious claim.
+Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not verified" = not confirmed in the documentation or source of the version above (not the same as "not supported"). The community templates (`StronglyTypedId.Templates` 1.0.0-beta08) count as StronglyTypedId wherever a cell says "template". Sources are listed [at the end](#sources).
 
-| | NetEvolve.Ids 0.41.0 | StronglyTypedId 1.0.0-beta08 | Vogen 8.0.7 |
+### Basics
+
+| Feature | NetEvolve.Ids | StronglyTypedId | Vogen |
 |---|---|---|---|
-| **Declaration** | `[Id<int>] public partial struct OrderId;` | `[StronglyTypedId(Template.Int)] public partial struct OrderId { }` ([README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#using-different-types-as-a-backing-fields)) | `[ValueObject<int>] public partial struct OrderId;` ([README](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/nuget-readme.md)) |
-| **Kind of type** | plain `partial struct` only; a class, record, record struct or ref struct is reported ([NEID0002](rules/usage/neid0002.md)) | `partial struct` ([README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#usage)) | struct, class, record struct and record class ([records](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Records.md)) |
-| **Backing types** | `string`, `byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `Guid`, `ByteAether.Ulid.Ulid`; no custom backing types ([NEID0010](rules/usage/neid0010.md)) | built in: `Guid`, `int`, `long`, `string` ([README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#using-different-types-as-a-backing-fields)); the community templates add a nullable string and MassTransit `NewId`; any other type with a custom template ([templates](https://github.com/andrewlock/StronglyTypedId/tree/v1.0.0-beta08/src/StronglyTypedIds.Templates)) | any type except collections; conversions exist for `string`, `int`, `long`, `short`, `byte`, `float`, `double`, `decimal`, `DateTime`, `DateOnly`, `TimeOnly`, `DateTimeOffset`, `Guid`, `bool`, other types get generic conversions ([FAQ](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/FAQ.md#what-primitive-types-are-supported)) |
-| **Creation** | constructor; `New()` for `Guid` (`Guid.CreateVersion7()`) and `Ulid` | constructor; `New()` for `Guid` is `Guid.NewGuid()` ([template](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/src/StronglyTypedIds/EmbeddedSources.Guid.cs)) | `From` and `TryFrom`; `new` and `default` are reported as errors ([VOG009, VOG010](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Analyzer-Rules.md)); `FromNewGuid()` for `Guid` is opt-in (`Customizations.AddFactoryMethodForGuids`, [FAQ](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/FAQ.md#can-i-have-a-factory-method-for-value-objects-that-wrap-guids)), its algorithm is not verified; a custom factory is shown in [Working with IDs](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/Working-with-IDs.md) |
-| **Generated members** | `Value`, `Empty`, `IsEmpty`, equality and comparison with operators, `ToString`, `IFormattable`, `ISpanFormattable`, `IUtf8SpanFormattable`, `IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanParsable<T>`, explicit conversions ([package README](../src/NetEvolve.Ids/README.md#generated-members)) | `Value`, `Empty`, equality and comparison with operators, `ToString`, `IComparable<T>`, `IEquatable<T>`, `IFormattable`, `ISpanFormattable`, `IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanFormattable`, `IUtf8SpanParsable<T>`; no conversion operators in the generated source ([README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#usage)) | `Value`, `IsInitialized()`, `From`/`TryFrom`, equality (also with the primitive) and comparison, explicit casts, `IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanParsable<T>`, `IFormattable`, `ISpanFormattable`, `IUtf8SpanFormattable`, `IConvertible`, debugger attributes; more on request such as numeric interfaces and static abstracts ([configuration](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Configuration.md); generated source of 8.0.7 for an `int`) |
-| **Validation** | none; an ID is any value of its backing type | none; the `string` template rejects `null` | `Validate` method per type, custom exception type, `TryFrom` returns the error ([tutorial](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/tutorials/ValidationTutorial.md)) |
-| **Normalization, pre-set instances** | none | none | `NormalizeInput` method ([how-to](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/how-to/NormalizationHowTo.md)); pre-set instances ([tutorial](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/tutorials/Specifying-pre-set-values.md)) |
-| **Custom code generation** | none | custom templates (`*.typedid` files, several per ID, a defaults attribute per assembly, a code fix that creates a missing template) ([README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#using-custom-templates)) | none as templates; behaviour is tuned with attribute parameters and `VogenDefaults` ([configuration](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Configuration.md)) |
-| **Default value (`default`)** | allowed; `Empty` and `IsEmpty` exist; creating one without a value is reported ([NEID0006](rules/usage/neid0006.md)) | allowed | an uninitialized instance exists, accessing `Value` throws; analyzer errors for `default` and `new` (VOG009, VOG010) |
-| **System.Text.Json** | automatic when referenced; converter attached to the ID, registration and JSON schema helpers | in every built-in template ([README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#usage)) | in the default conversions ([integration](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Integration.md)) |
-| **TypeConverter** | opt-in (`[IdSupportTypeConverter]`) | in every built-in template | in the default conversions |
-| **Entity Framework Core** | automatic when referenced; one convention call registers every ID | template `int-efcore`, `guid-efcore`, `long-efcore`, `string-efcore` (`StronglyTypedId.Templates`), registered per property | `Conversions.EfCoreValueConverter`, registered per property or with a generated convention for marker classes ([EF Core](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/EfCoreIntegrationHowTo.md)) |
-| **Newtonsoft.Json** | opt-in (`[IdSupportNewtonsoftJson]`) | templates `*-newtonsoftjson` | `Conversions.NewtonsoftJson` |
-| **Dapper** | automatic when referenced | templates `*-dapper` | `Conversions.DapperTypeHandler` |
-| **MessagePack** | automatic when referenced | no template in the community package | `Conversions.MessagePack` |
-| **Orleans** | automatic when referenced | no template in the community package | `Conversions.Orleans` (.NET 8 and C# 12) |
-| **Serilog** | automatic when referenced, one registration call | no template in the community package | no generated code; the documentation shows a hand-written destructuring policy ([tutorial](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/tutorials/Working-with-logging-frameworks.md)) |
-| **OpenAPI, Swashbuckle, NSwag** | Microsoft.AspNetCore.OpenApi, Swashbuckle (10 or later) and NSwag, automatic when referenced | no template in the community package | Swashbuckle: generated `MapType` extension or schema filter, on request ([Swagger](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/how-to/Use-in-Swagger.md)); Microsoft.AspNetCore.OpenApi: an `OpenApiSchemaCustomizations.GenerateOpenApiMappingExtensionMethod` option exists in the source ([enum](https://github.com/SteveDunn/Vogen/blob/8.0.7/src/Vogen.SharedTypes/OpenApiSchemaCustomizations.cs)), its behaviour is not verified; NSwag: not verified |
-| **Other serializers and mappers** | FastEndpoints, Marten and Refit work with an ID ([package README](../src/NetEvolve.Ids/README.md)) | not verified | BSON (MongoDB), LinqToDB, ServiceStack.Text, `IXmlSerializable`, protobuf-net by documentation ([integration](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Integration.md)). NetEvolve.Ids has no MongoDB integration. |
-| **How integrations are chosen** | detected from the references of the project, opt out with `[assembly: IdAutoGeneration(false)]`; TypeConverter and Newtonsoft.Json on request | by the templates named on the ID or in the assembly defaults; nothing is detected | by the `conversions` parameter, the default is TypeConverter and System.Text.Json; nothing is detected |
-| **IDs declared in another project** | `[assembly: IdSupportEntityFramework<T>]` and siblings generate the integration in the consuming project, not for TypeConverter or Newtonsoft.Json ([package README](../src/NetEvolve.Ids/README.md#ids-declared-in-a-referenced-project)) | the converters are nested in the ID, so they are generated by the project that declares it, which must reference the library; no way to request them from another project found | marker classes with `[EfCoreConverter<T>]`, `[BsonSerializer<T>]` and `[MessagePack<T>]` generate those three in another project ([integration](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Integration.md#conversion-code-in-a-different-project)); the other conversions are generated by the declaring project |
-| **Analyzers and diagnostics** | NEID0001 to NEID0012: declaration mistakes, redundant or unreferenced integrations, backing type, an ID created inside an EF Core query ([rules](rules/usage)) | four diagnostics (STRONGID001 to STRONGID004: not partial, unknown template, invalid template name, multiple defaults attributes) and a code fix for a missing template ([diagnostics](https://github.com/andrewlock/StronglyTypedId/tree/v1.0.0-beta08/src/StronglyTypedIds/Diagnostics)) | 35 rules, VOG001 to VOG037: declaration mistakes, `new`, `default` and reflection creation, validation and normalization methods, conversions, an EF Core query that compares with a primitive; code fixers ([rules](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Analyzer-Rules.md)) |
-| **NativeAOT and trimming** | published as NativeAOT in this repository's tests for System.Text.Json (with a `JsonSerializerContext`) and MessagePack; Orleans was not verified, and Newtonsoft.Json, Dapper and Swashbuckle are not AOT compatible ([package README](../src/NetEvolve.Ids/README.md#newtonsoftjson)); the other integrations are not covered by an AOT test | not verified (not mentioned in the README) | documented: the System.Text.Json converters have a source-generated factory and the Swashbuckle extension method avoids reflection ([conversion mechanisms](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/how-to/conversion-mechanisms.md)); not tested here |
-| **Minimum .NET** | SDK 10 (Roslyn 5.0 or higher); consuming projects target .NET 8 or later, C# 11 or later; `New()` for `Guid` needs .NET 9 ([requirements](../src/NetEvolve.Ids/README.md#requirements)) | SDK 7 or later; any target framework, the generated code uses conditional compilation per target ([README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#requirements)) | generator targets .NET Standard 2.0 with builds for Roslyn 4.4 to 4.12 in the package; generated code compatible with C# 6 and later, some features need C# 12; the minimum SDK is not verified ([FAQ](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/FAQ.md#what-versions-of-net-are-supported)) |
-| **Package layout and run-time dependency** | one analyzer package with a Roslyn 5.0 and a Roslyn 5.6 build; no run-time dependency, the marker attributes are generated into the project | one analyzer package; the marker attributes are in `StronglyTypedIds.Attributes.dll`, marked `[Conditional]`, so the runtime assembly can be excluded (`ExcludeAssets="runtime"`); an optional second package holds the templates ([README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#installing)) | one package with `Vogen.dll` (not needed at run time) and `Vogen.SharedTypes.dll` (about 18 KB, needed at run time for `ValueObjectValidationException` and `ValueObjectOrError`); excluding the runtime assets fails at run time ([installation](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/tutorials/Installation.md)) |
-| **Size of the ID** | the size of the backing value, verified by a test | the size of the backing value (one field) | larger by default: a field `_isInitialized` is added; compile with `VOGEN_NO_VALIDATION` to remove it ([FAQ](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/FAQ.md#are-value-objects-any-bigger-than-the-primitives-that-they-wrap)) |
-| **License** | MIT | MIT | Apache-2.0 |
+| Declaration | `[Id<int>]` | `[StronglyTypedId(Template.Int)]` | `[ValueObject<int>]` |
+| Struct | ✅ | ✅ | ✅ |
+| Class, record | ❌ | ❌ | ✅ |
+| Backing types | ✅ 11 types | 🟡 4 built in, more by template | ✅ any type |
+| Custom backing types | ❌ | ✅ template | ✅ |
+| Validation | ❌ | 🟡 `string` rejects `null` | ✅ `Validate` method |
+| Normalization | ❌ | ❌ | ✅ |
+| Pre-set instances | ❌ | ❌ | ✅ |
+| Custom code generation | ❌ | ✅ templates | 🟡 options only |
+| `default` value | ✅ allowed, `Empty` | ✅ allowed | 🟡 analyzer error, `Value` throws |
+| Size of the ID | backing value | backing value | 🟡 + `_isInitialized` field by default |
+| License | MIT | MIT | Apache-2.0 |
 
-### Where another library offers more
+### Generated members
 
-- **Vogen** is the only one of the three with validation, normalization, pre-set instances, a choice between struct, class and record and any wrapped type, and it has the widest list of serializer and mapper integrations (BSON/MongoDB, LinqToDB, ServiceStack.Text, XML). Its analyzer set is the largest (35 rules).
-- **StronglyTypedId** is the only one with user-defined templates: an ID can contain any code and any integration, and the templates are plain C# files. NetEvolve.Ids has no such extension point and no custom backing types.
-- **NetEvolve.Ids** detects the integrations from the references of the project, where the other two need them named per ID or per assembly. Among the three it is the one with a generated Serilog destructuring, a generated NSwag mapping (for Vogen not verified) and a `Ulid` backing type whose EF Core mapping keeps the chronological order. For IDs of a referenced project it generates EF Core, System.Text.Json, OpenAPI, NSwag, Swashbuckle, Dapper, MessagePack, Orleans and Serilog in the consuming project, where Vogen's documentation lists EF Core, BSON and MessagePack.
+| Feature | NetEvolve.Ids | StronglyTypedId | Vogen |
+|---|---|---|---|
+| `Value`, equality, comparison, operators | ✅ | ✅ | ✅ |
+| `Empty` | ✅ | ✅ | ❌ |
+| `IsEmpty` | ✅ | ❌ | ❌ |
+| `IFormattable`, `ISpanFormattable`, `IUtf8SpanFormattable` | ✅ | ✅ | ✅ |
+| `IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanParsable<T>` | ✅ | ✅ | ✅ |
+| `IConvertible` | ❌ | ❌ | ✅ |
+| Explicit conversions to and from the raw value | ✅ | ❌ | ✅ |
+| `New()` for `Guid` | ✅ `CreateVersion7()` | ✅ `NewGuid()` | 🟡 opt-in `FromNewGuid()` |
+| `New()` for `Ulid` | ✅ | ❌ | ❌ |
 
-### Limits of NetEvolve.Ids
+### Integrations
 
-- The consuming project needs .NET SDK 10, targets .NET 8 or later and uses C# 11 or later. StronglyTypedId (SDK 7) and Vogen (generated code compatible with C# 6) support older projects.
-- Custom backing types are not supported ([NEID0010](rules/usage/neid0010.md)); only the 11 listed backing types, and nothing like Vogen's `decimal`, `DateTime` or `bool`.
-- IDs are structs; there are no classes or records.
-- No validation or normalization of the value.
-- No MongoDB, LinqToDB, ServiceStack.Text or XML integration.
-- TypeConverter and Newtonsoft.Json cannot be requested for an ID of another project.
-- The Newtonsoft.Json, Dapper and Swashbuckle integrations are not AOT compatible.
-- No extension point for your own generated code.
+| Integration | NetEvolve.Ids | StronglyTypedId | Vogen |
+|---|---|---|---|
+| System.Text.Json | ✅ detected | ✅ built-in templates | ✅ default |
+| TypeConverter | ✅ opt-in | ✅ built-in templates | ✅ default |
+| Entity Framework Core | ✅ one convention | ✅ template, per property | ✅ per property or convention |
+| Newtonsoft.Json | ✅ opt-in | ✅ template | ✅ |
+| Dapper | ✅ detected | ✅ template | ✅ |
+| MessagePack | ✅ detected, 2, 3 and 4 | ❌ no template | ✅ |
+| Orleans | ✅ detected | ❌ no template | ✅ .NET 8, C# 12 |
+| Serilog | ✅ detected | ❌ no template | 🟡 hand-written policy |
+| Microsoft.AspNetCore.OpenApi | ✅ detected | ❌ no template | not verified |
+| Swashbuckle | ✅ detected | ❌ no template | ✅ on request |
+| NSwag | ✅ detected | ❌ no template | not verified |
+| FastEndpoints, Marten, Refit | ✅ | not verified | not verified |
+| MongoDB BSON, LinqToDB, ServiceStack.Text, XML | ❌ | not verified | ✅ |
+| Integrations detected from references | ✅ | ❌ | ❌ |
+| IDs declared in another project | 🟡 all but TypeConverter, Newtonsoft.Json | ❌ none found | 🟡 EF Core, BSON, MessagePack |
+
+### Tooling and platform
+
+| Feature | NetEvolve.Ids | StronglyTypedId | Vogen |
+|---|---|---|---|
+| Analyzer rules | 12 | 4 | 35 |
+| Code fixes | ❌ | ✅ | ✅ |
+| Consuming project | .NET 8+, C# 11+ | any target | any target, C# 6+ |
+| Minimum SDK | .NET SDK 10 | .NET SDK 7 | not verified |
+| Roslyn builds in the package | 5.0, 5.6 | not verified | 4.4 to 4.12 |
+| Run-time assembly | none | optional, can be excluded | `Vogen.SharedTypes.dll`, 18 KB |
+| NativeAOT | 🟡 tested: System.Text.Json, MessagePack | not verified | 🟡 documented, not tested here |
+
+## When to choose which
+
+- **NetEvolve.Ids**: IDs of the supported backing types in .NET 8+ projects that use several integrations, picked up from the references.
+- **StronglyTypedId**: IDs that need custom generated code or custom backing types, or projects older than .NET 8.
+- **Vogen**: value objects with validation or normalization, class or record types, or wrapped types other than IDs.
 
 ## Benchmarks
 
-The benchmarks live in `benchmarks/NetEvolve.Ids.Benchmarks`, in the classes with the prefix `Comparison`, and follow the array pattern of the other benchmark classes of that project (`OperationsPerInvoke`, so the JIT cannot fold the operands). They are listed in [benchmarks.md](benchmarks.md#comparison-with-stronglytypedid-and-vogen). The loops are generic helpers (`ComparisonWorkloads`) that are inlined into every benchmark method, so each library runs the same code against its own type. The raw value is the baseline of every group; `Ratio` is the ID divided by the raw value, and it is the figure to read. A row marked with a dagger has a standard deviation above 10 % of its mean: do not read it as a difference.
+Each library is declared as its documentation recommends: `[Id<T>]`; `[StronglyTypedId(Template.Int)]` with the `int-efcore`, `guid-efcore` and `string-efcore` templates for EF Core; `[ValueObject<T>(conversions: Conversions.Default | Conversions.EfCoreValueConverter)]` created with `From`. "Vogen without validation" is the same declaration compiled with the documented switch `VOGEN_NO_VALIDATION`, which removes the initialization check Vogen includes by default; it lives in `benchmarks/NetEvolve.Ids.Benchmarks.VogenNoValidation`. Types are `int`, `System.Guid` and `string` where the operation applies. The classes are the `Comparison*` classes of `benchmarks/NetEvolve.Ids.Benchmarks`, listed in [benchmarks.md](benchmarks.md#comparison-with-stronglytypedid-and-vogen).
 
-### What is compared
+<!-- benchmarks:start -->
 
-Types: `int`, `System.Guid` and `string` for every operation they apply to. `long` is left out (it has the shape of `int`), and so is `Ulid`: StronglyTypedId has no such backing type. A string has nothing to format or parse, so it has no row in the format and parse classes.
+### Ratio to the raw value
 
-Rows per group:
+Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not times across tables.
 
-| Row | What it is |
-|-----|------------|
-| `Raw` | the raw value, the baseline |
-| `Ids` | NetEvolve.Ids, `[Id<T>]` |
-| `StronglyTyped` | StronglyTypedId, `[StronglyTypedId(Template.Int)]`, `Template.Guid` and `Template.String`, with the community templates `int-efcore`, `guid-efcore` and `string-efcore` for the EF Core converter, as its [README](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md#community-templates-package-stronglytypedidtemplates) shows. The built-in templates already contain the TypeConverter and the System.Text.Json converter. |
-| `Vogen` | Vogen, `[ValueObject<T>(conversions: Conversions.Default \| Conversions.EfCoreValueConverter)]`, that is the default conversions (TypeConverter and System.Text.Json) and the EF Core converter, created with `From`. This is the default configuration: every `Value` access and every `Equals` checks that the instance is initialized (`_isInitialized`). |
-| `VogenNoValidation` | the same Vogen declaration compiled with the documented switch `VOGEN_NO_VALIDATION` ([FAQ](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/FAQ.md#are-value-objects-any-bigger-than-the-primitives-that-they-wrap)), which removes the field and the check. |
+#### Equality, hash code, dictionary lookup
 
-The `VogenNoValidation` rows exist because the check is a design decision of Vogen, not of the benchmark: it is how Vogen finds an instance that was created without `From`. The switch is a compilation-wide constant, so these three types live in a sibling project, `benchmarks/NetEvolve.Ids.Benchmarks.VogenNoValidation`. The three generators themselves coexist in one project without trouble.
+| Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
+|---|---:|---:|---:|---:|
+| Equals, `int` | 1.11 | 1.09 | 2.06 | 1.42 |
+| Equals, `Guid` | 1.00 | 0.91 | 1.87 | 0.91 |
+| Equals, `string` | 1.00 | 1.11 | 1.20 | 1.05 |
+| GetHashCode, `int` | 1.00 | 1.00 | 1.39 | 1.00 |
+| GetHashCode, `Guid` | 0.99 | 2.08 | 2.45 | 1.96 |
+| GetHashCode, `string` | 1.00 | 1.01 | 1.01 | 1.00 |
+| Dictionary lookup, `int` | 1.10 | 1.07 | 1.14 | 1.42 † |
+| Dictionary lookup, `Guid` | 0.97 | 1.00 | 1.34 | 0.99 |
+| Dictionary lookup, `string` | 1.34 | 1.37 | 1.45 | 1.47 |
 
-The EF Core registration follows each library's documentation: NetEvolve.Ids with its convention (`ConfigureConventions`), the other two with `HasConversion(new T.EfCoreValueConverter())` per property.
+#### Format and parse
+
+| Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
+|---|---:|---:|---:|---:|
+| TryFormat to UTF-8, `int` | 1.00 | 1.00 | 0.97 | 0.89 |
+| TryFormat to UTF-8, `Guid` | 0.59 | 0.66 | 0.92 | 0.67 |
+| TryFormat to chars, `int` | 1.00 | 1.00 | 1.01 | 1.02 |
+| TryFormat to chars, `Guid` | 1.00 | 1.00 | 1.12 | 1.07 |
+| Parse, `int` | 1.01 | 1.01 | 1.02 | 1.00 |
+| Parse, `Guid` | 1.21 | 1.21 | 1.36 | 1.21 |
+
+#### System.Text.Json and EF Core
+
+| Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
+|---|---:|---:|---:|---:|
+| JSON read, `int` | 1.06 | 1.05 | 2.89 | 2.89 |
+| JSON write, `int` | 1.03 | 0.94 | 2.02 | 1.99 |
+| JSON read, `Guid` | 1.05 | 0.99 | 1.04 | 0.99 |
+| JSON write, `Guid` | 0.99 | 0.99 | 0.99 | 0.99 |
+| JSON read, `string` | 1.08 | 1.05 | 1.03 | 1.05 |
+| JSON write, `string` | 1.02 | 0.96 | 0.98 | 0.99 |
+| EF Core query, `int` | 1.01 | 1.32 † | 1.19 † | 1.03 |
+| EF Core query, `string` | 0.98 | 0.99 | 0.98 | 0.99 |
+
+† standard deviation above 10 % of the mean, not a difference. The EF Core `Guid` group is left out because its raw baseline was noisy; its figures are in the raw tables below.
 
 ### Build cost
 
-`ComparisonBuildCostBenchmarks` generates and compiles 50 IDs (`int`, `System.Guid` and `string` in turn) with each generator, which is loaded from its NuGet package folder into the benchmark process. All three generate what they generate by default, the TypeConverter and a System.Text.Json converter. NetEvolve.Ids is therefore set to exactly these two integrations (`[assembly: IdAutoGeneration(false)]`, `[assembly: IdSupportSystemTextJson]`, `[assembly: IdSupportTypeConverter]`), because it would otherwise also generate every integration whose library the benchmark process references, and the TypeConverter is opt-in for it. The StronglyTypedId generator is the one of the package (`analyzers/dotnet/cs`), the Vogen generator is its Roslyn 4.12 build, the highest one the Roslyn 5 of the benchmark project can host. `GeneratorRun*` is the first run on a fresh driver, `Emit*` parses the generated sources again, as the compiler does in a build, and emits single-threaded; `EmitNone` is the same 50 declarations without a generator, the floor of the build. The baseline of the `GeneratorRun*` rows is `GeneratorRunIds`, so their `Ratio` is the cost relative to NetEvolve.Ids; the baseline of the `Emit*` rows is the floor, so their `Ratio` is the cost relative to a build without IDs and has no raw-value counterpart. Generated source of the setup: NetEvolve.Ids 153 files, 499,163 characters; StronglyTypedId 53 files, 518,735 characters; Vogen 51 files, 1,435,881 characters. The generators were not run through an IDE, an analyzer or the compiler server, only as incremental generators in the compiler API, and the other analyzers of each package were not run.
+50 IDs (`int`, `System.Guid`, `string` in turn). "Generator run" is the first run on a fresh driver; "emit" parses the generated sources and compiles single-threaded. NetEvolve.Ids is set to TypeConverter and System.Text.Json only (`[assembly: IdAutoGeneration(false)]`), the defaults of the other two. The generators ran as incremental generators in the compiler API, not through an IDE or the other analyzers of each package.
 
-### How to read the figures
-
-- Absolute times vary between machines, runtimes and the load of the machine; compare the ratios inside one table, not times across tables or runs.
-- The ratios of NetEvolve.Ids to the raw value are the ones of [benchmarks.md](benchmarks.md); a difference of a few percent in an array benchmark of 1 ns operations is a fraction of a nanosecond.
-- Reading the `Ratio` column of the Vogen rows against the `VogenNoValidation` rows shows what the initialization check costs; where both are slower than the raw value, the cost is not the field.
-- If the raw row of a group carries a dagger, the ratios of that group are not usable; read the `Mean` of its quiet rows instead.
-
-<!-- benchmarks:start -->
+| | NetEvolve.Ids | StronglyTypedId | Vogen | No generator |
+|---|---:|---:|---:|---:|
+| Generator run, ms | 5.055 | 3.259 | 530.102 | |
+| Generator run, MB allocated | 4.55 | 4.32 | 117.70 | |
+| Emit, ms | 375.131 | 265.023 | 749.603 | 1.294 |
+| Emit, MB allocated | 39.55 | 30.09 | 84.55 | 0.67 |
+| Generated files | 153 | 53 | 51 | |
+| Generated characters | 499,163 | 518,735 | 1,435,881 | |
 
 ### Environment
 
@@ -123,11 +164,10 @@ The EF Core registration follows each library's documentation: NetEvolve.Ids wit
 | Packages | NetEvolve.Ids from commit `f7d7644`, StronglyTypedId 1.0.0-beta08, StronglyTypedId.Templates 1.0.0-beta08, Vogen 8.0.7, Microsoft.EntityFrameworkCore.Sqlite 11.0.0 |
 | Not measured | .NET 10 (one runtime was measured; the full job takes about 53 minutes per runtime), the generators in an IDE or with the other analyzers of the packages |
 
-The load average at the start was just above 1, not below it; read the figures with that in mind.
+<details>
+<summary>Raw tables with Mean and Allocated</summary>
 
-### Measured tables
-
-Columns: `Ratio` to the raw value (first), `Mean` per operation, `Allocated` per operation. A dagger marks a row with a standard deviation above 10 % of the mean.
+Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operation. † marks a standard deviation above 10 % of the mean.
 
 #### `ComparisonEqualityBenchmarks`: `Equals`, one operation is one comparison (`OperationsPerInvoke = 1024`)
 
@@ -296,4 +336,12 @@ Columns: `Ratio` to the raw value (first), `Mean` per operation, `Allocated` per
 | GeneratorRunStronglyTyped | 0.64 | 3.259 ms | 4421.54 KB |
 | GeneratorRunVogen | 104.90 | 530.102 ms | 120524.36 KB |
 
+</details>
+
 <!-- benchmarks:end -->
+
+## Sources
+
+- NetEvolve.Ids: [README](../README.md), [package README](../src/NetEvolve.Ids/README.md), [rules](rules/usage) and the code in this repository.
+- StronglyTypedId: [README at tag `v1.0.0-beta08`](https://github.com/andrewlock/StronglyTypedId/blob/v1.0.0-beta08/README.md), [templates](https://github.com/andrewlock/StronglyTypedId/tree/v1.0.0-beta08/src/StronglyTypedIds.Templates), [diagnostics](https://github.com/andrewlock/StronglyTypedId/tree/v1.0.0-beta08/src/StronglyTypedIds/Diagnostics) and the [NuGet package](https://www.nuget.org/packages/StronglyTypedId/1.0.0-beta08).
+- Vogen: [documentation at tag `8.0.7`](https://github.com/SteveDunn/Vogen/tree/8.0.7/docs/site/Writerside/topics), in particular [FAQ](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/FAQ.md), [Configuration](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Configuration.md), [Integration](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Integration.md), [Analyzer rules](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/reference/Analyzer-Rules.md), [Swagger](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/how-to/Use-in-Swagger.md), [logging](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/tutorials/Working-with-logging-frameworks.md), [conversion mechanisms](https://github.com/SteveDunn/Vogen/blob/8.0.7/docs/site/Writerside/topics/how-to/conversion-mechanisms.md), the generator source at that tag and the [NuGet package](https://www.nuget.org/packages/Vogen/8.0.7).
