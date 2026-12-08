@@ -218,7 +218,8 @@ internal sealed class IdGenerator : IIncrementalGenerator
         var allResolvedModels = resolvedModels
             .Collect()
             .Combine(foreignResolvedModels.Collect())
-            .SelectMany(static (pair, _) => pair.Left.AddRange(pair.Right));
+            .SelectMany(static (pair, _) => pair.Left.AddRange(pair.Right))
+            .WithTrackingName(TrackingNames.AllResolvedModels);
 
         EfCoreConventionSourceBuilder.Register(context, allResolvedModels);
         SystemTextJsonRegistrationSourceBuilder.Register(context, allResolvedModels);

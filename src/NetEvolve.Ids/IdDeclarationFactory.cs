@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using NetEvolve.Ids.Builders;
 
 /// <summary>Turns a discovered <c>[Id&lt;T&gt;]</c> declaration into its symbol-free model.</summary>
 internal static class IdDeclarationFactory
@@ -23,8 +24,8 @@ internal static class IdDeclarationFactory
         // the IdSupport requests. Attributes are recognized by name and namespace of their already resolved class,
         // so aliases and the short attribute name are covered and no further type lookup is needed.
         AttributeData? first = null;
-        var duplicates = ImmutableArray.CreateBuilder<SourceLocation>();
-        var explicitIntegrations = ImmutableArray.CreateBuilder<ExplicitIntegration>();
+        List<SyntaxReference>? duplicates = null;
+        List<(Integrations Integration, SyntaxReference Reference)>? explicitIntegrations = null;
         var hasJsonConverter = false;
         var hasTypeConverter = false;
         var hasMessagePackFormatter = false;
@@ -46,9 +47,7 @@ internal static class IdDeclarationFactory
                 }
                 else
                 {
-                    duplicates.Add(
-                        ToSourceLocation(candidate.ApplicationSyntaxReference!.GetSyntax(cancellationToken))
-                    );
+                    (duplicates ??= []).Add(candidate.ApplicationSyntaxReference!);
                 }
             }
             else if (IsNamed(candidateClass, "System.Text.Json.Serialization", "JsonConverterAttribute"))
@@ -76,9 +75,7 @@ internal static class IdDeclarationFactory
                 && candidate.ApplicationSyntaxReference is { } reference
             )
             {
-                explicitIntegrations.Add(
-                    new ExplicitIntegration(integration, ToSourceLocation(reference.GetSyntax(cancellationToken)))
-                );
+                (explicitIntegrations ??= []).Add((integration, reference));
             }
         }
 
@@ -89,10 +86,6 @@ internal static class IdDeclarationFactory
         {
             return null;
         }
-
-        var identifier = ((TypeDeclarationSyntax)context.TargetNode).Identifier.GetLocation();
-        var lineSpan = identifier.GetLineSpan();
-        var identifierLocation = new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span);
 
         var containingTypes = ImmutableArray.CreateBuilder<ContainingType>();
         for (var parent = symbol.ContainingType; parent is not null; parent = parent.ContainingType)
@@ -106,7 +99,9 @@ internal static class IdDeclarationFactory
         var backingTypeName = backingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         var isUlid = IsUlid(backingType);
 
-        return new IdDeclaration(
+        // The model carries no location, so an edit that only moves the ID leaves it equal. The locations are added
+        // below, and only for what the diagnostics of the declaration need.
+        var declaration = new IdDeclaration(
             symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
             new EquatableArray<ContainingType>(containingTypes.ToImmutable()),
             Escape(symbol.Name),
@@ -118,17 +113,71 @@ internal static class IdDeclarationFactory
             backingTypeName,
             isUlid || IsBuiltIn(backingType, backingTypeName),
             isUlid,
-            GetBackingTypeLocation(attribute, identifierLocation, cancellationToken),
+            SourceLocation.None,
             new EquatableArray<string>(GetDeclaredMembers(symbol)),
             hasJsonConverter,
             hasTypeConverter,
-            identifierLocation,
-            new EquatableArray<SourceLocation>(duplicates.ToImmutable()),
-            new EquatableArray<ExplicitIntegration>(explicitIntegrations.ToImmutable()),
+            SourceLocation.None,
+            new EquatableArray<SourceLocation>(
+                duplicates is null ? [] : [.. duplicates.Select(static _ => SourceLocation.None)]
+            ),
+            new EquatableArray<ExplicitIntegration>(
+                explicitIntegrations is null
+                    ? []
+                    :
+                    [
+                        .. explicitIntegrations.Select(static i => new ExplicitIntegration(
+                            i.Integration,
+                            SourceLocation.None
+                        )),
+                    ]
+            ),
             hasMessagePackFormatter,
             hasOrleansSerializer,
             hasNewtonsoftJsonConverter
         );
+
+        var invalid = !EfCoreConventionSourceBuilder.IsValid(declaration);
+        if (!invalid && explicitIntegrations is null)
+        {
+            return declaration;
+        }
+
+        // An invalid ID reports at its identifier, type argument and duplicates; an otherwise valid one only needs the
+        // location of its IdSupport attributes for their follow-up diagnostics.
+        var identifierLocation = SourceLocation.None;
+        var backingTypeLocation = SourceLocation.None;
+        var duplicateLocations = declaration.DuplicateAttributeLocations;
+        if (invalid)
+        {
+            var identifier = ((TypeDeclarationSyntax)context.TargetNode).Identifier.GetLocation();
+            var lineSpan = identifier.GetLineSpan();
+            identifierLocation = new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span);
+            backingTypeLocation = GetBackingTypeLocation(attribute, identifierLocation, cancellationToken);
+            duplicateLocations = new EquatableArray<SourceLocation>(
+                duplicates is null
+                    ? []
+                    : [.. duplicates.Select(reference => ToSourceLocation(reference.GetSyntax(cancellationToken)))]
+            );
+        }
+
+        return declaration with
+        {
+            Location = identifierLocation,
+            BackingTypeLocation = backingTypeLocation,
+            DuplicateAttributeLocations = duplicateLocations,
+            ExplicitIntegrations = new EquatableArray<ExplicitIntegration>(
+                explicitIntegrations is null
+                    ? []
+                    :
+                    [
+                        .. explicitIntegrations.Select(i => new ExplicitIntegration(
+                            i.Integration,
+                            ToSourceLocation(i.Reference.GetSyntax(cancellationToken))
+                        )),
+                    ]
+            ),
+        };
     }
 
     // The stored names are emitted as code, so a name that is a keyword keeps its escape; GeneratedSource.GetHintName removes it.

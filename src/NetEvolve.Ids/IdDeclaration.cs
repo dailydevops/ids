@@ -64,21 +64,30 @@ internal sealed record IdDeclaration(
     /// compare equal. The count of duplicate attributes and explicit integrations is kept.
     /// </summary>
     internal IdDeclaration WithoutLocations() =>
-        this with
-        {
-            BackingTypeLocation = SourceLocation.None,
-            Location = SourceLocation.None,
-            DuplicateAttributeLocations = new EquatableArray<SourceLocation>(
-                DuplicateAttributeLocations
-                    .AsImmutableArray()
-                    .Select(static _ => SourceLocation.None)
-                    .ToImmutableArray()
-            ),
-            ExplicitIntegrations = new EquatableArray<ExplicitIntegration>(
-                ExplicitIntegrations
-                    .AsImmutableArray()
-                    .Select(static i => i with { Location = SourceLocation.None })
-                    .ToImmutableArray()
-            ),
-        };
+        HasNoLocations
+            ? this
+            : this with
+            {
+                BackingTypeLocation = SourceLocation.None,
+                Location = SourceLocation.None,
+                DuplicateAttributeLocations = new EquatableArray<SourceLocation>(
+                    DuplicateAttributeLocations
+                        .AsImmutableArray()
+                        .Select(static _ => SourceLocation.None)
+                        .ToImmutableArray()
+                ),
+                ExplicitIntegrations = new EquatableArray<ExplicitIntegration>(
+                    ExplicitIntegrations
+                        .AsImmutableArray()
+                        .Select(static i => i with { Location = SourceLocation.None })
+                        .ToImmutableArray()
+                ),
+            };
+
+    // A valid ID without IdSupport attributes is created without locations; there is nothing to strip.
+    private bool HasNoLocations =>
+        ReferenceEquals(Location, SourceLocation.None)
+        && ReferenceEquals(BackingTypeLocation, SourceLocation.None)
+        && DuplicateAttributeLocations.AsImmutableArray().IsDefaultOrEmpty
+        && ExplicitIntegrations.AsImmutableArray().IsDefaultOrEmpty;
 }

@@ -202,12 +202,55 @@ public class IdPipelineTests
 
         var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
 
+        // A valid ID carries no source location, so the model stays equal and nothing downstream runs again.
         _ = await Assert
             .That(result.TrackedSteps[TrackingNames.Declarations].Single().Outputs.Single().Reason)
-            .IsEqualTo(IncrementalStepRunReason.Modified);
+            .IsIn(IncrementalStepRunReason.Unchanged, IncrementalStepRunReason.Cached);
         _ = await Assert
             .That(result.TrackedSteps[TrackingNames.GenerationModels].Single().Outputs.Single().Reason)
-            .IsEqualTo(IncrementalStepRunReason.Unchanged);
+            .IsEqualTo(IncrementalStepRunReason.Cached);
+    }
+
+    [Test]
+    public async Task Pipeline_EditShiftingDeclaration_KeepsDapperRegistrationAndMergedNodeCached(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Synthetic",
+            "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
+            [GeneratorHarness.CreateReference(DapperReferences.Current, cancellationToken)],
+            cancellationToken
+        );
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.First(),
+            CSharpSyntaxTree.ParseText(
+                "using NetEvolve.Ids;\n// shifts every span below\n[Id<int>] partial struct OrderId;",
+                cancellationToken: cancellationToken
+            )
+        );
+
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+
+        foreach (
+            var name in new[]
+            {
+                TrackingNames.Declarations,
+                TrackingNames.AllResolvedModels,
+                TrackingNames.DapperTypeHandlers,
+            }
+        )
+        {
+            var reasons = result.TrackedSteps[name].SelectMany(step => step.Outputs).Select(o => o.Reason).ToList();
+            _ = await Assert.That(reasons).IsNotEmpty();
+            _ = await Assert
+                .That(
+                    reasons.Where(r => r is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged))
+                )
+                .IsEmpty();
+        }
     }
 
     [Test]
