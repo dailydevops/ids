@@ -325,6 +325,31 @@ public class StructCoreTests
     public Task Snapshot_GlobalNamespace(CancellationToken cancellationToken) =>
         Snapshot("using NetEvolve.Ids;\n[Id<int>] internal partial struct OrderId;", cancellationToken);
 
+    [Test]
+    [Arguments("int", false)]
+    [Arguments("long", false)]
+    [Arguments("System.Guid", false)]
+    [Arguments("ByteAether.Ulid.Ulid", true)]
+    public async Task TryFormat_HelperIsOnlyGeneratedWhereTheBackingTypeHasNoPublicOverload(
+        string backing,
+        bool helper,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            $"using NetEvolve.Ids;\n[Id<{backing}>] partial struct OrderId;",
+            MessagePackReferences.Ulid(),
+            cancellationToken
+        );
+        var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+
+        var generated = GeneratedIds(driver).Single().SourceText.ToString();
+
+        _ = await Assert.That(generated.Contains("TryFormatCore", StringComparison.Ordinal)).IsEqualTo(helper);
+    }
+
     private static async Task Snapshot(string source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -61,6 +61,38 @@ public class BenchmarkCoverageTests
     }
 
     [Test]
+    [Arguments("Int", "Chars")]
+    [Arguments("Int", "Bytes")]
+    [Arguments("Long", "Chars")]
+    [Arguments("Long", "Bytes")]
+    [Arguments("Guid", "Chars")]
+    [Arguments("Guid", "Bytes")]
+    [Arguments("Ulid", "Chars")]
+    [Arguments("Ulid", "Bytes")]
+    public async Task SpanFormat_HasAnArrayBasedIdAndRawBenchmarkPerBackingTypeAndSpanType(
+        string backing,
+        string span,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var type = Assembly.Load("NetEvolve.Ids.Benchmarks").GetType("NetEvolve.Ids.Benchmarks.SpanFormatBenchmarks");
+
+        _ = await Assert.That(type).IsNotNull();
+        var raw = type!
+            .GetMethod($"{backing}Raw{span}")
+            ?.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>();
+        var id = type.GetMethod($"{backing}Id{span}")
+            ?.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>();
+
+        _ = await Assert.That(raw).IsNotNull();
+        _ = await Assert.That(id).IsNotNull();
+        _ = await Assert.That(raw!.Baseline).IsTrue();
+        _ = await Assert.That(raw.OperationsPerInvoke).IsGreaterThan(1);
+        _ = await Assert.That(id!.OperationsPerInvoke).IsGreaterThan(1);
+    }
+
+    [Test]
     [Arguments("Int")]
     [Arguments("Long")]
     [Arguments("Guid")]
