@@ -97,6 +97,41 @@ public partial struct InvoiceId;
 
 `ByteAether.Ulid.Ulid` requires a reference to the `ByteAether.Ulid` package in your project.
 
+### Your own members
+
+Declare a member in the `partial struct` and the generator does not emit its own version; yours is the one that runs.
+Everything you do not declare is still generated:
+
+```csharp
+using System;
+using NetEvolve.Ids;
+
+var id = new OrderId(42);
+Console.WriteLine(id);
+Console.WriteLine(id.IsLarge);
+
+[Id<int>]
+public partial struct OrderId
+{
+    public override string ToString() => $"ORD-{Value}";
+
+    public bool IsLarge => Value > 1000;
+}
+```
+
+| Member kind | Matched by | Example |
+| --- | --- | --- |
+| Method, constructor, operator | name and parameter types | `ToString()`, `Equals(OrderId)`, `OrderId(int)` |
+| Conversion operator | parameter and return type | `explicit operator int(OrderId)` |
+| Field, property, nested type | name | `Value`, `IsEmpty`, `SystemTextJsonConverter` |
+
+- A different signature is an overload and is added next to the generated member.
+- Any generated member of the struct can be replaced, including the nested converter types of the integrations
+  (`SystemTextJsonConverter`, `TypeConverter`, `NewtonsoftJsonConverter`, `MessagePackFormatter`,
+  `EfCoreValueConverter`, `DapperTypeHandler`, `OrleansCodec`, `OrleansCopier`).
+- A `[JsonConverter]`, `[TypeConverter]` or `[MessagePackFormatter]` attribute you apply replaces the generated attribute.
+- Code emitted outside the struct, such as the registration extensions, is not replaced.
+
 ### Supported backing types
 
 `string`, `byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `System.Guid` and `ByteAether.Ulid.Ulid`.

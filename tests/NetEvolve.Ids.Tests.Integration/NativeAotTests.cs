@@ -4,6 +4,10 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
 
+// There is no EF Core scenario here on purpose. EF Core documents NativeAOT with precompiled queries as experimental
+// (compiled model and query interceptors from dotnet ef dbcontext optimize --precompile-queries --nativeaot,
+// provider support required) and states that publishing still reports trimming and AOT warnings, which this test
+// treats as errors. The convention is covered by EfCoreCompiledModelTests (compiled model) and an analyzer check.
 public partial class NativeAotTests
 {
     private const string Program = """

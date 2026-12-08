@@ -66,4 +66,56 @@ public class EscapedKeywordTests
             .That(updated.GetDiagnostics(cancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error))
             .IsEmpty();
     }
+
+    [Test]
+    [Arguments("Dapper", "Cannot convert DBNull to event.")]
+    [Arguments("SystemTextJson", "A JSON null cannot be converted to a non-nullable event.")]
+    [Arguments("MessagePack", "A nil value cannot be converted to a non-nullable event.")]
+    public async Task Generator_EscapedKeywordInErrorMessage_UsesTheUnescapedNameInTheTextOnly(
+        string integration,
+        string message,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var references = integration switch
+        {
+            "Dapper" => [GeneratorHarness.CreateReference(DapperReferences.Current, cancellationToken)],
+            "MessagePack" => [GeneratorHarness.CreateReference(MessagePackReferences.Current, cancellationToken)],
+            _ => JsonReferences(),
+        };
+        var compilation = GeneratorHarness.CreateCompilation(
+            "EscapedKeywords",
+            "using NetEvolve.Ids;\nnamespace Shop { [Id<string>] public partial struct @event; }",
+            references,
+            cancellationToken
+        );
+
+        var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+        var text = string.Concat(
+            driver
+                .GetRunResult()
+                .Results.SelectMany(r => r.GeneratedSources)
+                .Where(s => s.HintName.Contains(integration, StringComparison.Ordinal))
+                .Select(s => s.SourceText.ToString())
+        );
+
+        _ = await Assert.That(text).Contains(message);
+        _ = await Assert.That(text).DoesNotContain("@event.\"");
+        _ = await Assert.That(text).Contains("@event");
+    }
+
+    private static IEnumerable<MetadataReference> JsonReferences() =>
+        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(path =>
+                Path.GetFileName(path)
+                    is "System.Text.Json.dll"
+                        or "System.Collections.dll"
+                        or "System.Memory.dll"
+                        or "System.Linq.dll"
+                        or "System.Runtime.InteropServices.dll"
+                        or "System.Text.Encodings.Web.dll"
+            )
+            .Select(path => GeneratorHarness.CreateFileReference(path));
 }
