@@ -54,7 +54,7 @@ internal static class DapperTypeHandlerSourceBuilder
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         var (dbType, assign, parse) = Describe(name, type);
         var fail =
-            $"_ => throw new InvalidCastException(\"Cannot convert a value of type \" + value?.GetType() + \" to {label}.\"),";
+            $"_ => throw new InvalidCastException($\"Cannot convert a value of type {{value?.GetType()}} to {label}.\"),";
 
         var cases = parse.Length == 0 ? string.Empty : parse + "\n                ";
         var body = type switch
