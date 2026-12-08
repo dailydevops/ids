@@ -268,7 +268,7 @@ public class ForeignIdGenerationTests
         "IdSupportSerilog",
         SerilogReferences.Current,
         "IdSerilogDestructuringRegistration.g.cs",
-        "ByTransforming<global::Domain.OrderId>"
+        "[typeof(global::Domain.OrderId)]"
     )]
     public async Task Integration_WithRegistrationOnly_ListsForeignAndLocalIds(
         string attribute,

@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -64,8 +65,24 @@ public class SerilogDestructuringTests
         );
 
         var text = sources.Single(s => s.HintName == HintName).SourceText.ToString();
-        _ = await Assert.That(text).Contains("ByTransforming<global::OrderId>");
+        _ = await Assert.That(text).Contains("[typeof(global::OrderId)]");
         _ = await Assert.That(text).DoesNotContain("OtherId");
+    }
+
+    [Test]
+    public async Task Helper_Registration_UsesOnePolicyForAllIds(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sources = Generate(
+            "[Id<int>] partial struct OrderId;\n[Id<long>] partial struct LineId;",
+            withSerilog: true,
+            cancellationToken
+        );
+
+        var text = sources.Single(s => s.HintName == HintName).SourceText.ToString();
+        _ = await Assert.That(text).DoesNotContain("ByTransforming");
+        _ = await Assert.That(Regex.Matches(text, @"\.With\(")).HasSingleItem();
     }
 
     [Test]

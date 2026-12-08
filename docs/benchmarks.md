@@ -506,3 +506,30 @@ To reproduce:
 ```shell
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*TypeLookupBenchmarks*"
 ```
+
+### SerilogBenchmarks
+
+The cost of the generated `Destructure{Assembly}Ids` registration for one log call to a no-op sink, with 1, 10 and 50 registered IDs: `{@Plain}` for an object without any ID, `PlainUnregistered` for the same object through a logger without the registration, and `{@Order}` for an object with two ID properties.
+The benchmark runs the generator on synthetic IDs and compiles the registration of the generated source, so it measures what the generator emits.
+Run on .NET 11.0.0 (11.0.0-rc.2), in-process, on a shared machine whose load changed between runs (standard deviations up to 30 %), so read the ratio inside one run, not across runs. Before: one `ByTransforming<TId>` per ID (`71beeb5`); after: one policy with a static `Dictionary<Type, Func<object, object?>>` (`4de2add`). Allocated is unchanged: 616 B for `Plain`, 760 B for `Order`.
+
+| Count | Method            | Before   | After (run 1) | After (run 2) |
+|------:|-------------------|---------:|--------------:|--------------:|
+| 1     | Plain             | 436.0 ns | 881.8 ns      | 540.9 ns      |
+| 1     | PlainUnregistered | 458.6 ns | 731.4 ns      | 519.3 ns      |
+| 1     | Order             | 710.5 ns | 1,588.0 ns    | 847.9 ns      |
+| 10    | Plain             | 527.2 ns | 532.2 ns      | 555.9 ns      |
+| 10    | PlainUnregistered | 788.0 ns | 473.1 ns      | 524.2 ns      |
+| 10    | Order             | 1,133.1 ns | 758.8 ns    | 1,818.2 ns    |
+| 50    | Plain             | 767.3 ns | 500.8 ns      | 1,143.5 ns    |
+| 50    | PlainUnregistered | 502.7 ns | 478.3 ns      | 1,080.0 ns    |
+| 50    | Order             | 1,110.4 ns | 790.5 ns    | 1,715.5 ns    |
+
+At 50 IDs, `Plain` over `PlainUnregistered` is 1.53 before and 1.05 / 1.06 after. `Order` at 50 IDs is 29 % lower in run 1 and higher in run 2, which the load of the machine explains; no run supports a 50 % reduction.
+The generated registration grows from 26, 35 and 75 lines (1, 10, 50 IDs) to 53, 62 and 102 lines: the policy is a fixed cost of 27 lines, each ID still costs one line.
+
+To reproduce:
+
+```shell
+dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*SerilogBenchmarks*"
+```

@@ -783,8 +783,8 @@ public readonly partial struct OrderId;
 ### Serilog
 
 Serilog logs an ID differently from its raw value: with `{@Order}` it destructures the ID like any other struct, as an object with
-`Value` and `IsEmpty`. The generator emits one `Destructure{Assembly}Ids()` extension method that registers
-`ByTransforming<TId>(id => id.Value)` for every ID of the assembly, so the destructured output of a type that uses IDs equals the output
+`Value` and `IsEmpty`. The generator emits one `Destructure{Assembly}Ids()` extension method that registers one destructuring policy that
+projects every ID of the assembly to its `Value`, so the destructured output of a type that uses IDs equals the output
 of the same type with raw values:
 
 ```csharp
