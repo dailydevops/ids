@@ -2,13 +2,15 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
 namespace Shop
 {
     internal readonly partial struct OrderId
     {
         /// <summary>Maps <see cref="OrderId"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
         internal sealed class EfCoreValueConverter
-            : global::Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<OrderId, global::System.Guid>
+            : ValueConverter<OrderId, global::System.Guid>
         {
             public EfCoreValueConverter()
                 : base(id => (global::System.Guid)id, value => (OrderId)value) { }

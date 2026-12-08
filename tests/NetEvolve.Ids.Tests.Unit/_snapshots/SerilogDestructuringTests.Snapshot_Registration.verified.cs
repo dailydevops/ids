@@ -2,6 +2,13 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using Serilog;
+using Serilog.Configuration;
+using Serilog.Core;
+using Serilog.Events;
+using System;
+using System.Collections.Generic;
+
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the destructuring of all IDs of this assembly with Serilog.</summary>
@@ -11,25 +18,25 @@ namespace NetEvolve.Ids
         /// Destructures every ID as its raw value, so <c>{@Order}</c> logs an ID like the raw value it wraps.
         /// An ID in a message template without <c>@</c> is not affected: Serilog writes it as its text.
         /// </summary>
-        internal static global::Serilog.LoggerConfiguration DestructureConsumerIds(this global::Serilog.Configuration.LoggerDestructuringConfiguration configuration)
+        internal static LoggerConfiguration DestructureConsumerIds(this LoggerDestructuringConfiguration configuration)
         {
             if (configuration is null)
             {
-                throw new global::System.ArgumentNullException(nameof(configuration));
+                throw new ArgumentNullException(nameof(configuration));
             }
 
             return configuration.With(new IdDestructuringPolicy());
         }
 
         // One policy for all IDs: a value is looked up by its type,, and projected to its raw value.
-        private sealed class IdDestructuringPolicy : global::Serilog.Core.IDestructuringPolicy
+        private sealed class IdDestructuringPolicy : IDestructuringPolicy
         {
             // Serilog marks result with NotNullWhen(true); the attribute does not exist on every target framework.
 #pragma warning disable CS8767
             public bool TryDestructure(
                 object value,
-                global::Serilog.Core.ILogEventPropertyValueFactory propertyValueFactory,
-                out global::Serilog.Events.LogEventPropertyValue? result
+                ILogEventPropertyValueFactory propertyValueFactory,
+                out LogEventPropertyValue? result
             )
             {
                 if (_projections.TryGetValue(value.GetType(), out var projection))
@@ -44,7 +51,7 @@ namespace NetEvolve.Ids
 #pragma warning restore CS8767
         }
 
-        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<object, object?>> _projections = new()
+        private static readonly Dictionary<global::System.Type, Func<object, object?>> _projections = new()
         {
             [typeof(global::GlobalId)] = static id => ((global::GlobalId)id).Value,
             [typeof(global::Shop.CustomerId)] = static id => ((global::Shop.CustomerId)id).Value,

@@ -16,18 +16,69 @@ internal static class GeneratedSource
     /// Wraps <paramref name="declarationText"/>, the declaration of the ID itself, in the namespace and containing
     /// types of <paramref name="declaration"/> and indents it accordingly.
     /// </summary>
-    internal static string Wrap(IdDeclaration declaration, string declarationText) =>
-        Wrap(declaration, declarationText.Length, (source, prefix) => AppendIndented(source, prefix, declarationText));
+    internal static string Wrap(IdDeclaration declaration, string[] usings, string declarationText) =>
+        Wrap(declaration, usings, declarationText.Length, (source, prefix) =>
+            AppendIndented(source, prefix, declarationText)
+        );
+
+    /// <summary>The file header followed by one <see langword="using"/> directive per namespace, all of which the file needs.</summary>
+    internal static string CreateFixedHeader(params string[] namespaces)
+    {
+        var header = new StringBuilder(Header);
+        foreach (var ns in namespaces)
+        {
+            _ = header.Append("using ").Append(ns).Append(";\n");
+        }
+
+        return header.Append('\n').ToString();
+    }
+
+    /// <summary>
+    /// The file header followed by one <see langword="using"/> directive per entry of <paramref name="usings"/>, so the
+    /// emitted code can use simple names. An entry is a namespace, or <c>Namespace=Type1,Type2</c> for a namespace that
+    /// the file needs only where <paramref name="body"/> mentions one of the types, as an unused directive is a
+    /// diagnostic of its own. A name that a type of the consuming code could shadow (<see cref="Type"/>,
+    /// <see cref="Guid"/>) and the ID itself stay fully qualified.
+    /// </summary>
+    internal static string CreateHeader(string body, params string[] usings)
+    {
+        var header = new StringBuilder(Header);
+        foreach (var entry in usings)
+        {
+            var separator = entry.IndexOf('=');
+            if (separator < 0)
+            {
+                _ = header.Append("using ").Append(entry).Append(";\n");
+                continue;
+            }
+
+            foreach (var type in entry.Substring(separator + 1).Split(','))
+            {
+                if (body.Contains(type, StringComparison.Ordinal))
+                {
+                    _ = header.Append("using ").Append(entry, 0, separator).Append(";\n");
+                    break;
+                }
+            }
+        }
+
+        return header.Append('\n').ToString();
+    }
 
     /// <summary>
     /// Wraps the declaration that <paramref name="writeBody"/> appends, in the namespace and containing types of
     /// <paramref name="declaration"/>. The callback receives the builder and the indentation of the declaration and
     /// writes it complete with that indentation and a trailing line feed.
     /// </summary>
-    internal static string Wrap(IdDeclaration declaration, int bodyLength, Action<StringBuilder, string> writeBody)
+    internal static string Wrap(
+        IdDeclaration declaration,
+        string[] usings,
+        int bodyLength,
+        Action<StringBuilder, string> writeBody
+    )
     {
         // The body is indented a few levels at most; the slack covers the indentation and the wrapping.
-        var source = new StringBuilder(Header, Header.Length + bodyLength + bodyLength / 4 + 256);
+        var source = new StringBuilder(bodyLength + bodyLength / 4 + 256);
 
         var indent = 0;
         // The types of a foreign ID live in a holder class of their own, not in the ID.
@@ -67,7 +118,8 @@ internal static class GeneratedSource
             _ = source.Append(' ', indent * 4).Append("}\n");
         }
 
-        return source.ToString();
+        var text = source.ToString();
+        return CreateHeader(text, usings) + text;
     }
 
     /// <summary>
@@ -177,9 +229,7 @@ internal static class GeneratedSource
     )
     {
         _ = source
-            .Append(
-                "\n\n        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, "
-            )
+            .Append("\n\n        private static readonly Dictionary<global::System.Type, ")
             .Append(valueType)
             .Append("> ")
             .Append(name)

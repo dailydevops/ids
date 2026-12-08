@@ -2,23 +2,26 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using MessagePack;
+using MessagePack.Formatters;
+
 namespace Shop
 {
     public partial class Outer
     {
-        [global::MessagePack.MessagePackFormatter(typeof(OrderId.MessagePackFormatter))]
+        [MessagePackFormatter(typeof(OrderId.MessagePackFormatter))]
         internal readonly partial struct OrderId
         {
             /// <summary>Reads and writes <see cref="OrderId"/> as its raw value, exactly like the backing type.</summary>
-            internal sealed class MessagePackFormatter : global::MessagePack.Formatters.IMessagePackFormatter<OrderId>
+            internal sealed class MessagePackFormatter : IMessagePackFormatter<OrderId>
             {
                 public void Serialize(
-                    ref global::MessagePack.MessagePackWriter writer,
+                    ref MessagePackWriter writer,
                     OrderId value,
-                    global::MessagePack.MessagePackSerializerOptions options
+                    MessagePackSerializerOptions options
                 ) => writer.Write(value.Value);
 
-                public OrderId Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options) =>
+                public OrderId Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options) =>
                     new OrderId(reader.ReadInt64());
             }
         }

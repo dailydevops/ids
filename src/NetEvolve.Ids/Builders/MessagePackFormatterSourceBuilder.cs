@@ -24,6 +24,25 @@ internal static class MessagePackFormatterSourceBuilder
     /// <summary>The registration for MessagePack 4.</summary>
     internal const string FactoryHintName = "IdMessagePackFormatterFactories.g.cs";
 
+    private static readonly string[] _usings3 =
+    [
+        "MessagePack=MessagePack",
+        "MessagePack.Formatters=IMessagePackFormatter<",
+    ];
+
+    private static readonly string[] _usings4 = ["MessagePack=MessagePack", "SerializerFoundation=IWriteBuffer"];
+
+    private static readonly string _optionsHeader = GeneratedSource.CreateFixedHeader(
+        "MessagePack",
+        "MessagePack.Formatters",
+        "MessagePack.Resolvers"
+    );
+
+    private static readonly string _factoryHeader = GeneratedSource.CreateFixedHeader(
+        "MessagePack",
+        "SerializerFoundation"
+    );
+
     // The writer and reader methods of the primitives. Everything else (Guid, Ulid) has no method of its own and uses the
     // formatter of the raw type from the resolver, so the bytes and the options of the raw value apply by construction.
     private static readonly Dictionary<string, string> Primitives = new(StringComparer.Ordinal)
@@ -97,12 +116,13 @@ internal static class MessagePackFormatterSourceBuilder
     }
 
     internal static string Build(IdDeclaration declaration, MessagePackShape shape = MessagePackShape.V3) =>
-        GeneratedSource.Wrap(
-            declaration,
-            shape is MessagePackShape.V4 or MessagePackShape.V4AllowsRefStruct
-                ? BuildStruct4(declaration, shape == MessagePackShape.V4AllowsRefStruct)
-                : BuildStruct(declaration)
-        );
+        shape is MessagePackShape.V4 or MessagePackShape.V4AllowsRefStruct
+            ? GeneratedSource.Wrap(
+                declaration,
+                _usings4,
+                BuildStruct4(declaration, shape == MessagePackShape.V4AllowsRefStruct)
+            )
+            : GeneratedSource.Wrap(declaration, _usings3, BuildStruct(declaration));
 
     private static string BuildStruct4(IdDeclaration declaration, bool allowsRefStruct)
     {
@@ -110,13 +130,12 @@ internal static class MessagePackFormatterSourceBuilder
         var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
-        const string pack = "global::MessagePack";
-        // The methods are extensions on the buffers; the call by name needs no using in the generated file.
-        const string write = pack + ".WriteBufferExtensions.";
-        const string read = pack + ".ReadBufferExtensions.";
+        // The methods are extensions on the buffers; the call by name needs no extension-method lookup.
+        const string write = "global::MessagePack.WriteBufferExtensions.";
+        const string read = "global::MessagePack.ReadBufferExtensions.";
         var attribute = declaration.IsForeign
             ? string.Empty
-            : $"[{pack}.MessagePackFormatter(typeof({name}.MessagePackFormatter<,>))]\n";
+            : $"[MessagePackFormatter(typeof({name}.MessagePackFormatter<,>))]\n";
         var header = $$"""
             {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
             {
@@ -134,12 +153,12 @@ internal static class MessagePackFormatterSourceBuilder
         if (Primitives.TryGetValue(type, out var method))
         {
             members = $$"""
-                public void Initialize({{pack}}.MessagePackFormatterResolver resolver) { }
+                public void Initialize(MessagePackFormatterResolver resolver) { }
 
-                public void Serialize(ref TWriteBuffer buffer, ref {{pack}}.SerializeState state, {{name}} value) =>
+                public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, {{name}} value) =>
                     {{write}}Write{{method.Substring(4)}}(ref buffer, value.Value);
 
-                public void Deserialize(ref TReadBuffer buffer, ref {{pack}}.DeserializeState state, ref {{name}} value) =>
+                public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref {{name}} value) =>
                     value = new {{name}}({{read}}{{method}}(ref buffer));
                 """;
         }
@@ -151,22 +170,22 @@ internal static class MessagePackFormatterSourceBuilder
             var isString = type == "string";
             var raw = isString ? "string?" : type;
             var result = isString
-                ? $"raw ?? throw new {pack}.MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {label}.\")"
+                ? $"raw ?? throw new MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {label}.\")"
                 : "raw";
             members = $$"""
-                private {{pack}}.IMessagePackFormatter<TWriteBuffer, TReadBuffer, {{raw}}> _raw = null!;
+                private IMessagePackFormatter<TWriteBuffer, TReadBuffer, {{raw}}> _raw = null!;
 
-                public void Initialize({{pack}}.MessagePackFormatterResolver resolver) =>
+                public void Initialize(MessagePackFormatterResolver resolver) =>
                     _raw = resolver.GetFormatter<TWriteBuffer, TReadBuffer, {{raw}}>();
 
-                public void Serialize(ref TWriteBuffer buffer, ref {{pack}}.SerializeState state, {{name}} value)
+                public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, {{name}} value)
                 {
                     state.Enter();
                     _raw.Serialize(ref buffer, ref state, value.Value);
                     state.Exit();
                 }
 
-                public void Deserialize(ref TReadBuffer buffer, ref {{pack}}.DeserializeState state, ref {{name}} value)
+                public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref {{name}} value)
                 {
                     {{raw}} raw = default;
                     state.Enter();
@@ -180,9 +199,9 @@ internal static class MessagePackFormatterSourceBuilder
         return $$"""
             {{header}}
                 /// <summary>Reads and writes <see cref="{{name}}"/> as its raw value, exactly like the backing type.</summary>
-                {{accessibility}}sealed class MessagePackFormatter<TWriteBuffer, TReadBuffer> : {{pack}}.IMessagePackFormatter<TWriteBuffer, TReadBuffer, {{name}}>
-                    where TWriteBuffer : struct, global::SerializerFoundation.IWriteBuffer{{refStruct}}
-                    where TReadBuffer : struct, global::SerializerFoundation.IReadBuffer{{refStruct}}
+                {{accessibility}}sealed class MessagePackFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, {{name}}>
+                    where TWriteBuffer : struct, IWriteBuffer{{refStruct}}
+                    where TReadBuffer : struct, IReadBuffer{{refStruct}}
                 {
                     {{Indent(members, "        ")}}
                 }
@@ -196,12 +215,11 @@ internal static class MessagePackFormatterSourceBuilder
         var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
-        const string pack = "global::MessagePack";
-        const string options = pack + ".MessagePackSerializerOptions";
+        const string options = "MessagePackSerializerOptions";
         // The holder of a foreign ID has no attribute: the formatter is registered in the options instead.
         var attribute = declaration.IsForeign
             ? string.Empty
-            : $"[{pack}.MessagePackFormatter(typeof({name}.MessagePackFormatter))]\n";
+            : $"[MessagePackFormatter(typeof({name}.MessagePackFormatter))]\n";
         var header = $$"""
             {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
             {
@@ -219,11 +237,11 @@ internal static class MessagePackFormatterSourceBuilder
             // A nil is not a valid ID. The raw string reads it as null, the ID of a non-nullable type refuses it.
             write = "writer.Write(value.Value)";
             read =
-                $"new {name}(reader.ReadString() ?? throw new {pack}.MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {label}.\"))";
+                $"new {name}(reader.ReadString() ?? throw new MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {label}.\"))";
         }
         else
         {
-            var raw = $"{pack}.FormatterResolverExtensions.GetFormatterWithVerify<{type}>(options.Resolver)";
+            var raw = $"FormatterResolverExtensions.GetFormatterWithVerify<{type}>(options.Resolver)";
             write = $"{raw}.Serialize(ref writer, value.Value, options)";
             read = $"new {name}({raw}.Deserialize(ref reader, options))";
         }
@@ -233,15 +251,15 @@ internal static class MessagePackFormatterSourceBuilder
             ? string.Empty
             : $$"""
                     /// <summary>Reads and writes <see cref="{{name}}"/> as its raw value, exactly like the backing type.</summary>
-                    {{accessibility}}sealed class MessagePackFormatter : {{pack}}.Formatters.IMessagePackFormatter<{{name}}>
+                    {{accessibility}}sealed class MessagePackFormatter : IMessagePackFormatter<{{name}}>
                     {
                         public void Serialize(
-                            ref {{pack}}.MessagePackWriter writer,
+                            ref MessagePackWriter writer,
                             {{name}} value,
                             {{options}} options
                         ) => {{write}};
 
-                        public {{name}} Deserialize(ref {{pack}}.MessagePackReader reader, {{options}} options) =>
+                        public {{name}} Deserialize(ref MessagePackReader reader, {{options}} options) =>
                             {{read}};
                     }
                 """;
@@ -258,7 +276,7 @@ internal static class MessagePackFormatterSourceBuilder
 
     internal static string BuildRegistration(ImmutableArray<string> typeNames, string assemblyIdentifier)
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_optionsHeader);
         _ = source
             .Append(
                 """
@@ -272,18 +290,18 @@ internal static class MessagePackFormatterSourceBuilder
                         /// The options are immutable, so use the return value. Needed when no lookup through the attribute of the ID
                         /// happens, for example with a source-generated or composite resolver without the standard ones.
                         /// </summary>
-                        internal static global::MessagePack.MessagePackSerializerOptions Add
+                        internal static MessagePackSerializerOptions Add
                 """
             )
             .Append(assemblyIdentifier)
             .Append(
                 """
                 IdFormatters(
-                            this global::MessagePack.MessagePackSerializerOptions options
+                            this MessagePackSerializerOptions options
                         ) =>
                             options.WithResolver(
-                                global::MessagePack.Resolvers.CompositeResolver.Create(
-                                    new global::MessagePack.Formatters.IMessagePackFormatter[]
+                                CompositeResolver.Create(
+                                    new IMessagePackFormatter[]
                                     {
 
                 """
@@ -298,7 +316,7 @@ internal static class MessagePackFormatterSourceBuilder
             .Append(
                 """
                                     },
-                                    new global::MessagePack.IFormatterResolver[] { options.Resolver }
+                                    new IFormatterResolver[] { options.Resolver }
                                 )
                             );
                     }
@@ -312,14 +330,14 @@ internal static class MessagePackFormatterSourceBuilder
     // The pairs of buffers that the serializer of MessagePack 4 falls back to; the dispatch of its own factories lists the same.
     private static readonly string[] FallbackWriteBuffers =
     [
-        "global::SerializerFoundation.CompatibleArrayPoolListWriteBuffer",
-        "global::SerializerFoundation.CompatibleBufferWriterWriteBuffer",
+        "CompatibleArrayPoolListWriteBuffer",
+        "CompatibleBufferWriterWriteBuffer",
     ];
 
     private static readonly string[] FallbackReadBuffers =
     [
-        "global::SerializerFoundation.CompatibleReadOnlySpanReadBuffer",
-        "global::SerializerFoundation.CompatibleReadOnlySequenceReadBuffer",
+        "CompatibleReadOnlySpanReadBuffer",
+        "CompatibleReadOnlySequenceReadBuffer",
     ];
 
     /// <summary>
@@ -334,7 +352,7 @@ internal static class MessagePackFormatterSourceBuilder
         bool allowsRefStruct
     )
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_factoryHeader);
         _ = source
             .Append(
                 """
@@ -349,7 +367,7 @@ internal static class MessagePackFormatterSourceBuilder
                         /// <c>new MessagePackSerializerOptions(MessagePackFormatterFactory.Combine(factory, MessagePackFormatterFactory.Default))</c>.
                         /// Needed when no lookup through the attribute of the ID happens, for example with an explicit chain without the default one.
                         /// </summary>
-                        internal static global::MessagePack.MessagePackFormatterFactory Create
+                        internal static MessagePackFormatterFactory Create
                 """
             )
             .Append(assemblyIdentifier)
@@ -357,7 +375,7 @@ internal static class MessagePackFormatterSourceBuilder
                 """
                 IdFormatterFactory() => Factory.Instance;
 
-                        private sealed class Factory : global::MessagePack.MessagePackFormatterFactory
+                        private sealed class Factory : MessagePackFormatterFactory
                         {
                             internal static readonly Factory Instance = new();
 
@@ -376,8 +394,8 @@ internal static class MessagePackFormatterSourceBuilder
             _ = source.Append(
                 """
                             private static object? Create<TWriteBuffer, TReadBuffer>(global::System.Type type)
-                                where TWriteBuffer : struct, global::SerializerFoundation.IWriteBuffer
-                                where TReadBuffer : struct, global::SerializerFoundation.IReadBuffer
+                                where TWriteBuffer : struct, IWriteBuffer
+                                where TReadBuffer : struct, IReadBuffer
 
                 """
             );

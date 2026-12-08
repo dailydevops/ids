@@ -2,6 +2,13 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
+using System.Text.Json.Schema;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+
 namespace NetEvolve.Ids
 {
     /// <summary>Gives the IDs of this assembly their schema in <c>JsonSchemaExporter</c>.</summary>
@@ -11,17 +18,17 @@ namespace NetEvolve.Ids
         /// Returns options that give every ID the schema of its raw type and otherwise behave like <paramref name="options"/>.
         /// A <c>TransformSchemaNode</c> of <paramref name="options"/> is kept and runs after the schema of the ID is set.
         /// </summary>
-        internal static global::System.Text.Json.Schema.JsonSchemaExporterOptions AddConsumerIdJsonSchemas(
-            this global::System.Text.Json.Schema.JsonSchemaExporterOptions options
+        internal static JsonSchemaExporterOptions AddConsumerIdJsonSchemas(
+            this JsonSchemaExporterOptions options
         )
         {
             if (options is null)
             {
-                throw new global::System.ArgumentNullException(nameof(options));
+                throw new ArgumentNullException(nameof(options));
             }
 
             var next = options.TransformSchemaNode;
-            return new global::System.Text.Json.Schema.JsonSchemaExporterOptions
+            return new JsonSchemaExporterOptions
             {
                 TreatNullObliviousAsNonNullable = options.TreatNullObliviousAsNonNullable,
                 TransformSchemaNode = (context, schema) =>
@@ -32,9 +39,9 @@ namespace NetEvolve.Ids
             };
         }
 
-        private static global::System.Text.Json.Nodes.JsonNode Transform(
-            global::System.Text.Json.Schema.JsonSchemaExporterContext context,
-            global::System.Text.Json.Nodes.JsonNode schema
+        private static JsonNode Transform(
+            JsonSchemaExporterContext context,
+            JsonNode schema
         )
         {
             var type = context.TypeInfo.Type;
@@ -48,8 +55,8 @@ namespace NetEvolve.Ids
             // The exporter does not visit the element of a collection when it has a custom converter, and leaves out its schema.
             var kind = context.TypeInfo.Kind;
             if (
-                schema is global::System.Text.Json.Nodes.JsonObject node
-                && kind is global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Enumerable or global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Dictionary
+                schema is JsonObject node
+                && kind is JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary
             )
             {
                 // The element of an array, otherwise the last type argument: the item or the value (Dictionary<TKey, TValue>).
@@ -57,7 +64,7 @@ namespace NetEvolve.Ids
                 var elementSchema = element is null ? null : Create(element, handling, false);
                 if (elementSchema is not null)
                 {
-                    node[kind == global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Enumerable ? "items" : "additionalProperties"] = elementSchema;
+                    node[kind == JsonTypeInfoKind.Enumerable ? "items" : "additionalProperties"] = elementSchema;
                 }
             }
 
@@ -65,19 +72,19 @@ namespace NetEvolve.Ids
         }
 
         // The schema of the raw type of an ID, also for its Nullable form. Null for every other type.
-        private static global::System.Text.Json.Nodes.JsonNode? Create(
+        private static JsonNode? Create(
             global::System.Type type,
-            global::System.Text.Json.Serialization.JsonNumberHandling handling,
+            JsonNumberHandling handling,
             bool isProperty
         )
         {
-            var underlying = global::System.Nullable.GetUnderlyingType(type);
+            var underlying = Nullable.GetUnderlyingType(type);
             return _schemas.TryGetValue(underlying ?? type, out var create)
                 ? create(handling, isProperty, underlying is not null)
                 : null;
         }
 
-        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<global::System.Text.Json.Serialization.JsonNumberHandling, bool, bool, global::System.Text.Json.Nodes.JsonNode>> _schemas = new()
+        private static readonly Dictionary<global::System.Type, Func<JsonNumberHandling, bool, bool, JsonNode>> _schemas = new()
         {
             [typeof(global::GlobalId)] = static (handling, isProperty, isNullable) => IntegerSchema(handling, isNullable),
             [typeof(global::Shop.CodeId)] = static (handling, isProperty, isNullable) => StringSchema(isProperty, isNullable),
@@ -88,16 +95,16 @@ namespace NetEvolve.Ids
         };
 
         // The exporter writes {"type":"integer"}, or a string or an integer with a pattern when the options allow numbers in strings.
-        private static global::System.Text.Json.Nodes.JsonNode IntegerSchema(
-            global::System.Text.Json.Serialization.JsonNumberHandling handling,
+        private static JsonNode IntegerSchema(
+            JsonNumberHandling handling,
             bool isNullable
         )
         {
             var inString =
                 (handling
-                    & (global::System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
-                        | global::System.Text.Json.Serialization.JsonNumberHandling.WriteAsString)) != 0;
-            var node = new global::System.Text.Json.Nodes.JsonObject();
+                    & (JsonNumberHandling.AllowReadingFromString
+                        | JsonNumberHandling.WriteAsString)) != 0;
+            var node = new JsonObject();
             if (!inString && !isNullable)
             {
                 node["type"] = "integer";
@@ -105,8 +112,8 @@ namespace NetEvolve.Ids
             }
 
             var types = inString
-                ? (isNullable ? new global::System.Text.Json.Nodes.JsonArray("string", "integer", "null") : new global::System.Text.Json.Nodes.JsonArray("string", "integer"))
-                : new global::System.Text.Json.Nodes.JsonArray("integer", "null");
+                ? (isNullable ? new JsonArray("string", "integer", "null") : new JsonArray("string", "integer"))
+                : new JsonArray("integer", "null");
             node["type"] = types;
             if (inString)
             {
@@ -116,33 +123,33 @@ namespace NetEvolve.Ids
             return node;
         }
 
-        private static global::System.Text.Json.Nodes.JsonNode GuidSchema(bool isNullable)
+        private static JsonNode GuidSchema(bool isNullable)
         {
-            var node = new global::System.Text.Json.Nodes.JsonObject();
+            var node = new JsonObject();
             node["type"] = StringType(isNullable);
             node["format"] = "uuid";
             return node;
         }
 
         // The exporter allows null for a string unless a property is declared non-nullable, which a property of an ID type is.
-        private static global::System.Text.Json.Nodes.JsonNode StringSchema(bool isProperty, bool isNullable)
+        private static JsonNode StringSchema(bool isProperty, bool isNullable)
         {
-            var node = new global::System.Text.Json.Nodes.JsonObject();
+            var node = new JsonObject();
             node["type"] = StringType(isNullable || !isProperty);
             return node;
         }
 
         // The exporter has no schema for a ULID: a string.
-        private static global::System.Text.Json.Nodes.JsonNode UlidSchema(bool isNullable)
+        private static JsonNode UlidSchema(bool isNullable)
         {
-            var node = new global::System.Text.Json.Nodes.JsonObject();
+            var node = new JsonObject();
             node["type"] = StringType(isNullable);
             return node;
         }
 
-        private static global::System.Text.Json.Nodes.JsonNode StringType(bool allowNull) =>
+        private static JsonNode StringType(bool allowNull) =>
             allowNull
-                ? new global::System.Text.Json.Nodes.JsonArray("string", "null")
-                : global::System.Text.Json.Nodes.JsonValue.Create("string")!;
+                ? new JsonArray("string", "null")
+                : JsonValue.Create("string")!;
     }
 }

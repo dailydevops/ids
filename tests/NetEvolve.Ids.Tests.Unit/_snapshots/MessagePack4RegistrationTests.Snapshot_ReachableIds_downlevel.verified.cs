@@ -2,6 +2,9 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using MessagePack;
+using SerializerFoundation;
+
 namespace NetEvolve.Ids
 {
     /// <summary>The formatter factory for all IDs of this assembly.</summary>
@@ -13,15 +16,15 @@ namespace NetEvolve.Ids
         /// <c>new MessagePackSerializerOptions(MessagePackFormatterFactory.Combine(factory, MessagePackFormatterFactory.Default))</c>.
         /// Needed when no lookup through the attribute of the ID happens, for example with an explicit chain without the default one.
         /// </summary>
-        internal static global::MessagePack.MessagePackFormatterFactory CreateConsumerIdFormatterFactory() => Factory.Instance;
+        internal static MessagePackFormatterFactory CreateConsumerIdFormatterFactory() => Factory.Instance;
 
-        private sealed class Factory : global::MessagePack.MessagePackFormatterFactory
+        private sealed class Factory : MessagePackFormatterFactory
         {
             internal static readonly Factory Instance = new();
 
             private static object? Create<TWriteBuffer, TReadBuffer>(global::System.Type type)
-                where TWriteBuffer : struct, global::SerializerFoundation.IWriteBuffer
-                where TReadBuffer : struct, global::SerializerFoundation.IReadBuffer
+                where TWriteBuffer : struct, IWriteBuffer
+                where TReadBuffer : struct, IReadBuffer
             {
                 if (type == typeof(global::GlobalId))
                 {
@@ -48,27 +51,27 @@ namespace NetEvolve.Ids
 
             public override object? CreateFormatter(global::System.Type writeBufferType, global::System.Type readBufferType, global::System.Type valueType)
             {
-                if (writeBufferType == typeof(global::SerializerFoundation.CompatibleArrayPoolListWriteBuffer))
+                if (writeBufferType == typeof(CompatibleArrayPoolListWriteBuffer))
                 {
-                    if (readBufferType == typeof(global::SerializerFoundation.CompatibleReadOnlySpanReadBuffer))
+                    if (readBufferType == typeof(CompatibleReadOnlySpanReadBuffer))
                     {
-                        return Create<global::SerializerFoundation.CompatibleArrayPoolListWriteBuffer, global::SerializerFoundation.CompatibleReadOnlySpanReadBuffer>(valueType);
+                        return Create<CompatibleArrayPoolListWriteBuffer, CompatibleReadOnlySpanReadBuffer>(valueType);
                     }
-                    if (readBufferType == typeof(global::SerializerFoundation.CompatibleReadOnlySequenceReadBuffer))
+                    if (readBufferType == typeof(CompatibleReadOnlySequenceReadBuffer))
                     {
-                        return Create<global::SerializerFoundation.CompatibleArrayPoolListWriteBuffer, global::SerializerFoundation.CompatibleReadOnlySequenceReadBuffer>(valueType);
+                        return Create<CompatibleArrayPoolListWriteBuffer, CompatibleReadOnlySequenceReadBuffer>(valueType);
                     }
                 }
 
-                if (writeBufferType == typeof(global::SerializerFoundation.CompatibleBufferWriterWriteBuffer))
+                if (writeBufferType == typeof(CompatibleBufferWriterWriteBuffer))
                 {
-                    if (readBufferType == typeof(global::SerializerFoundation.CompatibleReadOnlySpanReadBuffer))
+                    if (readBufferType == typeof(CompatibleReadOnlySpanReadBuffer))
                     {
-                        return Create<global::SerializerFoundation.CompatibleBufferWriterWriteBuffer, global::SerializerFoundation.CompatibleReadOnlySpanReadBuffer>(valueType);
+                        return Create<CompatibleBufferWriterWriteBuffer, CompatibleReadOnlySpanReadBuffer>(valueType);
                     }
-                    if (readBufferType == typeof(global::SerializerFoundation.CompatibleReadOnlySequenceReadBuffer))
+                    if (readBufferType == typeof(CompatibleReadOnlySequenceReadBuffer))
                     {
-                        return Create<global::SerializerFoundation.CompatibleBufferWriterWriteBuffer, global::SerializerFoundation.CompatibleReadOnlySequenceReadBuffer>(valueType);
+                        return Create<CompatibleBufferWriterWriteBuffer, CompatibleReadOnlySequenceReadBuffer>(valueType);
                     }
                 }
 

@@ -2,24 +2,32 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization.Metadata;
+using System.Threading;
+using System.Threading.Tasks;
+
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the schema transformer of all IDs of this assembly.</summary>
     internal static class IdOpenApiOptionsExtensions
     {
         /// <summary>Gives every ID the schema of its raw type and keeps IDs out of the named component schemas.</summary>
-        internal static global::Microsoft.AspNetCore.OpenApi.OpenApiOptions AddConsumerIdSchemas(
-            this global::Microsoft.AspNetCore.OpenApi.OpenApiOptions options
+        internal static OpenApiOptions AddConsumerIdSchemas(
+            this OpenApiOptions options
         )
         {
             if (options is null)
             {
-                throw new global::System.ArgumentNullException(nameof(options));
+                throw new ArgumentNullException(nameof(options));
             }
 
             var createSchemaReferenceId =
                 options.CreateSchemaReferenceId
-                ?? global::Microsoft.AspNetCore.OpenApi.OpenApiOptions.CreateDefaultSchemaReferenceId;
+                ?? OpenApiOptions.CreateDefaultSchemaReferenceId;
             options.CreateSchemaReferenceId = typeInfo =>
                 GetRawType(typeInfo.Type) is null ? createSchemaReferenceId(typeInfo) : null;
             return options.AddSchemaTransformer(new IdSchemaTransformer());
@@ -27,9 +35,9 @@ namespace NetEvolve.Ids
 
         // The raw type of an ID, also for its Nullable form. Null for every other type.
         private static global::System.Type? GetRawType(global::System.Type type) =>
-            _rawTypes.TryGetValue(global::System.Nullable.GetUnderlyingType(type) ?? type, out var raw) ? raw : null;
+            _rawTypes.TryGetValue(Nullable.GetUnderlyingType(type) ?? type, out var raw) ? raw : null;
 
-        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Type> _rawTypes = new()
+        private static readonly Dictionary<global::System.Type, global::System.Type> _rawTypes = new()
         {
             [typeof(global::GlobalId)] = typeof(string),
             [typeof(global::Shop.CustomerId)] = typeof(global::System.Guid),
@@ -37,12 +45,12 @@ namespace NetEvolve.Ids
             [typeof(global::Shop.Outer.LineId)] = typeof(long),
         };
 
-        internal sealed class IdSchemaTransformer : global::Microsoft.AspNetCore.OpenApi.IOpenApiSchemaTransformer
+        internal sealed class IdSchemaTransformer : IOpenApiSchemaTransformer
         {
-            public async global::System.Threading.Tasks.Task TransformAsync(
-                global::Microsoft.OpenApi.OpenApiSchema schema,
-                global::Microsoft.AspNetCore.OpenApi.OpenApiSchemaTransformerContext context,
-                global::System.Threading.CancellationToken cancellationToken
+            public async Task TransformAsync(
+                OpenApiSchema schema,
+                OpenApiSchemaTransformerContext context,
+                CancellationToken cancellationToken
             )
             {
                 // Route and query parameters of a parsable type are described as string (MVC reports the model type as string
@@ -60,15 +68,15 @@ namespace NetEvolve.Ids
             }
 
             // The framework drops the empty schema of an ID, so the items of a collection and the values of a dictionary are filled here.
-            private static async global::System.Threading.Tasks.Task FillElementAsync(
-                global::Microsoft.OpenApi.OpenApiSchema schema,
-                global::Microsoft.AspNetCore.OpenApi.OpenApiSchemaTransformerContext context,
-                global::System.Threading.CancellationToken cancellationToken
+            private static async Task FillElementAsync(
+                OpenApiSchema schema,
+                OpenApiSchemaTransformerContext context,
+                CancellationToken cancellationToken
             )
             {
                 var type = context.JsonTypeInfo.Type;
                 var kind = context.JsonTypeInfo.Kind;
-                if (kind is not (global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Enumerable or global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Dictionary))
+                if (kind is not (JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary))
                 {
                     return;
                 }
@@ -80,9 +88,9 @@ namespace NetEvolve.Ids
                     return;
                 }
 
-                var filled = new global::Microsoft.OpenApi.OpenApiSchema();
+                var filled = new OpenApiSchema();
                 await FillAsync(filled, element, true, context, cancellationToken).ConfigureAwait(false);
-                if (kind == global::System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Dictionary)
+                if (kind == JsonTypeInfoKind.Dictionary)
                 {
                     schema.AdditionalProperties ??= filled;
                 }
@@ -92,17 +100,17 @@ namespace NetEvolve.Ids
                 }
             }
 
-            private static async global::System.Threading.Tasks.Task FillAsync(
-                global::Microsoft.OpenApi.OpenApiSchema schema,
+            private static async Task FillAsync(
+                OpenApiSchema schema,
                 global::System.Type type,
                 bool allowNull,
-                global::Microsoft.AspNetCore.OpenApi.OpenApiSchemaTransformerContext context,
-                global::System.Threading.CancellationToken cancellationToken
+                OpenApiSchemaTransformerContext context,
+                CancellationToken cancellationToken
             )
             {
                 var raw = await context.GetOrCreateSchemaAsync(GetRawType(type)!, null, cancellationToken).ConfigureAwait(false);
-                schema.Type = allowNull && global::System.Nullable.GetUnderlyingType(type) is not null
-                    ? raw.Type | global::Microsoft.OpenApi.JsonSchemaType.Null
+                schema.Type = allowNull && Nullable.GetUnderlyingType(type) is not null
+                    ? raw.Type | JsonSchemaType.Null
                     : raw.Type;
                 schema.Format = raw.Format;
                 schema.Pattern = raw.Pattern;

@@ -2,14 +2,16 @@
 #nullable enable annotations
 #nullable disable warnings
 
-[assembly: global::Orleans.Serialization.Configuration.TypeManifestProvider(typeof(global::NetEvolve.Ids.IdOrleansTypeManifestProvider))]
+using Orleans.Serialization.Configuration;
+
+[assembly: TypeManifestProvider(typeof(global::NetEvolve.Ids.IdOrleansTypeManifestProvider))]
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated codecs and copiers of all IDs of this assembly with the Orleans serializer.</summary>
-    internal sealed class IdOrleansTypeManifestProvider : global::Orleans.Serialization.Configuration.TypeManifestProviderBase
+    internal sealed class IdOrleansTypeManifestProvider : TypeManifestProviderBase
     {
-        protected override void ConfigureInner(global::Orleans.Serialization.Configuration.TypeManifestOptions typeManifest)
+        protected override void ConfigureInner(TypeManifestOptions typeManifest)
         {
             typeManifest.Serializers.Add(typeof(global::GlobalId.OrleansCodec));
             typeManifest.Copiers.Add(typeof(global::GlobalId.OrleansCopier));

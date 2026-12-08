@@ -2,43 +2,47 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+
 namespace Shop
 {
-    [global::System.Text.Json.Serialization.JsonConverter(typeof(OrderId.SystemTextJsonConverter))]
+    [JsonConverter(typeof(OrderId.SystemTextJsonConverter))]
     internal readonly partial struct OrderId
     {
         /// <summary>Reads and writes <see cref="OrderId"/> as its raw value, exactly like the backing type.</summary>
-        internal sealed class SystemTextJsonConverter : global::System.Text.Json.Serialization.JsonConverter<OrderId>
+        internal sealed class SystemTextJsonConverter : JsonConverter<OrderId>
         {
             public override OrderId Read(
-                ref global::System.Text.Json.Utf8JsonReader reader,
+                ref Utf8JsonReader reader,
                 global::System.Type typeToConvert,
-                global::System.Text.Json.JsonSerializerOptions options
+                JsonSerializerOptions options
             ) =>
-                reader.TokenType == global::System.Text.Json.JsonTokenType.Null
-                    ? throw new global::System.Text.Json.JsonException("A JSON null cannot be converted to a non-nullable OrderId.")
+                reader.TokenType == JsonTokenType.Null
+                    ? throw new JsonException("A JSON null cannot be converted to a non-nullable OrderId.")
                     : new OrderId(Raw(options).Read(ref reader, typeof(global::System.Guid), options)!);
 
             public override void Write(
-                global::System.Text.Json.Utf8JsonWriter writer,
+                Utf8JsonWriter writer,
                 OrderId value,
-                global::System.Text.Json.JsonSerializerOptions options
+                JsonSerializerOptions options
             ) => Raw(options).Write(writer, value.Value, options);
 
             public override OrderId ReadAsPropertyName(
-                ref global::System.Text.Json.Utf8JsonReader reader,
+                ref Utf8JsonReader reader,
                 global::System.Type typeToConvert,
-                global::System.Text.Json.JsonSerializerOptions options
+                JsonSerializerOptions options
             ) => new OrderId(Raw(options).ReadAsPropertyName(ref reader, typeof(global::System.Guid), options)!);
 
             public override void WriteAsPropertyName(
-                global::System.Text.Json.Utf8JsonWriter writer,
+                Utf8JsonWriter writer,
                 OrderId value,
-                global::System.Text.Json.JsonSerializerOptions options
+                JsonSerializerOptions options
             ) => Raw(options).WriteAsPropertyName(writer, value.Value, options);
 
-            private static global::System.Text.Json.Serialization.JsonConverter<global::System.Guid> Raw(global::System.Text.Json.JsonSerializerOptions options) =>
-                global::System.Text.Json.Serialization.Metadata.JsonMetadataServices.GuidConverter;
+            private static JsonConverter<global::System.Guid> Raw(JsonSerializerOptions options) =>
+                JsonMetadataServices.GuidConverter;
         }
     }
 }

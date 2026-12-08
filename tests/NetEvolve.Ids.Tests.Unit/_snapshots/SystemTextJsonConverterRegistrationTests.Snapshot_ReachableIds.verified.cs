@@ -2,14 +2,16 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System.Text.Json;
+
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated converters of all IDs of this assembly.</summary>
     internal static class IdJsonSerializerOptionsExtensions
     {
         /// <summary>Registers the converter of every ID, so the IDs work inside a <c>JsonSerializerContext</c> that uses these options.</summary>
-        internal static global::System.Text.Json.JsonSerializerOptions AddConsumerIdConverters(
-            this global::System.Text.Json.JsonSerializerOptions options
+        internal static JsonSerializerOptions AddConsumerIdConverters(
+            this JsonSerializerOptions options
         )
         {
             options.Converters.Add(new global::GlobalId.SystemTextJsonConverter());

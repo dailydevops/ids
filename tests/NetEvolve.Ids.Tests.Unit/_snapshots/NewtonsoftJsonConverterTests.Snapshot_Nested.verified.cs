@@ -2,23 +2,25 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using Newtonsoft.Json;
+
 namespace Shop
 {
     public partial class Outer
     {
-        [global::Newtonsoft.Json.JsonConverter(typeof(OrderId.NewtonsoftJsonConverter))]
+        [JsonConverter(typeof(OrderId.NewtonsoftJsonConverter))]
         internal readonly partial struct OrderId
         {
             /// <summary>
             /// Reads and writes <see cref="OrderId"/> as its raw value for Newtonsoft.Json. The API of the library is based on
             /// <see cref="object"/>, so the ID is boxed on this path.
             /// </summary>
-            internal sealed class NewtonsoftJsonConverter : global::Newtonsoft.Json.JsonConverter
+            internal sealed class NewtonsoftJsonConverter : JsonConverter
             {
                 public override bool CanConvert(global::System.Type objectType) =>
                     objectType == typeof(OrderId) || objectType == typeof(OrderId?);
 
-                public override void WriteJson(global::Newtonsoft.Json.JsonWriter writer, object? value, global::Newtonsoft.Json.JsonSerializer serializer)
+                public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
                 {
                     if (value is OrderId id)
                     {
@@ -31,16 +33,16 @@ namespace Shop
                 }
 
                 public override object? ReadJson(
-                    global::Newtonsoft.Json.JsonReader reader,
+                    JsonReader reader,
                     global::System.Type objectType,
                     object? existingValue,
-                    global::Newtonsoft.Json.JsonSerializer serializer
+                    JsonSerializer serializer
                 )
                 {
-                    if (reader.TokenType == global::Newtonsoft.Json.JsonToken.Null)
+                    if (reader.TokenType == JsonToken.Null)
                     {
                         return objectType == typeof(OrderId)
-                            ? throw new global::Newtonsoft.Json.JsonSerializationException("A JSON null cannot be converted to a non-nullable OrderId.")
+                            ? throw new JsonSerializationException("A JSON null cannot be converted to a non-nullable OrderId.")
                             : null;
                     }
 

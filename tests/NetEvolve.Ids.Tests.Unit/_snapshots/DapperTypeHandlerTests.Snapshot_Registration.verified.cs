@@ -2,6 +2,10 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System;
+using System.Data;
+using Dapper;
+
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated Dapper type handlers of all IDs of this assembly.</summary>
@@ -18,19 +22,19 @@ namespace NetEvolve.Ids
 
         // The nullable handler is registered after the ID handler: Dapper registers the ID handler for
         // Nullable<ID> too, and that one receives DBNull for a NULL column read on its own but cannot return null.
-        private static void Add<T>(global::Dapper.SqlMapper.TypeHandler<T> handler)
+        private static void Add<T>(SqlMapper.TypeHandler<T> handler)
             where T : struct
         {
-            global::Dapper.SqlMapper.AddTypeHandler(handler);
-            global::Dapper.SqlMapper.AddTypeHandler(new NullableHandler<T>(handler));
+            SqlMapper.AddTypeHandler(handler);
+            SqlMapper.AddTypeHandler(new NullableHandler<T>(handler));
         }
 
         // Maps NULL to null for Nullable<TId> and delegates every other value to the handler of the ID.
-        private sealed class NullableHandler<T>(global::Dapper.SqlMapper.TypeHandler<T> inner)
-            : global::Dapper.SqlMapper.TypeHandler<T?>
+        private sealed class NullableHandler<T>(SqlMapper.TypeHandler<T> inner)
+            : SqlMapper.TypeHandler<T?>
             where T : struct
         {
-            public override void SetValue(global::System.Data.IDbDataParameter parameter, T? value)
+            public override void SetValue(IDbDataParameter parameter, T? value)
             {
                 if (value is { } id)
                 {
@@ -38,12 +42,12 @@ namespace NetEvolve.Ids
                 }
                 else
                 {
-                    parameter.Value = global::System.DBNull.Value;
+                    parameter.Value = DBNull.Value;
                 }
             }
 
             public override T? Parse(object value) =>
-                value is null or global::System.DBNull ? null : inner.Parse(value);
+                value is null or DBNull ? null : inner.Parse(value);
         }
     }
 }

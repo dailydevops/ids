@@ -72,9 +72,7 @@ public class MessagePackFormatterTests
             .Single(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))
             .SourceText.ToString();
 
-        _ = await Assert
-            .That(text)
-            .Contains("[global::MessagePack.MessagePackFormatter(typeof(OrderId.MessagePackFormatter))]");
+        _ = await Assert.That(text).Contains("[MessagePackFormatter(typeof(OrderId.MessagePackFormatter))]");
         _ = await Assert.That(text).DoesNotContain("sealed class MessagePackFormatter");
     }
 

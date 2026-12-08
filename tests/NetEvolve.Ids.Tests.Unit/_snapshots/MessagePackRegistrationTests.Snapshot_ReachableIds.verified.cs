@@ -2,6 +2,10 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using MessagePack;
+using MessagePack.Formatters;
+using MessagePack.Resolvers;
+
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated formatters of all IDs of this assembly.</summary>
@@ -12,19 +16,19 @@ namespace NetEvolve.Ids
         /// The options are immutable, so use the return value. Needed when no lookup through the attribute of the ID
         /// happens, for example with a source-generated or composite resolver without the standard ones.
         /// </summary>
-        internal static global::MessagePack.MessagePackSerializerOptions AddConsumerIdFormatters(
-            this global::MessagePack.MessagePackSerializerOptions options
+        internal static MessagePackSerializerOptions AddConsumerIdFormatters(
+            this MessagePackSerializerOptions options
         ) =>
             options.WithResolver(
-                global::MessagePack.Resolvers.CompositeResolver.Create(
-                    new global::MessagePack.Formatters.IMessagePackFormatter[]
+                CompositeResolver.Create(
+                    new IMessagePackFormatter[]
                     {
                         new global::GlobalId.MessagePackFormatter(),
                         new global::Shop.CustomerId.MessagePackFormatter(),
                         new global::Shop.OrderId.MessagePackFormatter(),
                         new global::Shop.Outer.LineId.MessagePackFormatter(),
                     },
-                    new global::MessagePack.IFormatterResolver[] { options.Resolver }
+                    new IFormatterResolver[] { options.Resolver }
                 )
             );
     }

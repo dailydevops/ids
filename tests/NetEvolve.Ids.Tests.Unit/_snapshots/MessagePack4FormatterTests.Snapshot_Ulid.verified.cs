@@ -2,29 +2,32 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using MessagePack;
+using SerializerFoundation;
+
 namespace Shop
 {
-    [global::MessagePack.MessagePackFormatter(typeof(OrderId.MessagePackFormatter<,>))]
+    [MessagePackFormatter(typeof(OrderId.MessagePackFormatter<,>))]
     public readonly partial struct OrderId
     {
         /// <summary>Reads and writes <see cref="OrderId"/> as its raw value, exactly like the backing type.</summary>
-        public sealed class MessagePackFormatter<TWriteBuffer, TReadBuffer> : global::MessagePack.IMessagePackFormatter<TWriteBuffer, TReadBuffer, OrderId>
-            where TWriteBuffer : struct, global::SerializerFoundation.IWriteBuffer, allows ref struct
-            where TReadBuffer : struct, global::SerializerFoundation.IReadBuffer, allows ref struct
+        public sealed class MessagePackFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, OrderId>
+            where TWriteBuffer : struct, IWriteBuffer, allows ref struct
+            where TReadBuffer : struct, IReadBuffer, allows ref struct
         {
-            private global::MessagePack.IMessagePackFormatter<TWriteBuffer, TReadBuffer, global::ByteAether.Ulid.Ulid> _raw = null!;
+            private IMessagePackFormatter<TWriteBuffer, TReadBuffer, global::ByteAether.Ulid.Ulid> _raw = null!;
 
-            public void Initialize(global::MessagePack.MessagePackFormatterResolver resolver) =>
+            public void Initialize(MessagePackFormatterResolver resolver) =>
                 _raw = resolver.GetFormatter<TWriteBuffer, TReadBuffer, global::ByteAether.Ulid.Ulid>();
 
-            public void Serialize(ref TWriteBuffer buffer, ref global::MessagePack.SerializeState state, OrderId value)
+            public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, OrderId value)
             {
                 state.Enter();
                 _raw.Serialize(ref buffer, ref state, value.Value);
                 state.Exit();
             }
 
-            public void Deserialize(ref TReadBuffer buffer, ref global::MessagePack.DeserializeState state, ref OrderId value)
+            public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref OrderId value)
             {
                 global::ByteAether.Ulid.Ulid raw = default;
                 state.Enter();

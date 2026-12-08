@@ -43,15 +43,23 @@ internal static class OrleansCodecSourceBuilder
         });
     }
 
+    private static readonly string[] _usings =
+    [
+        "System.Buffers=IBufferWriter",
+        "Orleans.Serialization.Buffers=Writer<,Reader<",
+        "Orleans.Serialization.Cloning=IDeepCopier,CopyContext",
+        "Orleans.Serialization.Codecs=IFieldCodec",
+        "Orleans.Serialization.WireProtocol=Field field",
+    ];
+
     internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, BuildStruct(declaration));
+        GeneratedSource.Wrap(declaration, _usings, BuildStruct(declaration));
 
     private static string BuildStruct(IdDeclaration declaration)
     {
         var name = GeneratedSource.GetReference(declaration);
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
-        const string orleans = "global::Orleans.Serialization";
         var declared = declaration.DeclaredMembers.AsImmutableArray();
 
         // A nested type of the same name declared by the user wins; the registration then refers to it.
@@ -59,18 +67,18 @@ internal static class OrleansCodecSourceBuilder
             ? string.Empty
             : $$"""
                     /// <summary>Writes and reads <see cref="{{name}}"/> with the codec of its raw value, so the bytes equal those of the raw value.</summary>
-                    {{accessibility}}sealed class OrleansCodec({{orleans}}.Codecs.IFieldCodec<{{type}}> raw) : {{orleans}}.Codecs.IFieldCodec<{{name}}>
+                    {{accessibility}}sealed class OrleansCodec(IFieldCodec<{{type}}> raw) : IFieldCodec<{{name}}>
                     {
                         public void WriteField<TBufferWriter>(
-                            ref {{orleans}}.Buffers.Writer<TBufferWriter> writer,
+                            ref Writer<TBufferWriter> writer,
                             uint fieldIdDelta,
                             global::System.Type? expectedType,
                             {{name}} value
                         )
-                            where TBufferWriter : global::System.Buffers.IBufferWriter<byte> =>
+                            where TBufferWriter : IBufferWriter<byte> =>
                             raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof({{name}}) ? typeof({{type}}) : expectedType, value.Value);
 
-                        public {{name}} ReadValue<TInput>(ref {{orleans}}.Buffers.Reader<TInput> reader, {{orleans}}.WireProtocol.Field field) =>
+                        public {{name}} ReadValue<TInput>(ref Reader<TInput> reader, Field field) =>
                             new {{name}}(raw.ReadValue(ref reader, field));
                     }
                 """;
@@ -79,9 +87,9 @@ internal static class OrleansCodecSourceBuilder
             ? string.Empty
             : $$"""
                     /// <summary>An ID is immutable, so the copy is the value itself.</summary>
-                    {{accessibility}}sealed class OrleansCopier : {{orleans}}.Cloning.IDeepCopier<{{name}}>
+                    {{accessibility}}sealed class OrleansCopier : IDeepCopier<{{name}}>
                     {
-                        public {{name}} DeepCopy({{name}} input, {{orleans}}.Cloning.CopyContext context) => input;
+                        public {{name}} DeepCopy({{name}} input, CopyContext context) => input;
                     }
                 """;
 
@@ -93,19 +101,23 @@ internal static class OrleansCodecSourceBuilder
         return members.Length == 0 ? header + "\n}" : header + "\n" + members + "\n}";
     }
 
+    private static readonly string _manifestHeader = GeneratedSource.CreateFixedHeader(
+        "Orleans.Serialization.Configuration"
+    );
+
     internal static string BuildManifest(ImmutableArray<string> typeNames)
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_manifestHeader);
         _ = source.Append(
             """
-            [assembly: global::Orleans.Serialization.Configuration.TypeManifestProvider(typeof(global::NetEvolve.Ids.IdOrleansTypeManifestProvider))]
+            [assembly: TypeManifestProvider(typeof(global::NetEvolve.Ids.IdOrleansTypeManifestProvider))]
 
             namespace NetEvolve.Ids
             {
                 /// <summary>Registers the generated codecs and copiers of all IDs of this assembly with the Orleans serializer.</summary>
-                internal sealed class IdOrleansTypeManifestProvider : global::Orleans.Serialization.Configuration.TypeManifestProviderBase
+                internal sealed class IdOrleansTypeManifestProvider : TypeManifestProviderBase
                 {
-                    protected override void ConfigureInner(global::Orleans.Serialization.Configuration.TypeManifestOptions typeManifest)
+                    protected override void ConfigureInner(TypeManifestOptions typeManifest)
                     {
 
             """

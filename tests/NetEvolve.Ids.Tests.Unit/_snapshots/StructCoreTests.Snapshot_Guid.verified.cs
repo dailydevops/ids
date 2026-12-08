@@ -2,13 +2,19 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System;
+using System.Buffers;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Unicode;
+
 namespace Shop.Orders
 {
-    public readonly partial struct OrderId : global::System.IEquatable<OrderId>,
-        global::System.IComparable<OrderId>, global::System.IComparable,
-        global::System.IParsable<OrderId>, global::System.ISpanParsable<OrderId>,
-        global::System.IUtf8SpanParsable<OrderId>, global::System.IFormattable,
-        global::System.ISpanFormattable, global::System.IUtf8SpanFormattable
+    public readonly partial struct OrderId : IEquatable<OrderId>,
+        IComparable<OrderId>, IComparable,
+        IParsable<OrderId>, ISpanParsable<OrderId>,
+        IUtf8SpanParsable<OrderId>, IFormattable,
+        ISpanFormattable, IUtf8SpanFormattable
     {
         private readonly global::System.Guid _value;
 
@@ -18,7 +24,7 @@ namespace Shop.Orders
 
         public static OrderId Empty => default;
 
-        public bool IsEmpty => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.Equals(_value, default);
+        public bool IsEmpty => EqualityComparer<global::System.Guid>.Default.Equals(_value, default);
 
         #if NET9_0_OR_GREATER
         public static OrderId New() => new OrderId(global::System.Guid.CreateVersion7());
@@ -26,14 +32,14 @@ namespace Shop.Orders
         public static OrderId New() => new OrderId(global::System.Guid.NewGuid());
         #endif
 
-        public bool Equals(OrderId other) => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.Equals(_value, other._value);
+        public bool Equals(OrderId other) => EqualityComparer<global::System.Guid>.Default.Equals(_value, other._value);
 
         public int CompareTo(OrderId other) => _value.CompareTo(other._value);
 
-        int global::System.IComparable.CompareTo(object? obj) =>
+        int IComparable.CompareTo(object? obj) =>
             obj is null ? 1
             : obj is OrderId other ? CompareTo(other)
-            : throw new global::System.ArgumentException("Object must be of type OrderId.", nameof(obj));
+            : throw new ArgumentException("Object must be of type OrderId.", nameof(obj));
 
         public override bool Equals(object? obj) => obj is OrderId other && Equals(other);
 
@@ -41,52 +47,52 @@ namespace Shop.Orders
 
         public override string ToString() => _value.ToString();
 
-        public string ToString(string? format, global::System.IFormatProvider? provider) =>
+        public string ToString(string? format, IFormatProvider? provider) =>
             _value.ToString(format, provider);
 
         public bool TryFormat(
-            global::System.Span<char> destination,
+            Span<char> destination,
             out int charsWritten,
-            global::System.ReadOnlySpan<char> format,
-            global::System.IFormatProvider? provider
+            ReadOnlySpan<char> format,
+            IFormatProvider? provider
         ) => _value.TryFormat(destination, out charsWritten, format);
 
         public bool TryFormat(
-            global::System.Span<byte> utf8Destination,
+            Span<byte> utf8Destination,
             out int bytesWritten,
-            global::System.ReadOnlySpan<char> format,
-            global::System.IFormatProvider? provider
+            ReadOnlySpan<char> format,
+            IFormatProvider? provider
         ) => _value.TryFormat(utf8Destination, out bytesWritten, format);
 
-        public static OrderId Parse(string s, global::System.IFormatProvider? provider) =>
+        public static OrderId Parse(string s, IFormatProvider? provider) =>
             new OrderId(global::System.Guid.Parse(s, provider));
 
-        public static OrderId Parse(global::System.ReadOnlySpan<char> s, global::System.IFormatProvider? provider) =>
+        public static OrderId Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>
             new OrderId(global::System.Guid.Parse(s, provider));
 
         #if NET10_0_OR_GREATER
-        public static OrderId Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider) =>
+        public static OrderId Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
             new OrderId(global::System.Guid.Parse(utf8Text, provider));
         #else
-        public static OrderId Parse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider)
+        public static OrderId Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider)
         {
             // Guid has the UTF-8 overloads from .NET 10: transcode into a bounded stack buffer (a Guid text is at most 68 chars).
-            global::System.Span<char> chars = stackalloc char[256];
+            Span<char> chars = stackalloc char[256];
             if (
                 utf8Text.Length <= chars.Length
-                && global::System.Text.Unicode.Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == global::System.Buffers.OperationStatus.Done
+                && Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == OperationStatus.Done
             )
             {
                 return new OrderId(global::System.Guid.Parse(chars.Slice(0, written), provider));
             }
 
-            throw new global::System.FormatException("The value is not a valid UTF-8 encoded Guid.");
+            throw new FormatException("The value is not a valid UTF-8 encoded Guid.");
         }
         #endif
 
         public static bool TryParse(
-            [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s,
-            global::System.IFormatProvider? provider,
+            [NotNullWhen(true)] string? s,
+            IFormatProvider? provider,
             out OrderId result
         )
         {
@@ -101,8 +107,8 @@ namespace Shop.Orders
         }
 
         public static bool TryParse(
-            global::System.ReadOnlySpan<char> s,
-            global::System.IFormatProvider? provider,
+            ReadOnlySpan<char> s,
+            IFormatProvider? provider,
             out OrderId result
         )
         {
@@ -118,8 +124,8 @@ namespace Shop.Orders
 
         #if NET10_0_OR_GREATER
         public static bool TryParse(
-            global::System.ReadOnlySpan<byte> utf8Text,
-            global::System.IFormatProvider? provider,
+            ReadOnlySpan<byte> utf8Text,
+            IFormatProvider? provider,
             out OrderId result
         )
         {
@@ -133,12 +139,12 @@ namespace Shop.Orders
             return false;
         }
         #else
-        public static bool TryParse(global::System.ReadOnlySpan<byte> utf8Text, global::System.IFormatProvider? provider, out OrderId result)
+        public static bool TryParse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider, out OrderId result)
         {
-            global::System.Span<char> chars = stackalloc char[256];
+            Span<char> chars = stackalloc char[256];
             if (
                 utf8Text.Length <= chars.Length
-                && global::System.Text.Unicode.Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == global::System.Buffers.OperationStatus.Done
+                && Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == OperationStatus.Done
                 && global::System.Guid.TryParse(chars.Slice(0, written), provider, out var value)
             )
             {

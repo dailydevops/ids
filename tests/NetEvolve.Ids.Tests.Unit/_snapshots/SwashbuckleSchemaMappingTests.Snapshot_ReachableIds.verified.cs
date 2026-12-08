@@ -2,38 +2,44 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
+using Swashbuckle.AspNetCore.SwaggerGen;
+using System;
+using System.Collections.Generic;
+
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the schema mapping of all IDs of this assembly.</summary>
     internal static class IdSwashbuckleSchemaExtensions
     {
-        /// <summary>Gives every ID the schema of its raw type, also as <see cref="global::System.Nullable{T}"/>.</summary>
-        internal static global::Swashbuckle.AspNetCore.SwaggerGen.SwaggerGenOptions AddConsumerIdSchemas(
-            this global::Swashbuckle.AspNetCore.SwaggerGen.SwaggerGenOptions options
+        /// <summary>Gives every ID the schema of its raw type, also as <see cref="Nullable{T}"/>.</summary>
+        internal static SwaggerGenOptions AddConsumerIdSchemas(
+            this SwaggerGenOptions options
         )
         {
             if (options is null)
             {
-                throw new global::System.ArgumentNullException(nameof(options));
+                throw new ArgumentNullException(nameof(options));
             }
 
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<global::GlobalId>(options, static () => Text(null));
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<global::GlobalId?>(options, static () => Text(null));
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<global::Shop.CustomerId>(options, static () => Text("uuid"));
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<global::Shop.CustomerId?>(options, static () => Text("uuid", true));
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<global::Shop.OrderId>(options, static () => Integer("int32"));
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<global::Shop.OrderId?>(options, static () => Integer("int32", true));
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<global::Shop.Outer.LineId>(options, static () => Integer("int64"));
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.MapType<global::Shop.Outer.LineId?>(options, static () => Integer("int64", true));
-            global::Microsoft.Extensions.DependencyInjection.SwaggerGenOptionsExtensions.AddParameterFilterInstance(options, new IdParameterFilter());
+            SwaggerGenOptionsExtensions.MapType<global::GlobalId>(options, static () => Text(null));
+            SwaggerGenOptionsExtensions.MapType<global::GlobalId?>(options, static () => Text(null));
+            SwaggerGenOptionsExtensions.MapType<global::Shop.CustomerId>(options, static () => Text("uuid"));
+            SwaggerGenOptionsExtensions.MapType<global::Shop.CustomerId?>(options, static () => Text("uuid", true));
+            SwaggerGenOptionsExtensions.MapType<global::Shop.OrderId>(options, static () => Integer("int32"));
+            SwaggerGenOptionsExtensions.MapType<global::Shop.OrderId?>(options, static () => Integer("int32", true));
+            SwaggerGenOptionsExtensions.MapType<global::Shop.Outer.LineId>(options, static () => Integer("int64"));
+            SwaggerGenOptionsExtensions.MapType<global::Shop.Outer.LineId?>(options, static () => Integer("int64", true));
+            SwaggerGenOptionsExtensions.AddParameterFilterInstance(options, new IdParameterFilter());
             return options;
         }
 
         // The schema of an ID, null for every other type.
-        private static global::Microsoft.OpenApi.IOpenApiSchema? GetSchema(global::System.Type type) =>
+        private static IOpenApiSchema? GetSchema(global::System.Type type) =>
             _schemas.TryGetValue(type, out var create) ? create() : null;
 
-        private static readonly global::System.Collections.Generic.Dictionary<global::System.Type, global::System.Func<global::Microsoft.OpenApi.IOpenApiSchema>> _schemas = new()
+        private static readonly Dictionary<global::System.Type, Func<IOpenApiSchema>> _schemas = new()
         {
             [typeof(global::GlobalId)] = static () => Text(null),
             [typeof(global::Shop.CustomerId)] = static () => Text("uuid"),
@@ -44,19 +50,19 @@ namespace NetEvolve.Ids
 
         // The ApiExplorer describes a route parameter of a type with TryParse (minimal APIs) as string, and MapType never sees
         // the ID then, so the declared type of the parameter wins.
-        internal sealed class IdParameterFilter : global::Swashbuckle.AspNetCore.SwaggerGen.IParameterFilter
+        internal sealed class IdParameterFilter : IParameterFilter
         {
             public void Apply(
-                global::Microsoft.OpenApi.IOpenApiParameter parameter,
-                global::Swashbuckle.AspNetCore.SwaggerGen.ParameterFilterContext context
+                IOpenApiParameter parameter,
+                ParameterFilterContext context
             )
             {
                 // A parameter is never nullable in the document, whatever its type.
                 var declared = context.ApiParameterDescription.ParameterDescriptor?.ParameterType;
-                declared = declared is null ? null : global::System.Nullable.GetUnderlyingType(declared) ?? declared;
+                declared = declared is null ? null : Nullable.GetUnderlyingType(declared) ?? declared;
                 if (
                     declared is not null
-                    && parameter is global::Microsoft.OpenApi.OpenApiParameter concrete
+                    && parameter is OpenApiParameter concrete
                     && GetSchema(declared) is { } schema
                 )
                 {
@@ -65,21 +71,21 @@ namespace NetEvolve.Ids
             }
         }
 
-        private static global::Microsoft.OpenApi.IOpenApiSchema Integer(string format, bool nullable = false) =>
-            new global::Microsoft.OpenApi.OpenApiSchema
+        private static IOpenApiSchema Integer(string format, bool nullable = false) =>
+            new OpenApiSchema
             {
                 Type = nullable
-                    ? global::Microsoft.OpenApi.JsonSchemaType.Integer | global::Microsoft.OpenApi.JsonSchemaType.Null
-                    : global::Microsoft.OpenApi.JsonSchemaType.Integer,
+                    ? JsonSchemaType.Integer | JsonSchemaType.Null
+                    : JsonSchemaType.Integer,
                 Format = format,
             };
 
-        private static global::Microsoft.OpenApi.IOpenApiSchema Text(string? format, bool nullable = false) =>
-            new global::Microsoft.OpenApi.OpenApiSchema
+        private static IOpenApiSchema Text(string? format, bool nullable = false) =>
+            new OpenApiSchema
             {
                 Type = nullable
-                    ? global::Microsoft.OpenApi.JsonSchemaType.String | global::Microsoft.OpenApi.JsonSchemaType.Null
-                    : global::Microsoft.OpenApi.JsonSchemaType.String,
+                    ? JsonSchemaType.String | JsonSchemaType.Null
+                    : JsonSchemaType.String,
                 Format = format,
             };
     }

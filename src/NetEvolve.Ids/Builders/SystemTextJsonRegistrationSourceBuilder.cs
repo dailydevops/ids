@@ -49,9 +49,11 @@ internal static class SystemTextJsonRegistrationSourceBuilder
         });
     }
 
+    private static readonly string _header = GeneratedSource.CreateFixedHeader("System.Text.Json");
+
     internal static string Build(ImmutableArray<string> typeNames, string assemblyIdentifier)
     {
-        var source = new StringBuilder(GeneratedSource.Header);
+        var source = new StringBuilder(_header);
         _ = source
             .Append(
                 """
@@ -61,14 +63,14 @@ internal static class SystemTextJsonRegistrationSourceBuilder
                     internal static class IdJsonSerializerOptionsExtensions
                     {
                         /// <summary>Registers the converter of every ID, so the IDs work inside a <c>JsonSerializerContext</c> that uses these options.</summary>
-                        internal static global::System.Text.Json.JsonSerializerOptions Add
+                        internal static JsonSerializerOptions Add
                 """
             )
             .Append(assemblyIdentifier)
             .Append(
                 """
                 IdConverters(
-                            this global::System.Text.Json.JsonSerializerOptions options
+                            this JsonSerializerOptions options
                         )
                         {
 
