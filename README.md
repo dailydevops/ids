@@ -178,8 +178,13 @@ It is covered by `EfCoreChangeDetectionTests` and `EfCoreChangeDetectionBenchmar
 ## Serialization performance (System.Text.Json)
 
 A System.Text.Json round trip of an ID allocates exactly as much as the raw value and produces the same
-JSON, with one exception: reading a `string`-backed ID as a dictionary key allocates 32 bytes more per key than a
-raw `string` key. A number in a JSON string (`JsonNumberHandling.AllowReadingFromString`) is read without
+JSON, with one exception: reading a `string`-backed ID as a dictionary key allocates one string more per key than a
+raw `string` key (32 bytes for a key of 3 characters, 80 bytes for 28 characters; 376 B against 296 B in the
+`StringKeyId` row of `JsonBenchmarks`). The cause is System.Text.Json, not the generated converter: for a key type with a
+custom converter the framework allocates a string of the key's length itself, even when the converter's
+`ReadAsPropertyName` ignores the reader and returns a constant, and the converter then creates the ID's string on top
+of it. The built-in `string` key avoids the second string through framework-internal code that no public API reaches,
+so the extra allocation cannot be removed from generated code and is accepted. Other backing types are not affected. A number in a JSON string (`JsonNumberHandling.AllowReadingFromString`) is read without
 allocating. The round trip takes about 3-4 % longer (a few nanoseconds). That remainder comes from the wrapper that
 System.Text.Json puts around every custom converter, which built-in types do not go through. The generated
 converter itself delegates straight to the framework converter of the backing type. The overhead is accepted.
@@ -187,7 +192,8 @@ converter itself delegates straight to the framework converter of the backing ty
 ## Dictionary keys (string)
 
 A `Dictionary<StringId, T>` looks up a key in about twice the time of a `Dictionary<string, T>` with the default
-comparer (about 30 ns against 15 ns with 1000 keys of 28 characters, .NET 11), and allocates nothing on either side.
+comparer (about 1.7 times as long, 1000 keys of 28 characters, .NET 11; the figures are in
+[docs/benchmarks.md](docs/benchmarks.md)), and allocates nothing on either side.
 The cause is not the ID: a `Dictionary<string, T>` with the default comparer uses a non-randomized string comparer that
 is private to the framework, while a `Dictionary<StringId, T>` goes through `GetHashCode()` of the struct, which
 computes the randomized Marvin hash of the string on every lookup. A direct hash of one value takes as long through
@@ -199,9 +205,8 @@ key. It is covered by `DictionaryLookupBenchmarks`.
 
 If a dictionary is hot, key it by `id.Value` (a `Dictionary<string, T>`) instead of by the ID: the lookup then takes the
 framework comparer path of the raw string. The `StringIdByValue` row of `DictionaryLookupBenchmarks` measures exactly
-that (`_string[new StringId(key).Value]`): about 15 ns against about 29.5 ns for `Dictionary<StringId, T>` and about 15 ns
-for the raw key on .NET 10 with the default settings (quiet machine, two runs each; see the measured table in the pull
-request that introduced the row). The generated `Equals`, `GetHashCode` and constructor of a string ID are plain
+that (`_string[new StringId(key).Value]`): it matches the raw key (ratio 1.00) while `Dictionary<StringId, T>` takes about 1.7
+times as long, see `DictionaryLookupBenchmarks` in [docs/benchmarks.md](docs/benchmarks.md). The generated `Equals`, `GetHashCode` and constructor of a string ID are plain
 `==`, `_value.GetHashCode()` and a null check, so they inline without dynamic PGO as well (for example NativeAOT).
 
 ## Parse performance (Guid)
