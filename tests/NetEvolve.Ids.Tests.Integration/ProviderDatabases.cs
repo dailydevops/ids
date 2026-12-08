@@ -10,7 +10,7 @@ internal static class ProviderDatabases
     private static readonly AsyncOnce<string> SqlServerConnection = new(async ct =>
     {
         var container = new MsSqlBuilder( /* dockerimage */
-            "mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-22.04"
+            "mcr.microsoft.com/mssql/server:2025-CU11-GDR1-ubuntu-22.04"
         ).Build();
         await container.StartAsync(ct);
         return container.GetConnectionString();
