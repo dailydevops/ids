@@ -84,7 +84,7 @@ internal static class DapperTypeHandlerSourceBuilder
 
         return type switch
         {
-            "string" => ("String", "(object?)value.Value ?? global::System.DBNull.Value", string.Empty),
+            "string" => ("String", "value.IsEmpty ? global::System.DBNull.Value : value.Value", string.Empty),
             "global::System.Guid" => (
                 "Guid",
                 "value.Value",

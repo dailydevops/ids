@@ -15,7 +15,7 @@ namespace Shop
             public override void SetValue(global::System.Data.IDbDataParameter parameter, OrderId value)
             {
                 parameter.DbType = global::System.Data.DbType.String;
-                parameter.Value = (object?)value.Value ?? global::System.DBNull.Value;
+                parameter.Value = value.IsEmpty ? global::System.DBNull.Value : value.Value;
             }
 
             public override OrderId Parse(object value) =>

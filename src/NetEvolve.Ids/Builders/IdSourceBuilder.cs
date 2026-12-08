@@ -141,7 +141,7 @@ internal static class IdSourceBuilder
         _ = Add(
             "N:Value",
             isString
-                ? "/// <summary>The raw value; <see langword=\"null\"/> only for <c>default</c> (see <c>Empty</c>).</summary>\npublic string Value => _value;"
+                ? "/// <summary>The raw value; <see cref=\"string.Empty\"/> for <c>default</c> (see <c>Empty</c>).</summary>\npublic string Value => _value ?? string.Empty;"
                 : $"public {type} Value => _value;"
         );
         _ = Add("N:Empty", $"public static {name} Empty => default;");

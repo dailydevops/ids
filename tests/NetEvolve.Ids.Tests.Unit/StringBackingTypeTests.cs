@@ -101,14 +101,14 @@ public class StringBackingTypeTests
     }
 
     [Test]
-    public async Task Default_HasNullValue_AndBehavesSafely(CancellationToken cancellationToken)
+    public async Task Default_HasEmptyStringValue_AndBehavesSafely(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var id = Load(Declaration, withIntegrations: false, cancellationToken);
         var empty = Activator.CreateInstance(id)!;
         var value = Create(id, "x");
 
-        _ = await Assert.That(id.GetProperty("Value")!.GetValue(empty)).IsNull();
+        _ = await Assert.That(id.GetProperty("Value")!.GetValue(empty)).IsEqualTo(string.Empty);
         _ = await Assert.That((bool)id.GetProperty("IsEmpty")!.GetValue(empty)!).IsTrue();
         _ = await Assert.That((bool)id.GetProperty("IsEmpty")!.GetValue(Create(id, string.Empty))!).IsFalse();
         _ = await Assert.That(empty.ToString()).IsEqualTo(string.Empty);
@@ -177,7 +177,7 @@ public class StringBackingTypeTests
                     public static bool TryParseChars(out string? v) { var ok = OrderId.TryParse("Abc-1".AsSpan(), null, out var r); v = r.Value; return ok; }
                     public static string? ParseUtf8() => OrderId.Parse("Ab\u00e4-1"u8, null).Value;
                     public static bool TryParseUtf8(out string? v) { var ok = OrderId.TryParse("Ab\u00e4-1"u8, null, out var r); v = r.Value; return ok; }
-                    public static bool TryParseInvalidUtf8() { var ok = OrderId.TryParse(new byte[] { 0x61, 0xFF, 0xC3 }, null, out var r); return ok || r.Value is not null; }
+                    public static bool TryParseInvalidUtf8() { var ok = OrderId.TryParse(new byte[] { 0x61, 0xFF, 0xC3 }, null, out var r); return ok || !r.IsEmpty; }
                     public static bool ParseInvalidUtf8Throws()
                     {
                         try { _ = OrderId.Parse(new byte[] { 0xFF }, null); return false; }
@@ -250,6 +250,36 @@ public class StringBackingTypeTests
         _ = await Assert.That(probe.GetMethod("FromString")!.Invoke(null, null)).IsEqualTo("x-1");
         _ = await Assert.That(probe.GetMethod("ToText")!.Invoke(null, null)).IsEqualTo("x-1");
         _ = await Assert.That(probe.GetMethod("Ef")!.Invoke(null, null)).IsEqualTo("e");
+    }
+
+    [Test]
+    public async Task Default_ThroughIntegrations_IsObserved(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = LoadAssembly(
+                """
+                using System.ComponentModel;
+                using System.Text.Json;
+                [assembly: IdSupportTypeConverter]
+                [Id<string>] public partial struct OrderId;
+                public static class Probe
+                {
+                    public static string Json() => JsonSerializer.Serialize(default(OrderId));
+                    public static string Converter() => TypeDescriptor.GetConverter(typeof(OrderId)).ConvertTo(default(OrderId), typeof(string)) as string ?? "<null>";
+                    public static string ConverterRaw() => (TypeDescriptor.GetConverter(typeof(OrderId)).ConvertTo(default(OrderId), typeof(string)) as string) ?? "<null>";
+                    public static string Ef() => (string?)new OrderId.EfCoreValueConverter().ConvertToProvider(default(OrderId)) ?? "<null>";
+                    public static string Cast() => (string?)(default(OrderId)) is null ? "<null>" : "text";
+                }
+                """,
+                withIntegrations: true,
+                cancellationToken
+            )
+            .GetType("Probe", throwOnError: true)!;
+
+        _ = await Assert.That(probe.GetMethod("Json")!.Invoke(null, null)).IsEqualTo("\"\"");
+        _ = await Assert.That(probe.GetMethod("Converter")!.Invoke(null, null)).IsEqualTo(string.Empty);
+        _ = await Assert.That(probe.GetMethod("Ef")!.Invoke(null, null)).IsEqualTo("<null>");
+        _ = await Assert.That(probe.GetMethod("Cast")!.Invoke(null, null)).IsEqualTo("<null>");
     }
 
     private static object Create(Type id, string value) => Activator.CreateInstance(id, value)!;
