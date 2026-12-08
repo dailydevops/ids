@@ -558,6 +558,31 @@ Relational operators `<`, `<=`, `>`, `>=` (per comparison of two neighbouring ar
 | UlidRawContains |  5.336 ns |  1.00 |         - |
 | UlidIdContains  |  4.735 ns |  0.89 |         - |
 
+### SpanFormatBenchmarks
+
+`TryFormat(Span<char>)` and `TryFormat(Span<byte>)` of `int`, `long`, `Guid` and `Ulid`, raw type against generated ID, per call over an array of 1024 synthetic values into a reused buffer. The generated `TryFormat` of integers and `Guid` calls the public overload of the backing type directly; only `Ulid` still goes through the generic `TryFormatCore<T>` helper.
+
+Measured on .NET 11 only, with the full default job and `DOTNET_TieredPGO=0`, two runs before (`b166dc8`) and two after (`8205226`), alternating, one process at a time. With dynamic PGO on, the `Guid` rows swap sign between builds (raw 3.55 ns / ID 2.65 ns before, raw 2.60 ns / ID 3.56 ns after, reproducible, same machine code path after the change), so those rows are not usable as a ratio. Ratio is ID to raw (before, after):
+
+| Rows           | Before (2 runs) | After (2 runs) |
+|--------------- |----------------:|---------------:|
+| GuidIdChars    | 1.13, 1.09      | 0.96, 0.96     |
+| GuidIdBytes    | 1.10, 1.08      | 0.97, 0.98     |
+| IntIdChars     | 1.00, 1.00      | 1.00, 1.00     |
+| IntIdBytes     | 0.99, 1.02      | 1.02, 1.02     |
+| LongIdChars    | 1.00, 1.03      | 1.02, 0.99     |
+| LongIdBytes    | 0.99, 1.00      | 1.00, 1.01     |
+| UlidIdChars    | 1.05, 1.08      | 1.05, 1.05     |
+| UlidIdBytes    | 1.05, 1.05      | 1.05, 1.04     |
+
+The `Ulid` rows stay at 1.04 to 1.08 on both sides: it keeps the generic helper and is not part of this change.
+
+To reproduce:
+
+```shell
+DOTNET_TieredPGO=0 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*SpanFormatBenchmarks*"
+```
+
 ## Generator
 
 Measured once on .NET 11 only, with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET SDK 11.0.100-rc.2, Intel Core i7-7567U (4 logical cores), on 2026-12-08.
