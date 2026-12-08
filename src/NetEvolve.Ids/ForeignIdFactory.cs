@@ -32,6 +32,8 @@ internal static class ForeignIdFactory
     {
         cancellationToken.ThrowIfCancellationRequested();
         var requests = ImmutableArray.CreateBuilder<ForeignRequest>();
+        // Several requests usually name the same ID, so its model is built once per run.
+        var models = new Dictionary<ISymbol, IdDeclaration?>(SymbolEqualityComparer.Default);
         foreach (var attribute in compilation.Assembly.GetAttributes())
         {
             if (
@@ -46,11 +48,18 @@ internal static class ForeignIdFactory
             }
 
             var type = attributeClass.TypeArguments[0];
+            IdDeclaration? declaration = null;
+            if (type is INamedTypeSymbol named && !models.TryGetValue(named, out declaration))
+            {
+                declaration = Create(compilation, named);
+                models.Add(named, declaration);
+            }
+
             requests.Add(
                 new ForeignRequest(
                     integration,
                     type.ToDisplayString(),
-                    type is INamedTypeSymbol named ? Create(compilation, named) : null,
+                    declaration,
                     IdDeclarationFactory.ToSourceLocation(reference.GetSyntax(cancellationToken))
                 )
             );
@@ -62,7 +71,9 @@ internal static class ForeignIdFactory
     /// <summary>Groups the requests per ID and drops everything that depends on the position in the source.</summary>
     internal static EquatableArray<ForeignModel> ToModels(EquatableArray<ForeignRequest> requests)
     {
+        // Insertion order is kept; the dictionary only finds the position of an ID already seen.
         var models = new List<ForeignModel>();
+        var positions = new Dictionary<IdDeclaration, int>();
         foreach (var request in requests.AsImmutableArray())
         {
             if (request.Declaration is null)
@@ -70,14 +81,14 @@ internal static class ForeignIdFactory
                 continue;
             }
 
-            var index = models.FindIndex(m => m.Declaration.Equals(request.Declaration));
-            if (index < 0)
+            if (positions.TryGetValue(request.Declaration, out var index))
             {
-                models.Add(new ForeignModel(request.Declaration, request.Integration));
+                models[index] = models[index] with { Requested = models[index].Requested | request.Integration };
             }
             else
             {
-                models[index] = models[index] with { Requested = models[index].Requested | request.Integration };
+                positions.Add(request.Declaration, models.Count);
+                models.Add(new ForeignModel(request.Declaration, request.Integration));
             }
         }
 
@@ -107,7 +118,7 @@ internal static class ForeignIdFactory
             type is not { TypeKind: TypeKind.Struct, Arity: 0, IsRefLikeType: false, IsRecord: false }
             || assembly is null
             || SymbolEqualityComparer.Default.Equals(assembly, compilation.Assembly)
-            || !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly)
+            || !IsAccessible(compilation, type)
         )
         {
             return null;
@@ -257,5 +268,20 @@ internal static class ForeignIdFactory
         && SymbolEqualityComparer.Default.Equals(argument.ContainingType, type);
 
     private static bool HasAccessibleNestedType(Compilation compilation, INamedTypeSymbol type, string name) =>
-        type.GetTypeMembers(name).Any(nested => compilation.IsSymbolAccessibleWithin(nested, compilation.Assembly));
+        type.GetTypeMembers(name).Any(nested => IsAccessible(compilation, nested));
+
+    // A type that is public along its whole containing chain is accessible from every assembly. That is the common case, and
+    // IsSymbolAccessibleWithin costs a lookup through the references, so it is only asked for the rest.
+    private static bool IsAccessible(Compilation compilation, INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.ContainingType)
+        {
+            if (current.DeclaredAccessibility != Accessibility.Public)
+            {
+                return compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
+            }
+        }
+
+        return true;
+    }
 }
