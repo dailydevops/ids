@@ -42,7 +42,7 @@ public class BenchmarkDocumentationTests
         );
 
         var methods = Regex
-            .Matches(source, @"\[Benchmark(?:\([^)]*\))?\]\s+public \S+ (\w+)\(")
+            .Matches(source, @"\[Benchmark(?:\([^)]*\))?\]\s+(?:\[[^\]]*\]\s+)*public \S+ (\w+)\(")
             .Select(match => match.Groups[1].Value)
             .ToArray();
 
