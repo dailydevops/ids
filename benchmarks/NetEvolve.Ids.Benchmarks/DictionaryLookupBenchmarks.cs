@@ -85,6 +85,10 @@ public class DictionaryLookupBenchmarks
     [Benchmark, BenchmarkCategory("String")]
     public int StringId() => _stringId[new StringId(_stringKey)];
 
+    /// <summary>Measures DictionaryLookup keyed by the raw value of a StringId.</summary>
+    [Benchmark, BenchmarkCategory("String")]
+    public int StringIdByValue() => _string[new StringId(_stringKey).Value];
+
     /// <summary>Measures DictionaryLookup with the raw Ulid.</summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Ulid")]
     public int UlidRaw() => _ulid[_ulidKey];

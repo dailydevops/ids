@@ -64,10 +64,11 @@ internal static class IdSourceBuilder
         var toText = "_value.ToString()";
         if (isString)
         {
-            const string Ordinal = "global::System.StringComparison.Ordinal";
             isEmpty = "_value is null";
-            equals = $"string.Equals(_value, other._value, {Ordinal})";
-            hashCode = $"_value?.GetHashCode({Ordinal}) ?? 0";
+            // string == is an ordinal comparison; the plain GetHashCode() is the ordinal hash as well.
+            // Direct operators and a block-bodied constructor inline without dynamic PGO (NativeAOT).
+            equals = "_value == other._value";
+            hashCode = "_value is null ? 0 : _value.GetHashCode()";
             compareTo = "string.CompareOrdinal(_value, other._value)";
             toText = "_value ?? string.Empty";
         }
@@ -124,7 +125,13 @@ internal static class IdSourceBuilder
         _ = Add(
             Key(".ctor", type),
             isString
-                ? $"public {name}(string value) => _value = value ?? throw new global::System.ArgumentNullException(nameof(value));"
+                ? $$"""
+                public {{name}}(string value)
+                {
+                    global::System.ArgumentNullException.ThrowIfNull(value);
+                    _value = value;
+                }
+                """
                 : $"public {name}({type} value) => _value = value;"
         );
         _ = Add(

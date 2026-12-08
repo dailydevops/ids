@@ -188,6 +188,13 @@ code, so the difference cannot be removed and is accepted. The ratio shrinks for
 dominates. Other backing types are not affected: `Dictionary<UlidId, T>` and the integer and `Guid` IDs match the raw
 key. It is covered by `DictionaryLookupBenchmarks`.
 
+If a dictionary is hot, key it by `id.Value` (a `Dictionary<string, T>`) instead of by the ID: the lookup then takes the
+framework comparer path of the raw string. The `StringIdByValue` row of `DictionaryLookupBenchmarks` measures exactly
+that (`_string[new StringId(key).Value]`): about 15 ns against about 29.5 ns for `Dictionary<StringId, T>` and about 15 ns
+for the raw key on .NET 10 with the default settings (quiet machine, two runs each; see the measured table in the pull
+request that introduced the row). The generated `Equals`, `GetHashCode` and constructor of a string ID are plain
+`==`, `_value.GetHashCode()` and a null check, so they inline without dynamic PGO as well (for example NativeAOT).
+
 ## Parse performance (Guid)
 
 Parsing a `Guid`-backed ID takes about 36 ns against about 25.5 ns for `Guid.Parse` (about 1.4x) and allocates
