@@ -148,7 +148,11 @@ internal static class IdSourceBuilder
         _ = Add("N:IsEmpty", $"public bool IsEmpty => {isEmpty};");
         if (type == "global::System.Guid")
         {
-            _ = Add("M:New()", $"public static {name} New() => new {name}(global::System.Guid.CreateVersion7());");
+            // Guid.CreateVersion7 exists from .NET 9; .NET 8 falls back to a random Guid.
+            _ = Add(
+                "M:New()",
+                $"#if NET9_0_OR_GREATER\npublic static {name} New() => new {name}(global::System.Guid.CreateVersion7());\n#else\npublic static {name} New() => new {name}(global::System.Guid.NewGuid());\n#endif"
+            );
         }
         if (declaration.BackingIsUlid)
         {

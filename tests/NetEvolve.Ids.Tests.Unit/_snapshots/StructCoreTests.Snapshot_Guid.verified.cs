@@ -20,7 +20,11 @@ namespace Shop.Orders
 
         public bool IsEmpty => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.Equals(_value, default);
 
+        #if NET9_0_OR_GREATER
         public static OrderId New() => new OrderId(global::System.Guid.CreateVersion7());
+        #else
+        public static OrderId New() => new OrderId(global::System.Guid.NewGuid());
+        #endif
 
         public bool Equals(OrderId other) => global::System.Collections.Generic.EqualityComparer<global::System.Guid>.Default.Equals(_value, other._value);
 

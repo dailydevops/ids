@@ -1,12 +1,18 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
+using Microsoft.CodeAnalysis.CSharp;
+
 public class GuidBackingTypeTests
 {
     [Test]
     public async Task New_ReturnsVersion7ValuesThatSortByCreationTime(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var id = Load("[Id<System.Guid>] public partial struct OrderId;", cancellationToken);
+        var id = Load(
+            "[Id<System.Guid>] public partial struct OrderId;",
+            cancellationToken,
+            new CSharpParseOptions(preprocessorSymbols: ["NET9_0_OR_GREATER"])
+        );
         var create = id.GetMethod("New", Type.EmptyTypes)!;
         var value = id.GetProperty("Value")!;
 
@@ -22,6 +28,39 @@ public class GuidBackingTypeTests
         _ = await Assert.That(timestamps).IsInOrder();
         _ = await Assert.That(Timestamp(later) > timestamps[^1]).IsTrue();
         _ = await Assert.That(burst.All(g => g.CompareTo(later) < 0)).IsTrue();
+    }
+
+    [Test]
+    public async Task New_WithoutNet9Symbol_UsesNewGuid(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        // The generated source is parsed with the consumer's preprocessor symbols: no NET9_0_OR_GREATER is a .NET 8 target.
+        var id = Load(
+            "[Id<System.Guid>] public partial struct OrderId;",
+            cancellationToken,
+            new CSharpParseOptions(preprocessorSymbols: ["NET8_0"])
+        );
+
+        var created = (Guid)
+            id.GetProperty("Value")!.GetValue(id.GetMethod("New", Type.EmptyTypes)!.Invoke(null, null))!;
+
+        _ = await Assert.That(created.Version).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task New_WithNet9Symbol_UsesVersion7(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = Load(
+            "[Id<System.Guid>] public partial struct OrderId;",
+            cancellationToken,
+            new CSharpParseOptions(preprocessorSymbols: ["NET9_0_OR_GREATER"])
+        );
+
+        var created = (Guid)
+            id.GetProperty("Value")!.GetValue(id.GetMethod("New", Type.EmptyTypes)!.Invoke(null, null))!;
+
+        _ = await Assert.That(created.Version).IsEqualTo(7);
     }
 
     private static long Timestamp(Guid guid)
@@ -68,7 +107,11 @@ public class GuidBackingTypeTests
         _ = await Assert.That(id.GetProperty("Value")!.GetValue(created)).IsEqualTo(Guid.Empty);
     }
 
-    private static Type Load(string source, CancellationToken cancellationToken)
+    private static Type Load(
+        string source,
+        CancellationToken cancellationToken,
+        CSharpParseOptions? parseOptions = null
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var compilation = GeneratorHarness.CreateCompilation(
@@ -76,7 +119,7 @@ public class GuidBackingTypeTests
             "using NetEvolve.Ids;\n" + source,
             cancellationToken: cancellationToken
         );
-        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
+        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken, parseOptions);
         return GeneratorHarness.Load(updated).GetType("OrderId", throwOnError: true)!;
     }
 }
