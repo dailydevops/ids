@@ -98,6 +98,7 @@ internal static class IdDeclarationFactory
         var backingType = attribute.AttributeClass!.TypeArguments[0];
         var backingTypeName = backingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         var isUlid = IsUlid(backingType);
+        var (isPartial, declaresMembers) = Inspect(symbol, cancellationToken);
 
         // The model carries no location, so an edit that only moves the ID leaves it equal. The locations are added
         // below, and only for what the diagnostics of the declaration need.
@@ -107,14 +108,14 @@ internal static class IdDeclarationFactory
             Escape(symbol.Name),
             symbol.DeclaredAccessibility,
             GetKeyword(symbol),
-            IsPartial(symbol, cancellationToken),
+            isPartial,
             symbol.IsRefLikeType,
             symbol.TypeParameters.Length,
             backingTypeName,
             isUlid || IsBuiltIn(backingType, backingTypeName),
             isUlid,
             SourceLocation.None,
-            new EquatableArray<string>(GetDeclaredMembers(symbol)),
+            declaresMembers ? new EquatableArray<string>(GetDeclaredMembers(symbol)) : default,
             hasJsonConverter,
             hasTypeConverter,
             SourceLocation.None,
@@ -315,23 +316,40 @@ internal static class IdDeclarationFactory
             _ => "type",
         };
 
-    private static bool IsPartial(INamedTypeSymbol symbol, CancellationToken cancellationToken)
+    private static bool IsPartial(INamedTypeSymbol symbol, CancellationToken cancellationToken) =>
+        Inspect(symbol, cancellationToken).IsPartial;
+
+    // One walk over the declaring syntax. The symbol only needs to be asked for its members when a part declares
+    // any, which is rare for an ID; a type without members (or with a parameter list, for a record) has none to key.
+    private static (bool IsPartial, bool DeclaresMembers) Inspect(
+        INamedTypeSymbol symbol,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var isPartial = false;
+        var declaresMembers = false;
         foreach (var reference in symbol.DeclaringSyntaxReferences)
         {
-            if (
-                reference.GetSyntax(cancellationToken) is TypeDeclarationSyntax declaration
-                && declaration.Modifiers.Any(static modifier =>
-                    modifier.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.PartialKeyword)
-                )
-            )
+            if (reference.GetSyntax(cancellationToken) is not TypeDeclarationSyntax declaration)
             {
-                return true;
+                // Not a type declaration the walk understands: keep the symbol as the source of truth.
+                declaresMembers = true;
+                continue;
+            }
+
+            declaresMembers |= declaration.Members.Count > 0 || declaration.ParameterList is not null;
+            foreach (var modifier in declaration.Modifiers)
+            {
+                if (modifier.IsKind(SyntaxKind.PartialKeyword))
+                {
+                    isPartial = true;
+                    break;
+                }
             }
         }
 
-        return false;
+        return (isPartial, declaresMembers);
     }
 
     // Accessors and compiler-generated members are skipped. Methods (including constructors and operators) are keyed
