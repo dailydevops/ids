@@ -326,13 +326,12 @@ public class StructCoreTests
         Snapshot("using NetEvolve.Ids;\n[Id<int>] internal partial struct OrderId;", cancellationToken);
 
     [Test]
-    [Arguments("int", false)]
-    [Arguments("long", false)]
-    [Arguments("System.Guid", false)]
-    [Arguments("ByteAether.Ulid.Ulid", true)]
-    public async Task TryFormat_HelperIsOnlyGeneratedWhereTheBackingTypeHasNoPublicOverload(
+    [Arguments("int")]
+    [Arguments("long")]
+    [Arguments("System.Guid")]
+    [Arguments("ByteAether.Ulid.Ulid")]
+    public async Task TryFormat_CallsTheBackingTypeDirectlyWithoutAHelper(
         string backing,
-        bool helper,
         CancellationToken cancellationToken
     )
     {
@@ -343,11 +342,12 @@ public class StructCoreTests
             MessagePackReferences.Ulid(),
             cancellationToken
         );
-        var (_, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+        var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
 
         var generated = GeneratedIds(driver).Single().SourceText.ToString();
 
-        _ = await Assert.That(generated.Contains("TryFormatCore", StringComparison.Ordinal)).IsEqualTo(helper);
+        _ = await Assert.That(generated.Contains("TryFormatCore", StringComparison.Ordinal)).IsFalse();
+        _ = await Assert.That(updated.GetDiagnostics(cancellationToken)).IsEmpty();
     }
 
     private static async Task Snapshot(string source, CancellationToken cancellationToken)

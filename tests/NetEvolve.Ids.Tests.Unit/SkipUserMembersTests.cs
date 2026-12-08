@@ -84,7 +84,7 @@ public class SkipUserMembersTests
     }
 
     [Test]
-    public async Task Id_UlidUserDeclaredHelperName_GeneratedHelperIsRenamedAndUserMemberStays(
+    public async Task Id_UlidUserDeclaredHelperName_UserMemberStaysAndNothingIsGeneratedNextToIt(
         CancellationToken cancellationToken
     )
     {
@@ -122,12 +122,11 @@ public class SkipUserMembersTests
         );
         var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
 
-        // Without the unique name the generated char helper would be a second TryFormatCore<T> with the same signature.
         _ = await Assert.That(updated.GetDiagnostics(cancellationToken)).IsEmpty();
 
         var id = GeneratorHarness.Load(updated).GetType("Shop.OrderId", throwOnError: true)!;
         var instance = Activator.CreateInstance(id)!;
-        // The generated code calls its renamed helper, so the ID formats its real value (a Ulid is 26 characters) ...
+        // The generated code does not call the user's helper, so the ID formats its real value (a Ulid is 26 characters) ...
         var buffer = new char[40];
         _ = await Assert.That(((ISpanFormattable)instance).TryFormat(buffer, out var written, default, null)).IsTrue();
         _ = await Assert.That(written).IsEqualTo(26);
@@ -135,10 +134,11 @@ public class SkipUserMembersTests
         _ = await Assert.That(((IUtf8SpanFormattable)instance).TryFormat(utf8, out var bytes, default, null)).IsTrue();
         _ = await Assert.That(bytes).IsEqualTo(26);
 
-        // ... and the user's own member stays the only TryFormatCore; the generated helpers carry the renamed name.
+        // ... and the user's own member stays the only TryFormatCore; nothing is generated next to it.
         var helpers = id.GetMethods(BindingFlags.Static | BindingFlags.NonPublic);
-        _ = await Assert.That(helpers.Count(m => m.Name == "TryFormatCore")).IsEqualTo(1);
-        _ = await Assert.That(helpers.Count(m => m.Name == "TryFormatCore_")).IsEqualTo(2);
+        _ = await Assert
+            .That(helpers.Count(m => m.Name.StartsWith("TryFormatCore", StringComparison.Ordinal)))
+            .IsEqualTo(1);
     }
 
     [Test]

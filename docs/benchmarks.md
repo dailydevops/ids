@@ -565,7 +565,7 @@ Relational operators `<`, `<=`, `>`, `>=` (per comparison of two neighbouring ar
 
 ### SpanFormatBenchmarks
 
-`TryFormat(Span<char>)` and `TryFormat(Span<byte>)` of `int`, `long`, `Guid` and `Ulid`, raw type against generated ID, per call over an array of 1024 synthetic values into a reused buffer. The generated `TryFormat` of integers and `Guid` calls the public overload of the backing type directly; only `Ulid` still goes through the generic `TryFormatCore<T>` helper.
+`TryFormat(Span<char>)` and `TryFormat(Span<byte>)` of `int`, `long`, `Guid` and `Ulid`, raw type against generated ID, per call over an array of 1024 synthetic values into a reused buffer. The generated `TryFormat` of integers, `Guid` and `Ulid` calls the public overload of the backing type directly.
 
 Measured on .NET 11 only, with the full default job and `DOTNET_TieredPGO=0`, two runs before (`b166dc8`) and two after (`8205226`), alternating, one process at a time. With dynamic PGO on, the `Guid` rows swap sign between builds (raw 3.55 ns / ID 2.65 ns before, raw 2.60 ns / ID 3.56 ns after, reproducible, same machine code path after the change), so those rows are not usable as a ratio. Ratio is ID to raw (before, after):
 
