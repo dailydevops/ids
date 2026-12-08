@@ -15,6 +15,17 @@
         "Microsoft.CodeAnalysis.CSharp.Workspaces"
       ],
       "enabled": false
+    },
+    {
+      "description": "NSwag.AspNetCore and NSwag.Generation must be updated together under central package management (NU1109 otherwise).",
+      "groupName": "NSwag packages",
+      "groupSlug": "nswag-packages",
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "NSwag.*"
+      ]
     }
   ]
 }
