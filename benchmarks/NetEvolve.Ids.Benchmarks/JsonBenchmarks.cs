@@ -12,6 +12,9 @@ public class JsonBenchmarks
     private readonly long _long = 1234567890123L;
     private readonly Guid _guid = new("7f9619ff-8b86-d011-b42d-00c04fc964ff");
     private readonly string _string = "order-2024-000042-eu-west-1";
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    private readonly byte[] _quotedInt = "\"123456\""u8.ToArray();
+    private readonly byte[] _quotedLong = "\"1234567890123\""u8.ToArray();
     private readonly ByteAether.Ulid.Ulid _ulid = ByteAether.Ulid.Ulid.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV", null);
 
     /// <summary>Measures Json with the raw int.</summary>
@@ -58,4 +61,12 @@ public class JsonBenchmarks
     [Benchmark, BenchmarkCategory("String")]
     public string? StringId() =>
         JsonSerializer.Deserialize<StringId>(JsonSerializer.SerializeToUtf8Bytes(new StringId(_string))).Value;
+
+    /// <summary>Measures reading a number in a JSON string into the generated IntId.</summary>
+    [Benchmark, BenchmarkCategory("IntQuoted")]
+    public int IntIdQuoted() => JsonSerializer.Deserialize<IntId>(_quotedInt, Web).Value;
+
+    /// <summary>Measures reading a number in a JSON string into the generated LongId.</summary>
+    [Benchmark, BenchmarkCategory("LongQuoted")]
+    public long LongIdQuoted() => JsonSerializer.Deserialize<LongId>(_quotedLong, Web).Value;
 }

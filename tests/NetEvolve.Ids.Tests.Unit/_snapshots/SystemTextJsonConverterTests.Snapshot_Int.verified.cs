@@ -19,7 +19,9 @@ namespace Shop
                     ? throw new global::System.Text.Json.JsonException("A JSON null cannot be converted to a non-nullable OrderId.")
                     : reader.TokenType == global::System.Text.Json.JsonTokenType.String
                         && (options.NumberHandling & global::System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString) != 0
-                        && int.TryParse(reader.GetString(), global::System.Globalization.NumberStyles.AllowLeadingSign, global::System.Globalization.CultureInfo.InvariantCulture, out var number)
+                        && (!reader.HasValueSequence && !reader.ValueIsEscaped
+                            ? int.TryParse(reader.ValueSpan, global::System.Globalization.NumberStyles.AllowLeadingSign, global::System.Globalization.CultureInfo.InvariantCulture, out var number)
+                            : int.TryParse(reader.GetString(), global::System.Globalization.NumberStyles.AllowLeadingSign, global::System.Globalization.CultureInfo.InvariantCulture, out number))
                         ? new OrderId(number)
                     : new OrderId(Raw(options).Read(ref reader, typeof(int), options)!);
 

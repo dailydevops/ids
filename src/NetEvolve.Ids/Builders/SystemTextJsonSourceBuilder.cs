@@ -54,6 +54,8 @@ internal static class SystemTextJsonSourceBuilder
             declaration.HasJsonConverterAttribute || declaration.IsForeign
                 ? string.Empty
                 : $"[{json}.Serialization.JsonConverter(typeof({name}.SystemTextJsonConverter))]\n";
+        // The UTF-8 bytes are parsed in place, which allocates nothing. A value that is escaped or split over several
+        // segments has no contiguous raw text, so it is unescaped through GetString as before.
         // The converter of the framework reads a number from a string only on the serializer's own path, which a call to
         // its Read bypasses. Without this branch a string such as "7" fails for an ID while the raw value reads it, under
         // JsonNumberHandling.AllowReadingFromString, which is how FastEndpoints binds a query collection. Anything the
@@ -63,7 +65,9 @@ internal static class SystemTextJsonSourceBuilder
         var numberInString = IdSourceBuilder.IntegerTypes.Contains(type)
             ? $": reader.TokenType == {json}.JsonTokenType.String\n"
                 + $"{pad}    && (options.NumberHandling & {json}.Serialization.JsonNumberHandling.AllowReadingFromString) != 0\n"
-                + $"{pad}    && {type}.TryParse(reader.GetString(), global::System.Globalization.NumberStyles.{styles}, global::System.Globalization.CultureInfo.InvariantCulture, out var number)\n"
+                + $"{pad}    && (!reader.HasValueSequence && !reader.ValueIsEscaped\n"
+                + $"{pad}        ? {type}.TryParse(reader.ValueSpan, global::System.Globalization.NumberStyles.{styles}, global::System.Globalization.CultureInfo.InvariantCulture, out var number)\n"
+                + $"{pad}        : {type}.TryParse(reader.GetString(), global::System.Globalization.NumberStyles.{styles}, global::System.Globalization.CultureInfo.InvariantCulture, out number))\n"
                 + $"{pad}    ? new {name}(number)\n{pad}"
             : string.Empty;
         var header = $$"""
