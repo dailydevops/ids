@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Turns BenchmarkDotNet result files into the generated tables of docs/comparison.md, run by the workflow comparison-benchmarks.yml. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetEvolve.Ids.Tests.Unit" />
+  </ItemGroup>
+</Project>
