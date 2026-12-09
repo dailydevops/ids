@@ -1,5 +1,8 @@
 namespace NetEvolve.Ids.Builders;
 
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Integration;
+
 /// <summary>Renders the nested Newtonsoft.Json converter of an ID from its model.</summary>
 internal static class NewtonsoftJsonSourceBuilder
 {

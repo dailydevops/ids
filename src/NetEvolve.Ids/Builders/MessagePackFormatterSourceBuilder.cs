@@ -3,6 +3,9 @@ namespace NetEvolve.Ids.Builders;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Renders the nested MessagePack formatter of an ID from its model, and the one registration per compilation for the

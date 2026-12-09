@@ -3,6 +3,9 @@ namespace NetEvolve.Ids.Builders;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Renders the one <c>Destructure{Assembly}Ids</c> extension method per compilation that registers one Serilog

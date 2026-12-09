@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Builders;
 
 using System.Text;
+using NetEvolve.Ids.Declarations;
 
 /// <summary>Renders the generated part of an ID struct from its model.</summary>
 internal static class IdSourceBuilder

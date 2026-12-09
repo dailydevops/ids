@@ -1,5 +1,7 @@
 namespace NetEvolve.Ids.Builders;
 
+using NetEvolve.Ids.Declarations;
+
 /// <summary>Renders the nested <c>TypeConverter</c> of an ID from its model.</summary>
 internal static class TypeConverterSourceBuilder
 {
