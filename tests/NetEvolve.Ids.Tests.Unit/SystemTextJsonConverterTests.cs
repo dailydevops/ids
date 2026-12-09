@@ -248,6 +248,131 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [Arguments("byte")]
+    [Arguments("sbyte")]
+    [Arguments("short")]
+    [Arguments("ushort")]
+    [Arguments("int")]
+    [Arguments("uint")]
+    [Arguments("long")]
+    [Arguments("ulong")]
+    public async Task Json_NumberHandlingOption_BehavesLikeTheRawValue(
+        string backing,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using System;
+            using System.Collections.Generic;
+            using System.Text.Json;
+            using System.Text.Json.Serialization;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<{{backing}}>] public partial struct OrderId;
+                public sealed class AsString { [JsonNumberHandling(JsonNumberHandling.WriteAsString)] public OrderId Id { get; set; } }
+                public sealed class RawAsString { [JsonNumberHandling(JsonNumberHandling.WriteAsString)] public {{backing}} Id { get; set; } }
+                public sealed class FromString { [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public OrderId Id { get; set; } }
+                public sealed class RawFromString { [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public {{backing}} Id { get; set; } }
+                public static class Probe
+                {
+                    public static string[] Cases() =>
+                    [
+                        "WriteAsString", "AllowReadingFromString", "Both", "Default",
+                    ];
+
+                    private static JsonSerializerOptions Options(string name) =>
+                        name switch
+                        {
+                            "WriteAsString" => new() { NumberHandling = JsonNumberHandling.WriteAsString },
+                            "AllowReadingFromString" => new() { NumberHandling = JsonNumberHandling.AllowReadingFromString },
+                            "Both" => new() { NumberHandling = JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString },
+                            _ => new(),
+                        };
+
+                    // [label, raw, id] for every case.
+                    public static string[][] Outcomes()
+                    {
+                        var list = new List<string[]>();
+                        foreach (var name in Cases())
+                        {
+                            var o = Options(name);
+                            list.Add([name + " write", Write({{backing}}.Parse("5"), o), Write(new OrderId({{backing}}.Parse("5")), o)]);
+                            list.Add([name + " write array", Write(new List<{{backing}}> { 5 }, o), Write(new List<OrderId> { new OrderId(5) }, o)]);
+                            list.Add([name + " write dictionary key", Write(new Dictionary<{{backing}}, int> { [5] = 1 }, o), Write(new Dictionary<OrderId, int> { [new OrderId(5)] = 1 }, o)]);
+                            list.Add([name + " read number", Read<{{backing}}>("5", o), Read<OrderId>("5", o)]);
+                            list.Add([name + " read string", Read<{{backing}}>("\"5\"", o), Read<OrderId>("\"5\"", o)]);
+                            list.Add([name + " read dictionary key", Read<Dictionary<{{backing}}, int>>("{\"5\":1}", o), Read<Dictionary<OrderId, int>>("{\"5\":1}", o)]);
+                        }
+
+                        return [.. list];
+                    }
+
+                    private static string Write<T>(T value, JsonSerializerOptions? o) => JsonSerializer.Serialize(value, o);
+
+                    // The attribute on a property: [raw, id]. The framework validates the property type before it asks the converter.
+                    public static string[] Attribute() =>
+                    [
+                        Attempt(() => Write(new RawAsString { Id = 5 }, null)),
+                        Attempt(() => Write(new AsString { Id = new OrderId(5) }, null)),
+                        Attempt(() => Read<RawFromString>("{\"Id\":\"5\"}", null)),
+                        Attempt(() => Read<FromString>("{\"Id\":\"5\"}", null)),
+                    ];
+
+                    private static string Attempt(Func<string> action)
+                    {
+                        try { return action(); }
+                        catch (Exception exception) { return exception.GetType().Name; }
+                    }
+
+                    private static string Read<T>(string json, JsonSerializerOptions? o)
+                    {
+                        try
+                        {
+                            return Render(JsonSerializer.Deserialize<T>(json, o));
+                        }
+                        catch (Exception exception) { return exception.GetType().Name; }
+                    }
+
+                    private static string Render(object? value) =>
+                        value switch
+                        {
+                            null => "null",
+                            OrderId id => id.Value.ToString(),
+                            AsString a => a.Id.Value.ToString(),
+                            FromString f => f.Id.Value.ToString(),
+                            RawFromString raw => raw.Id.ToString(),
+                            System.Collections.IDictionary d => string.Join(",", System.Linq.Enumerable.Select(System.Linq.Enumerable.Cast<object>(d.Keys), Render)),
+                            _ => value.ToString()!,
+                        };
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var rows = (string[][])
+            assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Outcomes")!.Invoke(null, null)!;
+
+        var differences = rows.Where(row => row[1] != row[2]).Select(row => $"{row[0]}: raw={row[1]} id={row[2]}");
+        _ = await Assert.That(string.Join("\n", differences)).IsEqualTo(string.Empty);
+
+        // Guard against a vacuous comparison: the raw value does write a string under WriteAsString.
+        _ = await Assert.That(rows[0][1]).IsEqualTo("\"5\"");
+
+        // [JsonNumberHandling] on a property is rejected by the serializer for a type that is not a number, so an ID
+        // cannot honor it through a converter; it fails loudly instead of silently ignoring the attribute.
+        var attribute = (string[])
+            assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Attribute")!.Invoke(null, null)!;
+        _ = await Assert.That(attribute[0]).IsEqualTo("{\"Id\":\"5\"}");
+        _ = await Assert.That(attribute[1]).IsEqualTo("InvalidOperationException");
+        _ = await Assert.That(attribute[2]).IsEqualTo("5");
+        _ = await Assert.That(attribute[3]).IsEqualTo("InvalidOperationException");
+    }
+
+    [Test]
     [Arguments("int", "42")]
     [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
     [Arguments("string", "\"abc\"")]
