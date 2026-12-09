@@ -5,9 +5,27 @@ using System.Text.Json;
 internal static class Cli
 {
     private const string Usage =
-        "Usage: --results <directory> [--log <file>] --document <file> --date <yyyy-MM-dd> --commit <sha> --command <text>";
+        "Usage: --results <directory> [--log <file>] --document <file> --packages <Directory.Packages.props> --date <yyyy-MM-dd> --commit <sha> --command <text> [--load-start <text> --load-end <text>]";
 
-    private static readonly string[] _required = ["--results", "--document", "--date", "--commit", "--command"];
+    // The packages of the comparison and the framework the benchmarks run on (-f of the benchmark command).
+    private const string Framework = "net11.0";
+    private static readonly string[] _packages =
+    [
+        "StronglyTypedId",
+        "StronglyTypedId.Templates",
+        "Vogen",
+        "Microsoft.EntityFrameworkCore.Sqlite",
+    ];
+
+    private static readonly string[] _required =
+    [
+        "--results",
+        "--document",
+        "--packages",
+        "--date",
+        "--commit",
+        "--command",
+    ];
 
     internal static int Run(string[] args, TextWriter error)
     {
@@ -27,7 +45,14 @@ internal static class Cli
         try
         {
             var results = ResultReader.Read(options["--results"], options.GetValueOrDefault("--log"));
-            var run = new RunInfo(options["--date"], options["--commit"], options["--command"]);
+            var run = new RunInfo(
+                options["--date"],
+                options["--commit"],
+                options["--command"],
+                PackageVersions.Read(File.ReadAllText(options["--packages"]), _packages, Framework),
+                options.GetValueOrDefault("--load-start"),
+                options.GetValueOrDefault("--load-end")
+            );
             var path = options["--document"];
             var document = File.ReadAllText(path);
             var updated = MarkerDocument.Replace(document, ComparisonTables.Build(results, run));
@@ -38,7 +63,8 @@ internal static class Cli
 
             return 0;
         }
-        catch (Exception exception) when (exception is InvalidDataException or IOException or JsonException)
+        catch (Exception exception)
+            when (exception is InvalidDataException or IOException or JsonException or System.Xml.XmlException)
         {
             error.WriteLine(exception.Message);
             return 1;

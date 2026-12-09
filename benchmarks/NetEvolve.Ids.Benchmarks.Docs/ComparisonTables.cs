@@ -187,20 +187,30 @@ internal static class ComparisonTables
     internal static string Environment(BenchmarkResults results, RunInfo run)
     {
         var host = results.Host;
-        return string.Join(
-            '\n',
-            [
-                "| | |",
-                "|---|---|",
-                $"| Date | {run.Date} |",
-                $"| Benchmark sources | commit `{run.Commit[..Math.Min(7, run.Commit.Length)]}` |",
-                $"| Command | `{run.Command}` |",
-                $"| BenchmarkDotNet | {host.BenchmarkDotNetVersion}, `{results.Toolchain}` |",
-                $"| Runtime | {host.RuntimeVersion}, {host.Architecture} RyuJIT; SDK {host.DotNetCliVersion} |",
-                $"| Machine | {host.ProcessorName}, {host.PhysicalProcessorCount} CPU, {host.LogicalCoreCount} logical and {host.PhysicalCoreCount} physical cores, {host.OsVersion} |",
-                "| Not measured | .NET 10 (one runtime is measured), the generators in an IDE or with the other analyzers of the packages |",
-            ]
+        var commit = run.Commit[..Math.Min(7, run.Commit.Length)];
+        var rows = new List<string>
+        {
+            "| | |",
+            "|---|---|",
+            $"| Date | {run.Date} |",
+            $"| Benchmark sources | commit `{commit}` |",
+            $"| Command | `{run.Command}`, the full default job, in-process |",
+            $"| BenchmarkDotNet | {host.BenchmarkDotNetVersion}, `{results.Toolchain}` |",
+            $"| Runtime | {host.RuntimeVersion}, {host.Architecture} RyuJIT; SDK {host.DotNetCliVersion} |",
+            $"| Machine | {host.ProcessorName}, {host.PhysicalProcessorCount} CPU, {host.LogicalCoreCount} logical and {host.PhysicalCoreCount} physical cores, {host.OsVersion} |",
+        };
+        if (run.LoadStart is not null && run.LoadEnd is not null)
+        {
+            rows.Add($"| Load average (1, 5, 15 minutes) | {run.LoadStart} at the start, {run.LoadEnd} at the end |");
+        }
+
+        rows.Add(
+            $"| Packages | NetEvolve.Ids from commit `{commit}`, {string.Join(", ", run.Packages.Select(package => $"{package.Name} {package.Version}"))} |"
         );
+        rows.Add(
+            "| Not measured | .NET 10 (one runtime is measured), the generators in an IDE or with the other analyzers of the packages |"
+        );
+        return string.Join('\n', rows);
     }
 
     private static string Kebab(string pascal) =>

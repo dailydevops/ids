@@ -56,10 +56,12 @@ jobs:
 
       - name: Run the comparison benchmarks
         shell: bash
-        run: >
-          dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0
-          -- --filter "*Comparison*" --exporters json --artifacts "$RUNNER_TEMP/benchmarks"
-          2>&1 | tee "$RUNNER_TEMP/benchmarks.log"
+        run: |
+          cut -d ' ' -f 1-3 /proc/loadavg > "$RUNNER_TEMP/load-start"
+          dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 \
+            -- --filter "*Comparison*" --exporters json --artifacts "$RUNNER_TEMP/benchmarks" \
+            2>&1 | tee "$RUNNER_TEMP/benchmarks.log"
+          cut -d ' ' -f 1-3 /proc/loadavg > "$RUNNER_TEMP/load-end"
 
       - name: Update docs/comparison.md
         shell: bash
@@ -70,6 +72,9 @@ jobs:
             --results "$RUNNER_TEMP/benchmarks" \
             --log "$RUNNER_TEMP/benchmarks.log" \
             --document docs/comparison.md \
+            --packages Directory.Packages.props \
+            --load-start "$(cat "$RUNNER_TEMP/load-start")" \
+            --load-end "$(cat "$RUNNER_TEMP/load-end")" \
             --date "$(date -u +%F)" \
             --commit "$GITHUB_SHA" \
             --command "$BENCHMARK_COMMAND"
@@ -90,7 +95,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/comparison.md
           git commit -m "docs: refresh the comparison benchmarks [skip ci]"
-          git push origin HEAD:main
+          if ! git push origin HEAD:main; then
+            echo "::error title=Push rejected::The push to main was rejected. Check that the deploy key has write access and that the ruleset of main lists Deploy keys in its bypass list; if main moved in the meantime, the next run starts again."
+            exit 1
+          fi
 
       - name: Upload the benchmark results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

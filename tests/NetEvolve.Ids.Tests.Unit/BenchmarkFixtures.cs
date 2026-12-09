@@ -21,7 +21,10 @@ internal static class BenchmarkFixtures
     internal static readonly RunInfo Run = new(
         "2030-01-02",
         "0123456789abcdef0123456789abcdef01234567",
-        "synthetic command"
+        "synthetic command",
+        [("PackageA", "1.0.0-beta01"), ("PackageB", "2.3.4")],
+        "0.10 0.20 0.30",
+        "0.40 0.50 0.60"
     );
 
     private static readonly string[] _libraries = ["Raw", "Ids", "StronglyTyped", "Vogen", "VogenNoValidation"];

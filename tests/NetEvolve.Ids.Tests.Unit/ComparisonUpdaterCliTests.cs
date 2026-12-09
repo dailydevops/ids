@@ -5,6 +5,16 @@ using NetEvolve.Ids.Benchmarks.Docs;
 
 public class ComparisonUpdaterCliTests
 {
+    private const string PackageProps = """
+        <Project><ItemGroup>
+          <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.1" Condition=" '$(TargetFramework)' == 'net10.0' " />
+          <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.2" Condition=" '$(TargetFramework)' == 'net11.0' " />
+          <PackageVersion Include="StronglyTypedId" Version="1.0.0" />
+          <PackageVersion Include="StronglyTypedId.Templates" Version="1.0.1" />
+          <PackageVersion Include="Vogen" Version="8.0.0" />
+        </ItemGroup></Project>
+        """;
+
     [Test]
     public async Task Run_ResultsAndDocument_ReplacesOnlyTheMarkedTables(CancellationToken cancellationToken)
     {
@@ -31,6 +41,8 @@ public class ComparisonUpdaterCliTests
                 + "Closing text.\n";
             await File.WriteAllTextAsync(documentPath, document, cancellationToken);
             using var error = new StringWriter();
+            var props = Path.Combine(directory.FullName, "Directory.Packages.props");
+            await File.WriteAllTextAsync(props, PackageProps, cancellationToken);
 
             var exitCode = Cli.Run(
                 [
@@ -46,6 +58,12 @@ public class ComparisonUpdaterCliTests
                     BenchmarkFixtures.Run.Commit,
                     "--command",
                     BenchmarkFixtures.Run.Command,
+                    "--packages",
+                    props,
+                    "--load-start",
+                    "0.10 0.20 0.30",
+                    "--load-end",
+                    "0.40 0.50 0.60",
                 ],
                 error
             );
@@ -70,6 +88,12 @@ public class ComparisonUpdaterCliTests
                     )
                 );
             _ = await Assert.That(updated).Contains("| Equals, `int` | 1.10 | 1.20 | 1.30 | 1.40 |");
+            _ = await Assert
+                .That(updated)
+                .Contains(
+                    "StronglyTypedId 1.0.0, StronglyTypedId.Templates 1.0.1, Vogen 8.0.0, Microsoft.EntityFrameworkCore.Sqlite 11.0.2"
+                )
+                .And.Contains("0.10 0.20 0.30 at the start, 0.40 0.50 0.60 at the end");
         }
         finally
         {
@@ -92,6 +116,8 @@ public class ComparisonUpdaterCliTests
                 "text\n\n<!-- benchmarks:environment:start -->\n\nold\n\n<!-- benchmarks:environment:end -->\n";
             await File.WriteAllTextAsync(documentPath, Document, cancellationToken);
             using var error = new StringWriter();
+            var props = Path.Combine(directory.FullName, "Directory.Packages.props");
+            await File.WriteAllTextAsync(props, PackageProps, cancellationToken);
 
             var exitCode = Cli.Run(
                 [
@@ -107,6 +133,8 @@ public class ComparisonUpdaterCliTests
                     "0123456789",
                     "--command",
                     "c",
+                    "--packages",
+                    props,
                 ],
                 error
             );

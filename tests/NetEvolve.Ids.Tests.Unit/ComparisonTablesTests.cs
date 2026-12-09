@@ -194,13 +194,26 @@ public class ComparisonTablesTests
                 |---|---|
                 | Date | 2030-01-02 |
                 | Benchmark sources | commit `0123456` |
-                | Command | `synthetic command` |
+                | Command | `synthetic command`, the full default job, in-process |
                 | BenchmarkDotNet | 0.0.1, `InProcessEmitToolchain` |
                 | Runtime | .NET 11.0.0 (1.2.3), X64 RyuJIT; SDK 11.0.100 |
                 | Machine | Synthetic CPU 3.00GHz, 1 CPU, 4 logical and 2 physical cores, Synthetic OS 1 |
+                | Load average (1, 5, 15 minutes) | 0.10 0.20 0.30 at the start, 0.40 0.50 0.60 at the end |
+                | Packages | NetEvolve.Ids from commit `0123456`, PackageA 1.0.0-beta01, PackageB 2.3.4 |
                 | Not measured | .NET 10 (one runtime is measured), the generators in an IDE or with the other analyzers of the packages |
                 """.ReplaceLineEndings("\n")
             );
+    }
+
+    [Test]
+    public async Task Environment_WithoutLoadAverage_LeavesTheRowOut(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var run = BenchmarkFixtures.Run with { LoadStart = null, LoadEnd = null };
+
+        var table = ComparisonTables.Environment(BenchmarkFixtures.Results(), run);
+
+        _ = await Assert.That(table).DoesNotContain("Load average").And.Contains("| Packages |");
     }
 
     [Test]

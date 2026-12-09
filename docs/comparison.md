@@ -180,7 +180,7 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 
 ### Environment
 
-The tables of this section are refreshed on Mondays and Thursdays by a workflow on a GitHub-hosted runner, which other jobs share: compare the ratios, not the absolute times.
+The benchmark tables on this page are refreshed on Mondays and Thursdays by a workflow on a GitHub-hosted runner, which other jobs share: compare the ratios, not the absolute times.
 
 <!-- benchmarks:environment:start -->
 
