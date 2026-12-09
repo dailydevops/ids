@@ -569,18 +569,20 @@ Relational operators `<`, `<=`, `>`, `>=` (per comparison of two neighbouring ar
 
 Measured on .NET 11 only, with the full default job and `DOTNET_TieredPGO=0`, two runs before (`b166dc8`) and two after (`8205226`), alternating, one process at a time. With dynamic PGO on, the `Guid` rows swap sign between builds (raw 3.55 ns / ID 2.65 ns before, raw 2.60 ns / ID 3.56 ns after, reproducible, same machine code path after the change), so those rows are not usable as a ratio. Ratio is ID to raw (before, after):
 
-| Rows           | Before (2 runs) | After (2 runs) |
-|--------------- |----------------:|---------------:|
-| GuidIdChars    | 1.13, 1.09      | 0.96, 0.96     |
-| GuidIdBytes    | 1.10, 1.08      | 0.97, 0.98     |
-| IntIdChars     | 1.00, 1.00      | 1.00, 1.00     |
-| IntIdBytes     | 0.99, 1.02      | 1.02, 1.02     |
-| LongIdChars    | 1.00, 1.03      | 1.02, 0.99     |
-| LongIdBytes    | 0.99, 1.00      | 1.00, 1.01     |
-| UlidIdChars    | 1.05, 1.08      | 1.05, 1.05     |
-| UlidIdBytes    | 1.05, 1.05      | 1.05, 1.04     |
+| Rows           | Before (2 runs) | After (2 runs) | Main `46c9227` (1 run) |
+|--------------- |----------------:|---------------:|-----------------------:|
+| GuidIdChars    | 1.13, 1.09      | 0.96, 0.96     | 0.97                   |
+| GuidIdBytes    | 1.10, 1.08      | 0.97, 0.98     | 0.94                   |
+| IntIdChars     | 1.00, 1.00      | 1.00, 1.00     | 1.01                   |
+| IntIdBytes     | 0.99, 1.02      | 1.02, 1.02     | 1.00                   |
+| LongIdChars    | 1.00, 1.03      | 1.02, 0.99     | 1.00                   |
+| LongIdBytes    | 0.99, 1.00      | 1.00, 1.01     | 1.00                   |
+| UlidIdChars    | 1.05, 1.08      | 1.05, 1.05     | 0.99                   |
+| UlidIdBytes    | 1.05, 1.05      | 1.05, 1.04     | 1.00                   |
 
-The `Ulid` rows stay at 1.04 to 1.08 on both sides: it keeps the generic helper and is not part of this change.
+The `Ulid` rows were at 1.04 to 1.08 while the generated `TryFormat` went through a generic helper. It now calls the `Ulid` overloads directly and the ratio is 0.99 to 1.00 (raw 15.7 ns, ID 15.5 ns for chars; raw 15.9 ns, ID 15.9 ns for bytes).
+
+The last column was measured once on 2026-12-09, full default job and `DOTNET_TieredPGO=0`, on commit `46c9227`; the environment is the one of the generator section below.
 
 To reproduce:
 
@@ -590,9 +592,8 @@ DOTNET_TieredPGO=0 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benc
 
 ## Generator
 
-Measured once on .NET 11 only, with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET SDK 11.0.100-rc.2, Intel Core i7-7567U (4 logical cores), on 2026-12-08.
-The machine is shared and was loaded while measuring (load average 3-6 on 4 cores, other jobs running), so read the allocation and the ratios, not single times.
-Both tables below were measured on branch commit `b979db8` (base `72b2dd5`).
+Measured once on .NET 11 only, with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET 11.0.0 (11.0.0-rc.2.26504.105), SDK 11.0.100-rc.2.26504.105, Intel Core i7-7567U (4 logical cores), on 2026-12-09, at commit `46c9227`.
+One process per class, nothing else running; the load average at the start was 0.95 (`GeneratorBenchmarks`) and 0.92 (`ForeignGeneratorBenchmarks`).
 
 To compare two builds of the generator in one run, point `IDS_BASELINE_GENERATOR` at another `NetEvolve.Ids.dll` (a build of the Roslyn 5.0 variant). The baseline is loaded into its own `AssemblyLoadContext`, and a `Generator` column (`Candidate`, `Baseline`) appears in `GeneratorBenchmarks` and `BuildCostBenchmarks`. Without the variable only `Candidate` runs.
 
@@ -610,14 +611,14 @@ The incremental runs use a driver without step tracking, like a build. A second 
 
 | Method                                          | References | Generator | Mean     | Error     | StdDev    | Allocated  |
 |------------------------------------------------ |----------- |---------- |---------:|----------:|----------:|-----------:|
-| ColdRun                                         | Runtime    | Candidate | 6.059 ms | 0.4422 ms | 1.2546 ms | 4336.34 KB |
-| IncrementalRerunAfterUnrelatedEdit              | Runtime    | Candidate | 1.637 ms | 0.0148 ms | 0.0123 ms |  449.61 KB |
-| IncrementalRerunAfterShift                      | Runtime    | Candidate | 1.792 ms | 0.0208 ms | 0.0194 ms |  489.06 KB |
-| IncrementalRerunAfterUnrelatedEditPerFileLayout | Runtime    | Candidate | 2.868 ms | 0.0441 ms | 0.0368 ms |  678.02 KB |
-| ColdRun                                         | AspNetCore | Candidate | 5.815 ms | 0.3403 ms | 1.0035 ms | 4354.25 KB |
-| IncrementalRerunAfterUnrelatedEdit              | AspNetCore | Candidate | 2.559 ms | 0.0099 ms | 0.0093 ms |  467.08 KB |
-| IncrementalRerunAfterShift                      | AspNetCore | Candidate | 2.708 ms | 0.0174 ms | 0.0154 ms |  506.11 KB |
-| IncrementalRerunAfterUnrelatedEditPerFileLayout | AspNetCore | Candidate | 3.618 ms | 0.1894 ms | 0.5586 ms |  697.12 KB |
+| ColdRun                                         | Runtime    | Candidate | 3.931 ms | 0.1138 ms | 0.3227 ms | 4730.33 KB |
+| IncrementalRerunAfterUnrelatedEdit              | Runtime    | Candidate | 1.353 ms | 0.0263 ms | 0.0314 ms |   376.4 KB |
+| IncrementalRerunAfterShift                      | Runtime    | Candidate | 1.390 ms | 0.0270 ms | 0.0266 ms |  379.78 KB |
+| IncrementalRerunAfterUnrelatedEditPerFileLayout | Runtime    | Candidate | 2.336 ms | 0.0331 ms | 0.0293 ms |  605.72 KB |
+| ColdRun                                         | AspNetCore | Candidate | 3.973 ms | 0.0761 ms | 0.0712 ms |  4747.7 KB |
+| IncrementalRerunAfterUnrelatedEdit              | AspNetCore | Candidate | 1.521 ms | 0.0197 ms | 0.0165 ms |   394.0 KB |
+| IncrementalRerunAfterShift                      | AspNetCore | Candidate | 1.561 ms | 0.0229 ms | 0.0191 ms |  397.38 KB |
+| IncrementalRerunAfterUnrelatedEditPerFileLayout | AspNetCore | Candidate | 2.562 ms | 0.0509 ms | 0.0451 ms |  628.13 KB |
 
 For comparison, the same incremental rows with the previous benchmark (the tracking driver for the timed runs, same generator, same session, same machine state): `Runtime` 16.4 ms / 678 KB (unrelated edit) and 13.0 ms / 714 KB (shift), `AspNetCore` 6.6 ms / 696 KB and 13.2 ms / 732 KB. Tracking the steps costs about 30 % of the allocation and, on this machine, a multiple of the time.
 
@@ -627,6 +628,11 @@ An assembly that requests three integrations (`EntityFramework`, `SystemTextJson
 
 - `ColdRun`: first run on a fresh driver, so every step is computed.
 - `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without requests. The requests are read from the compilation again on every edit, so this is the cost per keystroke of an assembly that uses IDs of another assembly.
+
+| Method                             | Generator | Mean     | Error     | StdDev    | Allocated |
+|----------------------------------- |---------- |---------:|----------:|----------:|----------:|
+| ColdRun                            | Candidate | 4.833 ms | 0.0816 ms | 0.0838 ms |   2.09 MB |
+| IncrementalRerunAfterUnrelatedEdit | Candidate | 3.760 ms | 0.0523 ms | 0.0489 ms |   1.29 MB |
 
 ## Build cost (BuildCostBenchmarks)
 
