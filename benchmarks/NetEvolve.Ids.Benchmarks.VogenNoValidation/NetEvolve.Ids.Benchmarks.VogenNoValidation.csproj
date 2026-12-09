@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <!-- Vogen's documented switch for value objects without the _isInitialized field (its FAQ, "Are value objects any bigger than the primitives that they wrap?").
+         It is a compilation-wide constant, so these types cannot share a project with the default configuration. -->
+    <DefineConstants>$(DefineConstants);VOGEN_NO_VALIDATION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Vogen" />
+  </ItemGroup>
+</Project>

@@ -37,6 +37,7 @@ The solution consists of one package, its tests and its benchmarks:
 ### Benchmarks
 
 - **NetEvolve.Ids.Benchmarks** - Performance of an ID against the raw value, results in [docs/benchmarks.md](docs/benchmarks.md)
+- **NetEvolve.Ids.Benchmarks.VogenNoValidation** - Vogen types compiled with `VOGEN_NO_VALIDATION`, used by the comparison benchmarks, see [docs/comparison.md](docs/comparison.md)
 
 ## Features
 
@@ -236,6 +237,7 @@ This project adheres to the Contributor Covenant [Code of Conduct](CODE_OF_CONDU
 - **[Package README](src/NetEvolve.Ids/README.md)** - Installation and usage of NetEvolve.Ids
 - **[Analyzer Rules](docs/rules/usage)** - Description of every NEID rule
 - **[Benchmarks](docs/benchmarks.md)** - Benchmark results on .NET 10 and .NET 11
+- **[Comparison](docs/comparison.md)** - Features and benchmarks compared with StronglyTypedId and Vogen
 - **[Contributing Guidelines](CONTRIBUTING.md)** - How to contribute to this project
 - **[Code of Conduct](CODE_OF_CONDUCT.md)** - Community standards and expectations
 - **[License](LICENSE)** - Project licensing information

@@ -4,12 +4,27 @@
     <PackageReference Include="ByteAether.Ulid" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Serilog" />
+    <!-- The other two generators of docs/comparison.md, each declared as its documentation recommends:
+         StronglyTypedId with the community templates (EF Core converters) and without its runtime assembly,
+         Vogen with its runtime assembly (excluding it fails at run time, see its installation topic). -->
+    <PackageReference Include="StronglyTypedId" PrivateAssets="all" ExcludeAssets="runtime" GeneratePathProperty="true" />
+    <PackageReference Include="StronglyTypedId.Templates" PrivateAssets="all" />
+    <PackageReference Include="Vogen" GeneratePathProperty="true" />
     <!-- Matches the Roslyn API version of the generator variant referenced below. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.0.*" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../NetEvolve.Ids.Benchmarks.VogenNoValidation/NetEvolve.Ids.Benchmarks.VogenNoValidation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ComparisonBuildCostBenchmarks loads the two other generators from their package folders. -->
+    <AssemblyMetadata Include="StronglyTypedIdPackage" Value="$(PkgStronglyTypedId)" />
+    <AssemblyMetadata Include="VogenPackage" Value="$(PkgVogen)" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="BenchmarkDotNet.Attributes" />
     <Using Include="BenchmarkDotNet.Configs" />
+    <Using Include="NetEvolve.Ids.Benchmarks.VogenNoValidation" />
   </ItemGroup>
   <ItemGroup>
     <!-- Runs the generator on this project, so the benchmarks use generated IDs. The assembly is referenced as well,
