@@ -1,6 +1,9 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Declarations;
 
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Foreign;
+using NetEvolve.Ids.Infrastructure;
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Diagnostics for invalid <c>[Id&lt;T&gt;]</c> declarations. The IDs form one continuous sequence, tracked in

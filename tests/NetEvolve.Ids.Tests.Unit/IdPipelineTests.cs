@@ -3,6 +3,10 @@ namespace NetEvolve.Ids.Tests.Unit;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Foreign;
+using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Infrastructure;
 
 public class IdPipelineTests
 {

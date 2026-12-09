@@ -6,6 +6,10 @@ using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using NetEvolve.Ids.Builders;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Infrastructure;
+using NetEvolve.Ids.Integration;
 
 public class GeneratedSourceTests
 {

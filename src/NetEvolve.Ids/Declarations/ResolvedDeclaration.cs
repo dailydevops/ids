@@ -1,4 +1,6 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Declarations;
+
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Location-free declaration together with the integrations resolved for it and its validity. It is computed once

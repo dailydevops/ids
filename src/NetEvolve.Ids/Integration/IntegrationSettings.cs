@@ -1,4 +1,7 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Integration;
+
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Infrastructure;
 
 /// <summary>
 /// Value-equatable, compilation-wide integration decision. It holds no symbol or compilation reference, so the

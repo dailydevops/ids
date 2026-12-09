@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Generator;
 
 /// <summary>
 /// The emitted formatter and when it is emitted. Running it against the real MessagePack package is covered by the

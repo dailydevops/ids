@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Generator;
 
 /// <summary>
 /// The emitted codec and copier and when they are emitted. Running them against the real Orleans packages is covered by the

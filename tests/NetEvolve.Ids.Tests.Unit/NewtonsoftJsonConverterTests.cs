@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Generator;
 
 /// <summary>
 /// The emitted Newtonsoft.Json converter and when it is emitted. Running it against the real library is covered by the

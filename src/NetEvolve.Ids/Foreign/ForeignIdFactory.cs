@@ -1,8 +1,11 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Foreign;
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using NetEvolve.Ids.Builders;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Infrastructure;
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Turns the assembly-level <c>[IdSupport…&lt;T&gt;]</c> requests into the same symbol-free model a local ID has, so the

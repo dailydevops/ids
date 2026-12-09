@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Declarations;
 
 /// <summary>The API of MessagePack that the referenced version offers to a formatter.</summary>
 internal enum MessagePackShape

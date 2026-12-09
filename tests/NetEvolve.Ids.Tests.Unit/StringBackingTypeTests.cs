@@ -3,6 +3,7 @@ namespace NetEvolve.Ids.Tests.Unit;
 using System.Globalization;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Generator;
 
 public class StringBackingTypeTests
 {

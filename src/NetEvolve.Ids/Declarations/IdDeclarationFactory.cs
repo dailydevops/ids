@@ -1,10 +1,13 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Declarations;
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using NetEvolve.Ids.Builders;
+using NetEvolve.Ids.Foreign;
+using NetEvolve.Ids.Infrastructure;
+using NetEvolve.Ids.Integration;
 
 /// <summary>Turns a discovered <c>[Id&lt;T&gt;]</c> declaration into its symbol-free model.</summary>
 internal static class IdDeclarationFactory

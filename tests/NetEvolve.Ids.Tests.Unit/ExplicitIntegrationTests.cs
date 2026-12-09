@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Generator;
 
 public class ExplicitIntegrationTests
 {

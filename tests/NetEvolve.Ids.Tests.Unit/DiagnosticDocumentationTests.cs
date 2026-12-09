@@ -2,6 +2,7 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 using System.Reflection;
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Declarations;
 
 public class DiagnosticDocumentationTests
 {

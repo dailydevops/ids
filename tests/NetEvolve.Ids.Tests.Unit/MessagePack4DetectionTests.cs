@@ -2,6 +2,8 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Integration;
 
 /// <summary>The detection of the major version of MessagePack: 4 moved the formatter interface and gave it three type arguments.</summary>
 public class MessagePack4DetectionTests

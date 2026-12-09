@@ -2,6 +2,11 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Foreign;
+using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Infrastructure;
+using NetEvolve.Ids.Integration;
 
 public class ForeignIdPipelineTests
 {

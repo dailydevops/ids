@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Integration;
 
 /// <summary>Integrations the generator can emit code for.</summary>
 [Flags]

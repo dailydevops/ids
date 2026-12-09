@@ -1,7 +1,9 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Integration;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Infrastructure;
 
 /// <summary>Detects the integrations of a compilation through a lookup of well-known types in their home assemblies and the auto-generation switch.</summary>
 internal static class IntegrationDetector

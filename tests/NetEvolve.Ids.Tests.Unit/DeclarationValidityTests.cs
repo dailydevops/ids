@@ -2,6 +2,9 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 using System.Reflection;
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Infrastructure;
 
 /// <summary>Keeps the validity rules and the diagnostics of a declaration in step.</summary>
 public class DeclarationValidityTests

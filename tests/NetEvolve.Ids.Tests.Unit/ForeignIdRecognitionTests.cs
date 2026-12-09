@@ -2,6 +2,9 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
 using NetEvolve.Ids.Builders;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Foreign;
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Which types of a referenced assembly count as generated IDs: the attribute of their own assembly and the public shape of the

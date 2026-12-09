@@ -2,6 +2,8 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Integration;
 
 public class IntegrationDetectionTests
 {

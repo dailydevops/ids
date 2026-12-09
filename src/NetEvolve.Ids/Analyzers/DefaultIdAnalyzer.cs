@@ -1,9 +1,10 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Analyzers;
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
+using NetEvolve.Ids.Declarations;
 
 /// <summary>
 /// Warns when an ID is created without a value through <c>default(TId)</c>, the <see langword="default"/> literal or a

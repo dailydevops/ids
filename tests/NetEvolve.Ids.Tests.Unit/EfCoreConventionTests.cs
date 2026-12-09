@@ -3,6 +3,7 @@ namespace NetEvolve.Ids.Tests.Unit;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Generator;
 
 public class EfCoreConventionTests
 {

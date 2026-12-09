@@ -2,6 +2,7 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Generator;
 
 /// <summary>
 /// The formatter of an ID for MessagePack 4, where the interface takes the buffers as type arguments. The text is checked

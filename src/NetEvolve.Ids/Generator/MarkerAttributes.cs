@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Generator;
 
 /// <summary>
 /// Source of the marker attributes emitted into every consuming compilation.

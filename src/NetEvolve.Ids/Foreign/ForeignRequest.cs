@@ -1,4 +1,8 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Foreign;
+
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Infrastructure;
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Value-equatable <c>[assembly: IdSupport…&lt;T&gt;]</c> request for an ID of a referenced assembly.

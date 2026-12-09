@@ -1,9 +1,10 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Analyzers;
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
+using NetEvolve.Ids.Declarations;
 
 /// <summary>
 /// Reports an ID that is created inside an expression tree passed to a LINQ operator on an EF Core

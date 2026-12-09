@@ -1,4 +1,6 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Generator;
+
+using NetEvolve.Ids.Integration;
 
 /// <summary>Names of the tracked pipeline steps, used by tests to observe caching.</summary>
 internal static class TrackingNames

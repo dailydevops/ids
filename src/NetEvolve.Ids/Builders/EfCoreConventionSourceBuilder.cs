@@ -4,6 +4,9 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Renders the one <c>Configure{Assembly}Ids</c> extension per compilation that registers the nested EF Core

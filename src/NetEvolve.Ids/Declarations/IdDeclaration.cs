@@ -1,7 +1,9 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Declarations;
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using NetEvolve.Ids.Infrastructure;
+using NetEvolve.Ids.Integration;
 
 /// <summary>
 /// Value-equatable description of one <c>[Id&lt;T&gt;]</c> declaration. It holds no symbol, syntax node or

@@ -2,6 +2,7 @@ namespace NetEvolve.Ids.Tests.Unit;
 
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using NetEvolve.Ids.Generator;
 
 public class IntegerBackingTypeTests
 {

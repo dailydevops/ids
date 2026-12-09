@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids;
+namespace NetEvolve.Ids.Infrastructure;
 
 using System.Collections.Immutable;
 
