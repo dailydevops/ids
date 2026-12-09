@@ -159,7 +159,7 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 
 <!-- benchmarks:ratio-json-efcore:end -->
 
-† standard deviation above 10 % of the mean, not a difference. The EF Core `Guid` group is left out because its raw baseline was noisy; its figures are in the raw tables below.
+† standard deviation above 10 % of the mean: the ratio of a marked cell is not a difference. A group whose raw baseline is noisy is left out of the ratio tables; its figures are in the raw tables below.
 
 ### Build cost
 
