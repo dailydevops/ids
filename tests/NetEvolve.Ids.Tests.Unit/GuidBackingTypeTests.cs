@@ -163,6 +163,36 @@ public class GuidBackingTypeTests
         _ = await Assert.That(actual).IsEqualTo(expected);
     }
 
+    // The fallback transcodes into a 256 char buffer: a valid Guid padded with whitespace is accepted up to 256 bytes and rejected beyond.
+    [Test]
+    [Arguments(256, true)]
+    [Arguments(257, false)]
+    public async Task ParseUtf8_WithoutNet10Symbol_PaddedGuid_IsBoundedTo256Bytes(
+        int length,
+        bool accepted,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var fallback = Load(
+            ProbeSource,
+            cancellationToken,
+            new CSharpParseOptions(preprocessorSymbols: ["NET9_0_OR_GREATER"]),
+            "Probe"
+        );
+        var input = System.Text.Encoding.UTF8.GetBytes("3f2504e0-4f89-11d3-9a0c-0305e82c3301".PadRight(length));
+
+        var outcome = Outcome(fallback, input);
+
+        _ = await Assert
+            .That(outcome)
+            .IsEqualTo(
+                accepted
+                    ? "True:3f2504e0-4f89-11d3-9a0c-0305e82c3301|3f2504e0-4f89-11d3-9a0c-0305e82c3301"
+                    : "False:-|FormatException"
+            );
+    }
+
     private static string Outcome(Type probe, byte[] input)
     {
         var tryArgs = new object?[] { input, null };

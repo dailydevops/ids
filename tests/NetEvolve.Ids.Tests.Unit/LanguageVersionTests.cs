@@ -38,7 +38,24 @@ public class LanguageVersionTests
         _ = await Assert.That(diagnostics.Any(d => d.Id == "CS8706")).IsTrue();
     }
 
-    private static Diagnostic[] Compile(string backing, LanguageVersion language, CancellationToken cancellationToken)
+    [Test]
+    public async Task Declaration_WithSemicolonBody_NeedsCSharp12(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var cs11 = Compile("int", LanguageVersion.CSharp11, cancellationToken, "partial struct OrderId;");
+        var cs12 = Compile("int", LanguageVersion.CSharp12, cancellationToken, "partial struct OrderId;");
+
+        _ = await Assert.That(cs11.Any(d => d.Id == "CS9058")).IsTrue();
+        _ = await Assert.That(cs12).IsEmpty();
+    }
+
+    private static Diagnostic[] Compile(
+        string backing,
+        LanguageVersion language,
+        CancellationToken cancellationToken,
+        string declaration = "partial struct OrderId { }"
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var options = new CSharpParseOptions(language);
@@ -47,7 +64,7 @@ public class LanguageVersionTests
             "Consumer",
             [
                 CSharpSyntaxTree.ParseText(
-                    $"using NetEvolve.Ids;\n[Id<{backing}>] public partial struct OrderId {{ }}",
+                    $"using NetEvolve.Ids;\n[Id<{backing}>] public {declaration}",
                     options,
                     cancellationToken: cancellationToken
                 ),
