@@ -34,7 +34,16 @@ namespace Shop
                 Utf8JsonWriter writer,
                 OrderId value,
                 JsonSerializerOptions options
-            ) => Raw(options).Write(writer, value.Value, options);
+            )
+            {
+                if ((options.NumberHandling & JsonNumberHandling.WriteAsString) != 0)
+                {
+                    writer.WriteStringValue(value.Value.ToString(CultureInfo.InvariantCulture));
+                    return;
+                }
+
+                Raw(options).Write(writer, value.Value, options);
+            }
 
             public override OrderId ReadAsPropertyName(
                 ref Utf8JsonReader reader,

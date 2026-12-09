@@ -178,6 +178,8 @@ It is covered by `EfCoreChangeDetectionTests` and `EfCoreChangeDetectionBenchmar
 
 ## Serialization performance (System.Text.Json)
 
+`JsonSerializerOptions.NumberHandling` applies to number-backed IDs like to the raw value; `[JsonNumberHandling]` on a property is rejected by System.Text.Json for any non-number type, so use the option.
+
 A System.Text.Json round trip of an ID allocates exactly as much as the raw value and produces the same
 JSON, with one exception: reading a `string`-backed ID as a dictionary key allocates one string more per key than a
 raw `string` key (32 bytes for a key of 3 characters, 80 bytes for 28 characters; 376 B against 296 B in the

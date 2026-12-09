@@ -87,6 +87,19 @@ internal static class SystemTextJsonSourceBuilder
                 {pad}
                 """
             : string.Empty;
+        // The framework converter of the backing type writes a number as a string only on the serializer's own path,
+        // or, before .NET 11, never from its Write, so the option is honored here. Dictionary keys are not affected.
+        const string call = "Raw(options).Write(writer, value.Value, options)";
+        var write = IdSourceBuilder.IntegerTypes.Contains(type)
+            ? "\n        {\n"
+                + "            if ((options.NumberHandling & JsonNumberHandling.WriteAsString) != 0)\n"
+                + "            {\n"
+                + "                writer.WriteStringValue(value.Value.ToString(CultureInfo.InvariantCulture));\n"
+                + "                return;\n"
+                + "            }\n\n"
+                + $"            {call};\n"
+                + "        }"
+            : $" => {call};";
         var header = $$"""
             {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
             {
@@ -112,7 +125,7 @@ internal static class SystemTextJsonSourceBuilder
                             Utf8JsonWriter writer,
                             {{name}} value,
                             JsonSerializerOptions options
-                        ) => Raw(options).Write(writer, value.Value, options);
+                        ){{write}}
 
                         public override {{name}} ReadAsPropertyName(
                             ref Utf8JsonReader reader,
