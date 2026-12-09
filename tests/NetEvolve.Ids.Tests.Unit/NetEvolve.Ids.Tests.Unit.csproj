@@ -62,6 +62,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../benchmarks/NetEvolve.Ids.Benchmarks.Docs/NetEvolve.Ids.Benchmarks.Docs.csproj" />
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn$(_RoslynVariant).csproj" />
   </ItemGroup>
 </Project>

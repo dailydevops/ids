@@ -1,0 +1,112 @@
+# Refreshes the generated tables of docs/comparison.md (the content between the benchmarks:KEY:start and
+# benchmarks:KEY:end markers; everything else of the page is hand-maintained).
+# This workflow belongs to this repository only. It is not part of the files that template-sync.yml
+# distributes from dailydevops/template-dotnet.
+# - Needs the repository secret BENCHMARKS_DEPLOY_KEY: the private half of a deploy key with write access,
+#   which is allowed to bypass the ruleset of main. Without it the job fails before it benchmarks anything.
+# - The commit message carries [skip ci]. Otherwise the push would start the CI workflow, and a successful CI run
+#   on main starts the NuGet workflow, which would release a package for a documentation change.
+name: Comparison benchmarks
+
+on:
+  schedule:
+    - cron: '0 3 * * 1,4'  # Monday and Thursday at 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comparison-benchmarks
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh docs/comparison.md
+    if: github.repository == 'dailydevops/ids' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The comparison classes take about 53 minutes per runtime on the measuring machine; one runtime runs here,
+    # on a hosted runner that can be slower, plus restore and build.
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      BENCHMARK_COMMAND: 'dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*Comparison*"'
+    steps:
+      - name: Check the deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.BENCHMARKS_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error title=Secret missing::BENCHMARKS_DEPLOY_KEY is not set. Add the private deploy key as a repository secret with this name; the job does not push with any other credential."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ssh-key: ${{ secrets.BENCHMARKS_DEPLOY_KEY }}
+          fetch-depth: 1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ vars.NE_DOTNET_TARGETFRAMEWORKS }}
+          global-json-file: ./global.json
+
+      - name: Run the comparison benchmarks
+        shell: bash
+        run: |
+          cut -d ' ' -f 1-3 /proc/loadavg > "$RUNNER_TEMP/load-start"
+          dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 \
+            -- --filter "*Comparison*" --exporters json --artifacts "$RUNNER_TEMP/benchmarks" \
+            2>&1 | tee "$RUNNER_TEMP/benchmarks.log"
+          cut -d ' ' -f 1-3 /proc/loadavg > "$RUNNER_TEMP/load-end"
+
+      - name: Update docs/comparison.md
+        shell: bash
+        run: |
+          # The benchmarks ran for about an hour; take what main holds now, the updater only touches the marked tables.
+          git pull --ff-only origin main
+          dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks.Docs -f net11.0 -- \
+            --results "$RUNNER_TEMP/benchmarks" \
+            --log "$RUNNER_TEMP/benchmarks.log" \
+            --document docs/comparison.md \
+            --packages Directory.Packages.props \
+            --load-start "$(cat "$RUNNER_TEMP/load-start")" \
+            --load-end "$(cat "$RUNNER_TEMP/load-end")" \
+            --date "$(date -u +%F)" \
+            --commit "$GITHUB_SHA" \
+            --command "$BENCHMARK_COMMAND"
+
+      - name: Commit and push
+        shell: bash
+        run: |
+          if [ -n "$(git status --porcelain | grep -v ' docs/comparison.md$')" ]; then
+            echo "::error::The update changed files other than docs/comparison.md."
+            git status --porcelain
+            exit 1
+          fi
+          if git diff --quiet -- docs/comparison.md; then
+            echo "docs/comparison.md is unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/comparison.md
+          git commit -m "docs: refresh the comparison benchmarks [skip ci]"
+          if ! git push origin HEAD:main; then
+            echo "::error title=Push rejected::The push to main was rejected. Check that the deploy key has write access and that the ruleset of main lists Deploy keys in its bypass list; if main moved in the meantime, the next run starts again."
+            exit 1
+          fi
+
+      - name: Upload the benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: comparison-benchmark-results
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/benchmarks/results
+            ${{ runner.temp }}/benchmarks.log
