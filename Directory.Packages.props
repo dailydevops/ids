@@ -6,8 +6,8 @@
   <ItemGroup>
     <GlobalPackageReference Include="CSharpier.MSBuild" Version="1.4.2" />
     <GlobalPackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
-    <GlobalPackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.100" />
-    <GlobalPackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+    <GlobalPackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101" />
+    <GlobalPackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
     <GlobalPackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" />
     <GlobalPackageReference Include="NetEvolve.Analyzer" Version="0.20.92" />
     <GlobalPackageReference Include="NetEvolve.Defaults" Version="2.10.144" />
@@ -18,12 +18,12 @@
     <GlobalPackageReference Include="Roslynator.Refactorings" Version="5.0.1" />
   </ItemGroup>
   <ItemGroup Label="Entity Framework Core, matching the target framework">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" Condition=" '$(TargetFramework)' == 'net10.0' " />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" Condition=" '$(TargetFramework)' == 'net10.0' " />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup Label="Database providers for the integration tests, matching the target framework">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" Condition=" '$(TargetFramework)' == 'net10.0' " />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" Condition=" '$(TargetFramework)' == 'net10.0' " />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" Condition=" '$(TargetFramework)' == 'net11.0' " />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" Condition=" '$(TargetFramework)' == 'net10.0' " />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
@@ -35,8 +35,8 @@
     <PackageVersion Include="Refit.Reflection" Version="17.1.0" />
   </ItemGroup>
   <ItemGroup Label="ASP.NET Core OpenAPI, matching the target framework">
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" Condition=" '$(TargetFramework)' == 'net10.0' " />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" Condition=" '$(TargetFramework)' == 'net10.0' " />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup Label="Swashbuckle (version 10 and later, Microsoft.OpenApi 2 and later), matching the target framework">
     <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerGen" Version="10.3.1" Condition=" '$(TargetFramework)' == 'net10.0' " />
