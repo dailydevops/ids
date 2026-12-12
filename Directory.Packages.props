@@ -31,7 +31,7 @@
     <PackageVersion Include="Marten" Version="9.64.0" />
   </ItemGroup>
   <ItemGroup Label="Refit REST client for the compatibility tests">
-    <PackageVersion Include="Refit" Version="17.1.0" />
+    <PackageVersion Include="Refit" Version="18.2.0" />
     <PackageVersion Include="Refit.Reflection" Version="17.1.0" />
   </ItemGroup>
   <ItemGroup Label="ASP.NET Core OpenAPI, matching the target framework">
