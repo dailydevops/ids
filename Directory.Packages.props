@@ -32,7 +32,7 @@
   </ItemGroup>
   <ItemGroup Label="Refit REST client for the compatibility tests">
     <PackageVersion Include="Refit" Version="17.1.0" />
-    <PackageVersion Include="Refit.Reflection" Version="17.1.0" />
+    <PackageVersion Include="Refit.Reflection" Version="18.2.0" />
   </ItemGroup>
   <ItemGroup Label="ASP.NET Core OpenAPI, matching the target framework">
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" Condition=" '$(TargetFramework)' == 'net10.0' " />
