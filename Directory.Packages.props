@@ -28,7 +28,7 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup Label="Marten document store for the compatibility tests">
-    <PackageVersion Include="Marten" Version="9.64.0" />
+    <PackageVersion Include="Marten" Version="10.0.1" />
   </ItemGroup>
   <ItemGroup Label="Refit REST client for the compatibility tests">
     <PackageVersion Include="Refit" Version="17.1.0" />
