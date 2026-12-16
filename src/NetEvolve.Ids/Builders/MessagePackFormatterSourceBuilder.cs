@@ -327,7 +327,7 @@ internal static class MessagePackFormatterSourceBuilder
 
                 """
             )
-            .ToString();
+            .ToGeneratedString();
     }
 
     // The pairs of buffers that the serializer of MessagePack 4 falls back to; the dispatch of its own factories lists the same.
@@ -450,6 +450,6 @@ internal static class MessagePackFormatterSourceBuilder
             _ = source.Append("                return null;\n            }\n");
         }
 
-        return source.Append("        }\n    }\n}\n").ToString();
+        return source.Append("        }\n    }\n}\n").ToGeneratedString();
     }
 }

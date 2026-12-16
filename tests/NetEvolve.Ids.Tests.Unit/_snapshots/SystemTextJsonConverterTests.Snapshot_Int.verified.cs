@@ -7,6 +7,8 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Shop
 {
@@ -14,6 +16,8 @@ namespace Shop
     public readonly partial struct OrderId
     {
         /// <summary>Reads and writes <see cref="OrderId"/> as its raw value, exactly like the backing type.</summary>
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         public sealed class SystemTextJsonConverter : JsonConverter<OrderId>
         {
             public override OrderId Read(

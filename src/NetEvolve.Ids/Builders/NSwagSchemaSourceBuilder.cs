@@ -148,6 +148,6 @@ internal static class NSwagSchemaSourceBuilder
 
                 """
             )
-            .ToString();
+            .ToGeneratedString();
     }
 }

@@ -195,7 +195,7 @@ internal static class OpenApiSchemaSourceBuilder
 
                 """
             )
-            .ToString();
+            .ToGeneratedString();
     }
 
     internal readonly record struct IdSchemaEntry(string TypeName, string BackingType);

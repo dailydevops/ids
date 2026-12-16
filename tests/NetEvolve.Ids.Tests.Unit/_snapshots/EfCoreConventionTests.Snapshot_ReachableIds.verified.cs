@@ -12,10 +12,14 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.EntityFrameworkCore.ValueGeneration;
 using System;
 using System.Collections.Generic;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated converters of all IDs of this assembly.</summary>
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal static class IdModelConfigurationBuilderExtensions
     {
         /// <summary>Registers the converter of every ID as a convention, so no per-property <c>HasConversion</c> is needed.</summary>
@@ -57,6 +61,8 @@ namespace NetEvolve.Ids
 
         // Without this, EF Core cannot tell that a collection of IDs is a collection of mapped values and takes
         // the property for a navigation. The shapes are registered as properties above, the element is mapped here.
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         private sealed class CollectionConvention : IPropertyAddedConvention
         {
             public void ProcessPropertyAdded(
@@ -109,6 +115,8 @@ namespace NetEvolve.Ids
         // EF Core generates the value of a raw Guid key on add but not of a value-converted key. This does the same
         // for the Guid and Ulid IDs by calling their New(). An explicit value generation configuration or a database default wins,
         // composite keys are left alone, and so is a key that is also a foreign key.
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         private sealed class KeyConvention : IModelFinalizingConvention
         {
             public void ProcessModelFinalizing(
@@ -146,6 +154,8 @@ namespace NetEvolve.Ids
                 }
             }
         }
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         internal sealed class IdValueGenerator0 : ValueGenerator<global::Shop.CustomerId>
         {
             public override bool GeneratesTemporaryValues => false;
@@ -153,6 +163,8 @@ namespace NetEvolve.Ids
             public override global::Shop.CustomerId Next(EntityEntry entry) => global::Shop.CustomerId.New();
         }
 
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         internal sealed class IdValueGeneratorFactory0 : ValueGeneratorFactory
         {
             public override ValueGenerator Create(

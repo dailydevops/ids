@@ -6,10 +6,14 @@
 using MessagePack;
 using MessagePack.Formatters;
 using MessagePack.Resolvers;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated formatters of all IDs of this assembly.</summary>
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal static class IdMessagePackSerializerOptionsExtensions
     {
         /// <summary>

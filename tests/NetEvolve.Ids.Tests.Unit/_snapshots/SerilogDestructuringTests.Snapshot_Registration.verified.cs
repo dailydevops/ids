@@ -9,10 +9,14 @@ using Serilog.Core;
 using Serilog.Events;
 using System;
 using System.Collections.Generic;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the destructuring of all IDs of this assembly with Serilog.</summary>
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal static class IdSerilogDestructuringRegistration
     {
         /// <summary>
@@ -30,6 +34,8 @@ namespace NetEvolve.Ids
         }
 
         // One policy for all IDs: a value is looked up by its type,, and projected to its raw value.
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         private sealed class IdDestructuringPolicy : IDestructuringPolicy
         {
             // Serilog marks result with NotNullWhen(true); the attribute does not exist on every target framework.

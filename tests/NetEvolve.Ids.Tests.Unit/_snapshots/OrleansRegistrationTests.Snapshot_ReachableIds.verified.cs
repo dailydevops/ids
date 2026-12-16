@@ -4,12 +4,16 @@
 #nullable disable warnings
 
 using Orleans.Serialization.Configuration;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 [assembly: TypeManifestProvider(typeof(global::NetEvolve.Ids.IdOrleansTypeManifestProvider))]
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated codecs and copiers of all IDs of this assembly with the Orleans serializer.</summary>
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdOrleansTypeManifestProvider : TypeManifestProviderBase
     {
         protected override void ConfigureInner(TypeManifestOptions typeManifest)

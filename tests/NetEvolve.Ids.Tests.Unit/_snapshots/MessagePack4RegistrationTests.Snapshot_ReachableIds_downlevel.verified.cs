@@ -5,10 +5,14 @@
 
 using MessagePack;
 using SerializerFoundation;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NetEvolve.Ids
 {
     /// <summary>The formatter factory for all IDs of this assembly.</summary>
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal static class IdMessagePackFormatterFactories
     {
         /// <summary>
@@ -19,6 +23,8 @@ namespace NetEvolve.Ids
         /// </summary>
         internal static MessagePackFormatterFactory CreateConsumerIdFormatterFactory() => Factory.Instance;
 
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         private sealed class Factory : MessagePackFormatterFactory
         {
             internal static readonly Factory Instance = new();

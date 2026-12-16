@@ -5,6 +5,8 @@
 
 using MessagePack;
 using MessagePack.Formatters;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Shop
 {
@@ -14,6 +16,8 @@ namespace Shop
         internal readonly partial struct OrderId
         {
             /// <summary>Reads and writes <see cref="OrderId"/> as its raw value, exactly like the backing type.</summary>
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
             internal sealed class MessagePackFormatter : IMessagePackFormatter<OrderId>
             {
                 public void Serialize(

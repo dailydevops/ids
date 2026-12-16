@@ -6,10 +6,14 @@
 using System;
 using System.Data;
 using Dapper;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated Dapper type handlers of all IDs of this assembly.</summary>
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal static class IdDapperTypeHandlerRegistration
     {
         /// <summary>Registers the type handler of every ID with Dapper. Call it once at startup; Dapper keeps the handlers process-wide.</summary>
@@ -31,6 +35,8 @@ namespace NetEvolve.Ids
         }
 
         // Maps NULL to null for Nullable<TId> and delegates every other value to the handler of the ID.
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         private sealed class NullableHandler<T>(SqlMapper.TypeHandler<T> inner)
             : SqlMapper.TypeHandler<T?>
             where T : struct

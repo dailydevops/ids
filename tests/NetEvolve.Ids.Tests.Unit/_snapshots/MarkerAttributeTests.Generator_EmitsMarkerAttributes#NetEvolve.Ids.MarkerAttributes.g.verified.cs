@@ -3,6 +3,9 @@
 #nullable enable
 #pragma warning disable CS1591
 
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Microsoft.CodeAnalysis
 {
     [global::Microsoft.CodeAnalysis.Embedded]
@@ -13,10 +16,14 @@ namespace NetEvolve.Ids
 {
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdAttribute<T> : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdAutoGenerationAttribute : global::System.Attribute
     {
         public IdAutoGenerationAttribute(bool enabled) => Enabled = enabled;
@@ -26,90 +33,130 @@ namespace NetEvolve.Ids
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportEntityFrameworkAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSystemTextJsonAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportTypeConverterAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportOpenApiAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportNSwagAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSwashbuckleAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportDapperAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportMessagePackAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportOrleansAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportNewtonsoftJsonAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSerilogAttribute : global::System.Attribute { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportEntityFrameworkAttribute<T> : global::System.Attribute
         where T : struct { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSystemTextJsonAttribute<T> : global::System.Attribute
         where T : struct { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportOpenApiAttribute<T> : global::System.Attribute
         where T : struct { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportNSwagAttribute<T> : global::System.Attribute
         where T : struct { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSwashbuckleAttribute<T> : global::System.Attribute
         where T : struct { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportDapperAttribute<T> : global::System.Attribute
         where T : struct { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportMessagePackAttribute<T> : global::System.Attribute
         where T : struct { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportOrleansAttribute<T> : global::System.Attribute
         where T : struct { }
 
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSerilogAttribute<T> : global::System.Attribute
         where T : struct { }
 }

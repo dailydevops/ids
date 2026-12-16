@@ -146,6 +146,6 @@ internal static class OrleansCodecSourceBuilder
 
                 """
             )
-            .ToString();
+            .ToGeneratedString();
     }
 }

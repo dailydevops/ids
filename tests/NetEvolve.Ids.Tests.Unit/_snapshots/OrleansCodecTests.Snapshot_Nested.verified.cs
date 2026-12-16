@@ -8,6 +8,8 @@ using Orleans.Serialization.Buffers;
 using Orleans.Serialization.Cloning;
 using Orleans.Serialization.Codecs;
 using Orleans.Serialization.WireProtocol;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Shop
 {
@@ -16,6 +18,8 @@ namespace Shop
         internal readonly partial struct OrderId
         {
             /// <summary>Writes and reads <see cref="OrderId"/> with the codec of its raw value, so the bytes equal those of the raw value.</summary>
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
             internal sealed class OrleansCodec(IFieldCodec<long> raw) : IFieldCodec<OrderId>
             {
                 public void WriteField<TBufferWriter>(
@@ -32,6 +36,8 @@ namespace Shop
             }
 
             /// <summary>An ID is immutable, so the copy is the value itself.</summary>
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
             internal sealed class OrleansCopier : IDeepCopier<OrderId>
             {
                 public OrderId DeepCopy(OrderId input, CopyContext context) => input;

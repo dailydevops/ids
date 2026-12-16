@@ -4,6 +4,8 @@
 #nullable disable warnings
 
 using Newtonsoft.Json;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Shop
 {
@@ -14,6 +16,8 @@ namespace Shop
         /// Reads and writes <see cref="OrderId"/> as its raw value for Newtonsoft.Json. The API of the library is based on
         /// <see cref="object"/>, so the ID is boxed on this path.
         /// </summary>
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         public sealed class NewtonsoftJsonConverter : JsonConverter
         {
             public override bool CanConvert(global::System.Type objectType) =>

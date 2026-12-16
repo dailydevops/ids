@@ -4,10 +4,14 @@
 #nullable disable warnings
 
 using System.Text.Json;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated converters of all IDs of this assembly.</summary>
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal static class IdJsonSerializerOptionsExtensions
     {
         /// <summary>Registers the converter of every ID, so the IDs work inside a <c>JsonSerializerContext</c> that uses these options.</summary>

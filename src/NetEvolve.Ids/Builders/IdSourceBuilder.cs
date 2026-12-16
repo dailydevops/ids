@@ -95,7 +95,8 @@ internal static class IdSourceBuilder
                 return false;
             }
 
-            members.Add(text);
+            // The backing field is the only generated field; ExcludeFromCodeCoverage is not valid on fields.
+            members.Add(GeneratedSource.Mark(text, coverage: key != "N:_value"));
             return true;
         }
 
