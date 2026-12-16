@@ -15,11 +15,13 @@ internal static class GeneratedSource
     internal const string ForeignNamespace = "NetEvolve.Ids.ForeignIds";
 
     /// <summary><c>GeneratedCode</c> attribute that names this generator and its version.</summary>
-    internal static readonly string GeneratedCode =
-        $"[global::System.CodeDom.Compiler.GeneratedCode(\"NetEvolve.Ids\", \"{GetVersion()}\")]";
+    internal static readonly string GeneratedCode = $"[GeneratedCode(\"NetEvolve.Ids\", \"{GetVersion()}\")]";
 
     /// <summary>Excludes a member from code coverage; not valid on fields.</summary>
-    internal const string ExcludeFromCodeCoverage = "[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]";
+    internal const string ExcludeFromCodeCoverage = "[ExcludeFromCodeCoverage]";
+
+    private const string GeneratedCodeNamespace = "System.CodeDom.Compiler";
+    private const string CoverageNamespace = "System.Diagnostics.CodeAnalysis";
 
     private static string GetVersion()
     {
@@ -146,9 +148,14 @@ internal static class GeneratedSource
     internal static string CreateFixedHeader(params string[] namespaces)
     {
         var header = new StringBuilder(Header);
-        foreach (var ns in namespaces)
+        var emitted = new HashSet<string>(StringComparer.Ordinal);
+        // The attributes of the generated types are written by their short name, so the file needs both namespaces.
+        foreach (var ns in namespaces.Concat([GeneratedCodeNamespace, CoverageNamespace]))
         {
-            _ = header.Append("using ").Append(ns).Append(";\n");
+            if (emitted.Add(ns))
+            {
+                _ = header.Append("using ").Append(ns).Append(";\n");
+            }
         }
 
         return header.Append('\n').ToString();
@@ -164,12 +171,21 @@ internal static class GeneratedSource
     internal static string CreateHeader(string body, params string[] usings)
     {
         var header = new StringBuilder(Header);
+        var emitted = new HashSet<string>(StringComparer.Ordinal);
+        void Use(string ns)
+        {
+            if (emitted.Add(ns))
+            {
+                _ = header.Append("using ").Append(ns).Append(";\n");
+            }
+        }
+
         foreach (var entry in usings)
         {
             var separator = entry.IndexOf('=');
             if (separator < 0)
             {
-                _ = header.Append("using ").Append(entry).Append(";\n");
+                Use(entry);
                 continue;
             }
 
@@ -177,10 +193,20 @@ internal static class GeneratedSource
             {
                 if (body.Contains(type, StringComparison.Ordinal))
                 {
-                    _ = header.Append("using ").Append(entry, 0, separator).Append(";\n");
+                    Use(entry.Substring(0, separator));
                     break;
                 }
             }
+        }
+
+        if (body.Contains("[GeneratedCode(", StringComparison.Ordinal))
+        {
+            Use(GeneratedCodeNamespace);
+        }
+
+        if (body.Contains(ExcludeFromCodeCoverage, StringComparison.Ordinal))
+        {
+            Use(CoverageNamespace);
         }
 
         return header.Append('\n').ToString();

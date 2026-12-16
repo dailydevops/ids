@@ -7,12 +7,14 @@ using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using System;
 using System.Collections.Generic;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the schema mapping of all IDs of this assembly.</summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal static class IdSwashbuckleSchemaExtensions
     {
         /// <summary>Gives every ID the schema of its raw type, also as <see cref="Nullable{T}"/>.</summary>
@@ -52,8 +54,8 @@ namespace NetEvolve.Ids
 
         // The ApiExplorer describes a route parameter of a type with TryParse (minimal APIs) as string, and MapType never sees
         // the ID then, so the declared type of the parameter wins.
-        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         internal sealed class IdParameterFilter : IParameterFilter
         {
             public void Apply(

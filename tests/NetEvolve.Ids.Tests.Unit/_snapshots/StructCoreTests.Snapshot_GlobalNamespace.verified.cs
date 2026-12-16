@@ -4,6 +4,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.CodeDom.Compiler;
 
 internal readonly partial struct OrderId : IEquatable<OrderId>,
     IComparable<OrderId>, IComparable,
@@ -11,59 +12,59 @@ internal readonly partial struct OrderId : IEquatable<OrderId>,
     IUtf8SpanParsable<OrderId>, IFormattable,
     ISpanFormattable, IUtf8SpanFormattable
 {
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
     private readonly int _value;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public OrderId(int value) => _value = value;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public int Value => _value;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static OrderId Empty => default;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public bool IsEmpty => _value == default;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public bool Equals(OrderId other) => _value == other._value;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public int CompareTo(OrderId other) => _value.CompareTo(other._value);
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     int IComparable.CompareTo(object? obj) =>
         obj is null ? 1
         : obj is OrderId other ? CompareTo(other)
         : throw new ArgumentException("Object must be of type OrderId.", nameof(obj));
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public override bool Equals(object? obj) => obj is OrderId other && Equals(other);
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public override int GetHashCode() => _value.GetHashCode();
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public override string ToString() => _value.ToString();
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public string ToString(string? format, IFormatProvider? provider) =>
         _value.ToString(format, provider);
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public bool TryFormat(
         Span<char> destination,
         out int charsWritten,
@@ -71,8 +72,8 @@ internal readonly partial struct OrderId : IEquatable<OrderId>,
         IFormatProvider? provider
     ) => _value.TryFormat(destination, out charsWritten, format, provider);
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public bool TryFormat(
         Span<byte> utf8Destination,
         out int bytesWritten,
@@ -80,23 +81,23 @@ internal readonly partial struct OrderId : IEquatable<OrderId>,
         IFormatProvider? provider
     ) => _value.TryFormat(utf8Destination, out bytesWritten, format, provider);
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static OrderId Parse(string s, IFormatProvider? provider) =>
         new OrderId(int.Parse(s, provider));
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static OrderId Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>
         new OrderId(int.Parse(s, provider));
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static OrderId Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
         new OrderId(int.Parse(utf8Text, provider));
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool TryParse(
         [NotNullWhen(true)] string? s,
         IFormatProvider? provider,
@@ -113,8 +114,8 @@ internal readonly partial struct OrderId : IEquatable<OrderId>,
         return false;
     }
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool TryParse(
         ReadOnlySpan<char> s,
         IFormatProvider? provider,
@@ -131,8 +132,8 @@ internal readonly partial struct OrderId : IEquatable<OrderId>,
         return false;
     }
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool TryParse(
         ReadOnlySpan<byte> utf8Text,
         IFormatProvider? provider,
@@ -149,35 +150,35 @@ internal readonly partial struct OrderId : IEquatable<OrderId>,
         return false;
     }
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool operator ==(OrderId left, OrderId right) => left.Equals(right);
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool operator !=(OrderId left, OrderId right) => !left.Equals(right);
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool operator <(OrderId left, OrderId right) => left._value < right._value;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool operator <=(OrderId left, OrderId right) => left._value <= right._value;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool operator >(OrderId left, OrderId right) => left._value > right._value;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static bool operator >=(OrderId left, OrderId right) => left._value >= right._value;
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static explicit operator OrderId(int value) => new OrderId(value);
 
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     public static explicit operator int(OrderId id) => id._value;
 }

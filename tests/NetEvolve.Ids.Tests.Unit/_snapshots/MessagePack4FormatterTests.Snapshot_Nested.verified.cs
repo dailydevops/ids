@@ -4,6 +4,8 @@
 
 using MessagePack;
 using SerializerFoundation;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Shop
 {
@@ -13,8 +15,8 @@ namespace Shop
         internal readonly partial struct OrderId
         {
             /// <summary>Reads and writes <see cref="OrderId"/> as its raw value, exactly like the backing type.</summary>
-            [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-            [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
             internal sealed class MessagePackFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, OrderId>
                 where TWriteBuffer : struct, IWriteBuffer, allows ref struct
                 where TReadBuffer : struct, IReadBuffer, allows ref struct

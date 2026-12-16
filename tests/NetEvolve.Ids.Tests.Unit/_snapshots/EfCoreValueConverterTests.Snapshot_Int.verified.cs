@@ -3,14 +3,16 @@
 #nullable disable warnings
 
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Shop
 {
     public readonly partial struct OrderId
     {
         /// <summary>Maps <see cref="OrderId"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
-        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         public sealed class EfCoreValueConverter
             : ValueConverter<OrderId, int>
         {

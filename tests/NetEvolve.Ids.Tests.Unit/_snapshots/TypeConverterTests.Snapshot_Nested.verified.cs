@@ -4,6 +4,8 @@
 
 using System.ComponentModel;
 using System.Globalization;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Shop
 {
@@ -13,8 +15,8 @@ namespace Shop
         internal readonly partial struct OrderId
         {
             /// <summary>Converts <see cref="OrderId"/> from and to <see cref="string"/> and its raw value.</summary>
-            [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-            [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
             internal sealed class TypeConverter : global::System.ComponentModel.TypeConverter
             {
                 public override bool CanConvertFrom(ITypeDescriptorContext? context, global::System.Type sourceType) =>

@@ -7,12 +7,14 @@ using NJsonSchema.Generation;
 using NJsonSchema.Generation.TypeMappers;
 using System;
 using System.Collections.Generic;
+using System.CodeDom.Compiler;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the schema mapping of all IDs of this assembly.</summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
     internal static class IdNSwagSchemaExtensions
     {
         /// <summary>Gives every ID the schema of its raw type, also as <see cref="Nullable{T}"/>.</summary>
@@ -36,8 +38,8 @@ namespace NetEvolve.Ids
             return settings;
         }
 
-        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
-        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+        [GeneratedCode("NetEvolve.Ids", "{version}")]
+        [ExcludeFromCodeCoverage]
         internal sealed class IdTypeMapper : ITypeMapper
         {
             private readonly global::System.Type _rawType;
