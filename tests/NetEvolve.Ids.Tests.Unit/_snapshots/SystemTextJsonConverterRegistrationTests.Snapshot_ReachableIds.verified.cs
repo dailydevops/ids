@@ -7,6 +7,8 @@ using System.Text.Json;
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated converters of all IDs of this assembly.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     internal static class IdJsonSerializerOptionsExtensions
     {
         /// <summary>Registers the converter of every ID, so the IDs work inside a <c>JsonSerializerContext</c> that uses these options.</summary>

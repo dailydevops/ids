@@ -9,6 +9,8 @@ using MessagePack.Resolvers;
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated formatters of all IDs of this assembly.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     internal static class IdMessagePackSerializerOptionsExtensions
     {
         /// <summary>

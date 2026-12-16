@@ -98,6 +98,6 @@ internal static class SystemTextJsonRegistrationSourceBuilder
 
                 """
             )
-            .ToString();
+            .ToGeneratedString();
     }
 }

@@ -15,6 +15,8 @@ namespace Shop
         /// Reads and writes <see cref="OrderId"/> as its raw value for Dapper. Dapper passes the value as <see cref="object"/>,
         /// so the raw value is boxed on this path.
         /// </summary>
+        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         public sealed class DapperTypeHandler : SqlMapper.TypeHandler<OrderId>
         {
             public override void SetValue(IDbDataParameter parameter, OrderId value)

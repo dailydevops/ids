@@ -14,6 +14,125 @@ internal static class GeneratedSource
     /// <summary>Namespace of the types a requesting assembly emits for the IDs of a referenced assembly.</summary>
     internal const string ForeignNamespace = "NetEvolve.Ids.ForeignIds";
 
+    /// <summary><c>GeneratedCode</c> attribute that names this generator and its version.</summary>
+    internal static readonly string GeneratedCode =
+        $"[global::System.CodeDom.Compiler.GeneratedCode(\"NetEvolve.Ids\", \"{GetVersion()}\")]";
+
+    /// <summary>Excludes a member from code coverage; not valid on fields.</summary>
+    internal const string ExcludeFromCodeCoverage = "[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]";
+
+    private static string GetVersion()
+    {
+        var assembly = typeof(GeneratedSource).Assembly;
+        var version = assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()
+            ?.InformationalVersion;
+        version ??= assembly.GetName().Version?.ToString() ?? "0.0.0";
+        var plus = version.IndexOf('+');
+        return plus < 0 ? version : version.Substring(0, plus);
+    }
+
+    /// <summary>Both attributes on their own lines in front of <paramref name="text"/>, the text of a generated member.</summary>
+    /// <remarks>
+    /// The attributes go on the generated member, never on the partial ID declaration, so members that the user writes in
+    /// their part of the struct stay analyzed and covered. They are placed behind leading XML documentation and, for a member
+    /// with <c>#if</c> branches, inside every branch.
+    /// </remarks>
+    internal static string Mark(string text, bool coverage = true)
+    {
+        var result = new StringBuilder(text.Length + 160);
+        var pending = true;
+        foreach (var line in text.Split('\n'))
+        {
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("#", StringComparison.Ordinal))
+            {
+                pending =
+                    trimmed.StartsWith("#if", StringComparison.Ordinal)
+                    || trimmed.StartsWith("#else", StringComparison.Ordinal)
+                    || trimmed.StartsWith("#elif", StringComparison.Ordinal);
+            }
+            else if (pending && !trimmed.StartsWith("///", StringComparison.Ordinal))
+            {
+                _ = result.Append(GeneratedCode).Append('\n');
+                if (coverage)
+                {
+                    _ = result.Append(ExcludeFromCodeCoverage).Append('\n');
+                }
+
+                pending = false;
+            }
+
+            _ = result.Append(line).Append('\n');
+        }
+
+        return result.Length > 0 ? result.ToString(0, result.Length - 1) : text;
+    }
+
+    /// <summary>
+    /// Puts both attributes on every class and struct declaration of <paramref name="source"/> that is not
+    /// <see langword="partial"/>, that is on every type the generator emits completely itself. A partial type, the ID, is
+    /// left alone, since the user adds members to it.
+    /// </summary>
+    internal static string AnnotateTypes(string source)
+    {
+        var result = new StringBuilder(source.Length + 512);
+        var lines = source.Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i];
+            if (IsCompleteTypeDeclaration(line))
+            {
+                var indent = line.Substring(0, line.Length - line.TrimStart().Length);
+                _ = result.Append(indent).Append(GeneratedCode).Append('\n');
+                _ = result.Append(indent).Append(ExcludeFromCodeCoverage).Append('\n');
+            }
+
+            _ = result.Append(line);
+            if (i < lines.Length - 1)
+            {
+                _ = result.Append('\n');
+            }
+        }
+
+        return result.ToString();
+    }
+
+    private static readonly HashSet<string> _typeModifiers =
+    [
+        "public",
+        "internal",
+        "private",
+        "protected",
+        "static",
+        "sealed",
+        "abstract",
+        "readonly",
+    ];
+
+    private static bool IsCompleteTypeDeclaration(string line)
+    {
+        foreach (var word in line.TrimStart().Split(' '))
+        {
+            if (word is "class" or "struct")
+            {
+                return true;
+            }
+
+            if (!_typeModifiers.Contains(word))
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary><see cref="StringBuilder.ToString()"/> with <see cref="AnnotateTypes"/> applied.</summary>
+    internal static string ToGeneratedString(this StringBuilder source) => AnnotateTypes(source.ToString());
+
     /// <summary>
     /// Wraps <paramref name="declarationText"/>, the declaration of the ID itself, in the namespace and containing
     /// types of <paramref name="declaration"/> and indents it accordingly.
@@ -120,7 +239,7 @@ internal static class GeneratedSource
             _ = source.Append(' ', indent * 4).Append("}\n");
         }
 
-        var text = source.ToString();
+        var text = AnnotateTypes(source.ToString());
         return CreateHeader(text, usings) + text;
     }
 

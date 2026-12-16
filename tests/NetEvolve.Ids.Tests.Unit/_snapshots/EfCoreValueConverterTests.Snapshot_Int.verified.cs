@@ -9,6 +9,8 @@ namespace Shop
     public readonly partial struct OrderId
     {
         /// <summary>Maps <see cref="OrderId"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
+        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         public sealed class EfCoreValueConverter
             : ValueConverter<OrderId, int>
         {

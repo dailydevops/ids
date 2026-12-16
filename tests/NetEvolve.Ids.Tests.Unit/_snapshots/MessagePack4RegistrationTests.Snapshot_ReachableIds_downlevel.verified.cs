@@ -8,6 +8,8 @@ using SerializerFoundation;
 namespace NetEvolve.Ids
 {
     /// <summary>The formatter factory for all IDs of this assembly.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     internal static class IdMessagePackFormatterFactories
     {
         /// <summary>
@@ -18,6 +20,8 @@ namespace NetEvolve.Ids
         /// </summary>
         internal static MessagePackFormatterFactory CreateConsumerIdFormatterFactory() => Factory.Instance;
 
+        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         private sealed class Factory : MessagePackFormatterFactory
         {
             internal static readonly Factory Instance = new();

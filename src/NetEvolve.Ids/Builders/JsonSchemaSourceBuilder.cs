@@ -252,7 +252,7 @@ internal static class JsonSchemaSourceBuilder
 
                 """
             )
-            .ToString();
+            .ToGeneratedString();
     }
 
     private static string GetSchemaCall(IdSchemaEntry id) =>

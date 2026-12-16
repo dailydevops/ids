@@ -12,6 +12,8 @@ using System.Text.Json.Serialization.Metadata;
 namespace NetEvolve.Ids
 {
     /// <summary>Gives the IDs of this assembly their schema in <c>JsonSchemaExporter</c>.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     internal static class IdJsonSchemaExporterOptionsExtensions
     {
         /// <summary>

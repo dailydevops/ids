@@ -13,6 +13,8 @@ using System.Threading.Tasks;
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the schema transformer of all IDs of this assembly.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     internal static class IdOpenApiOptionsExtensions
     {
         /// <summary>Gives every ID the schema of its raw type and keeps IDs out of the named component schemas.</summary>
@@ -45,6 +47,8 @@ namespace NetEvolve.Ids
             [typeof(global::Shop.Outer.LineId)] = typeof(long),
         };
 
+        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         internal sealed class IdSchemaTransformer : IOpenApiSchemaTransformer
         {
             public async Task TransformAsync(

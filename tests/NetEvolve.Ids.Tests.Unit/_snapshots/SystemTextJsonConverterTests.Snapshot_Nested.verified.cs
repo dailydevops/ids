@@ -15,6 +15,8 @@ namespace Shop
         internal readonly partial struct OrderId
         {
             /// <summary>Reads and writes <see cref="OrderId"/> as its raw value, exactly like the backing type.</summary>
+            [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+            [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
             internal sealed class SystemTextJsonConverter : JsonConverter<OrderId>
             {
                 public override OrderId Read(

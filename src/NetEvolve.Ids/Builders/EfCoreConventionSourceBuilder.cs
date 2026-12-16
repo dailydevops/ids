@@ -285,7 +285,7 @@ internal static class EfCoreConventionSourceBuilder
                 .Append("();\n        }\n\n");
         }
 
-        return source.Append("    }\n}\n").ToString();
+        return source.Append("    }\n}\n").ToGeneratedString();
     }
 
     /// <summary>Keeps letters, digits and underscores of the assembly name, which drops dots and every other character.</summary>

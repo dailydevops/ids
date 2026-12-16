@@ -9,6 +9,8 @@ using Orleans.Serialization.Configuration;
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated codecs and copiers of all IDs of this assembly with the Orleans serializer.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     internal sealed class IdOrleansTypeManifestProvider : TypeManifestProviderBase
     {
         protected override void ConfigureInner(TypeManifestOptions typeManifest)

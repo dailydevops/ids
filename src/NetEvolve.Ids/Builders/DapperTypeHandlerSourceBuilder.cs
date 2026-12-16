@@ -215,6 +215,6 @@ internal static class DapperTypeHandlerSourceBuilder
 
                 """
             )
-            .ToString();
+            .ToGeneratedString();
     }
 }

@@ -9,6 +9,8 @@ using Dapper;
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the generated Dapper type handlers of all IDs of this assembly.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     internal static class IdDapperTypeHandlerRegistration
     {
         /// <summary>Registers the type handler of every ID with Dapper. Call it once at startup; Dapper keeps the handlers process-wide.</summary>
@@ -30,6 +32,8 @@ namespace NetEvolve.Ids
         }
 
         // Maps NULL to null for Nullable<TId> and delegates every other value to the handler of the ID.
+        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         private sealed class NullableHandler<T>(SqlMapper.TypeHandler<T> inner)
             : SqlMapper.TypeHandler<T?>
             where T : struct

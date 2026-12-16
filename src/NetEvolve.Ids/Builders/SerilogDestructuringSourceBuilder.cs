@@ -118,6 +118,6 @@ internal static class SerilogDestructuringSourceBuilder
                 .Select(static n => (n, $"static id => (({n})id).Value"))
         );
 
-        return source.Append("    }\n}\n").ToString();
+        return source.Append("    }\n}\n").ToGeneratedString();
     }
 }

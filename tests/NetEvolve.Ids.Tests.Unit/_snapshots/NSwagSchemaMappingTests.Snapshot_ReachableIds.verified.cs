@@ -11,6 +11,8 @@ using System.Collections.Generic;
 namespace NetEvolve.Ids
 {
     /// <summary>Registers the schema mapping of all IDs of this assembly.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     internal static class IdNSwagSchemaExtensions
     {
         /// <summary>Gives every ID the schema of its raw type, also as <see cref="Nullable{T}"/>.</summary>
@@ -34,6 +36,8 @@ namespace NetEvolve.Ids
             return settings;
         }
 
+        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         internal sealed class IdTypeMapper : ITypeMapper
         {
             private readonly global::System.Type _rawType;

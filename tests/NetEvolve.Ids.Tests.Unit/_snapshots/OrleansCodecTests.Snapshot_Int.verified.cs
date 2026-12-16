@@ -13,6 +13,8 @@ namespace Shop
     public readonly partial struct OrderId
     {
         /// <summary>Writes and reads <see cref="OrderId"/> with the codec of its raw value, so the bytes equal those of the raw value.</summary>
+        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         public sealed class OrleansCodec(IFieldCodec<int> raw) : IFieldCodec<OrderId>
         {
             public void WriteField<TBufferWriter>(
@@ -29,6 +31,8 @@ namespace Shop
         }
 
         /// <summary>An ID is immutable, so the copy is the value itself.</summary>
+        [global::System.CodeDom.Compiler.GeneratedCode("NetEvolve.Ids", "{version}")]
+        [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         public sealed class OrleansCopier : IDeepCopier<OrderId>
         {
             public OrderId DeepCopy(OrderId input, CopyContext context) => input;

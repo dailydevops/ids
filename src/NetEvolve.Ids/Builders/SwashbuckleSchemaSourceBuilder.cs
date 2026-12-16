@@ -174,7 +174,7 @@ internal static class SwashbuckleSchemaSourceBuilder
 
                 """
             )
-            .ToString();
+            .ToGeneratedString();
     }
 
     // The schema of the raw type in Swashbuckle: 64-bit integers are int64, all other integers int32, a Guid is a uuid.
