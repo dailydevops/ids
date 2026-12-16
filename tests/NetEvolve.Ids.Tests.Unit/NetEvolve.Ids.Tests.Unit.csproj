@@ -45,7 +45,8 @@
   <ItemGroup Label="Locations of the older reference assemblies">
     <AssemblyMetadata Include="Net8UlidAssembly" Value="$(PkgByteAether_Ulid)/lib/net8.0/ByteAether.Ulid.dll" />
     <AssemblyMetadata Include="Net8ReferenceDirectory" Value="$(NuGetPackageRoot)microsoft.netcore.app.ref/$(Net8RefVersion)/ref/net8.0" />
-    <AssemblyMetadata Include="Net9UlidAssembly" Value="$(PkgByteAether_Ulid)/lib/net9.0/ByteAether.Ulid.dll" />
+    <!-- No lib/net9.0 since 1.4.3: a net9.0 consumer resolves the net8.0 asset. -->
+    <AssemblyMetadata Include="Net9UlidAssembly" Value="$(PkgByteAether_Ulid)/lib/net8.0/ByteAether.Ulid.dll" />
     <AssemblyMetadata Include="Net9ReferenceDirectory" Value="$(NuGetPackageRoot)microsoft.netcore.app.ref/$(Net9RefVersion)/ref/net9.0" />
   </ItemGroup>
   <ItemGroup Label="README samples are compiled against the real OpenAPI integration">
