@@ -61,9 +61,9 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
-    <PackageVersion Include="TUnit" Version="1.95.1" />
-    <PackageVersion Include="TUnit.Mocks" Version="1.95.1" />
+    <PackageVersion Include="TUnit" Version="1.95.2" />
+    <PackageVersion Include="TUnit.Mocks" Version="1.95.2" />
     <PackageVersion Include="Verify.SourceGenerators" Version="2.5.0" />
-    <PackageVersion Include="Verify.TUnit" Version="33.9.2" />
+    <PackageVersion Include="Verify.TUnit" Version="33.9.4" />
   </ItemGroup>
 </Project>
