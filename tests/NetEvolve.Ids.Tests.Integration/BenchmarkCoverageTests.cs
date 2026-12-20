@@ -116,6 +116,31 @@ public class BenchmarkCoverageTests
     }
 
     [Test]
+    [Arguments("Int")]
+    [Arguments("Guid")]
+    public async Task Serilog_HasARawBaselineNextToTheIdRow(string backing, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var type = Assembly.Load("NetEvolve.Ids.Benchmarks").GetType("NetEvolve.Ids.Benchmarks.SerilogBenchmarks");
+
+        _ = await Assert.That(type).IsNotNull();
+        var raw = type!.GetMethod($"{backing}Raw");
+        var id = type.GetMethod($"{backing}Id");
+
+        _ = await Assert.That(raw?.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>()).IsNotNull();
+        _ = await Assert.That(id?.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>()).IsNotNull();
+        _ = await Assert
+            .That(raw!.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkAttribute>()!.Baseline)
+            .IsTrue();
+        // The baseline applies per category, so the ID row is reported as a ratio to the raw row of its own type.
+        _ = await Assert
+            .That(id!.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkCategoryAttribute>()?.Categories)
+            .IsEquivalentTo(
+                raw.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkCategoryAttribute>()!.Categories
+            );
+    }
+
+    [Test]
     public async Task EfCoreStartup_BuildsAModelWithAtLeast200IdProperties(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
