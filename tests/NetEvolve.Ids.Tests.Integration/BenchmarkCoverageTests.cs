@@ -138,6 +138,15 @@ public class BenchmarkCoverageTests
             .IsEquivalentTo(
                 raw.GetCustomAttribute<BenchmarkDotNet.Attributes.BenchmarkCategoryAttribute>()!.Categories
             );
+        // Without grouping by category, or with one category for both, BenchmarkDotNet rejects two baselines in one group.
+        var info = BenchmarkDotNet.Running.BenchmarkConverter.TypeToBenchmarks(type);
+        _ = await Assert
+            .That(
+                BenchmarkDotNet.Validators.BaselineValidator.FailOnError.Validate(
+                    new BenchmarkDotNet.Validators.ValidationParameters(info.BenchmarksCases, info.Config)
+                )
+            )
+            .IsEmpty();
     }
 
     [Test]
