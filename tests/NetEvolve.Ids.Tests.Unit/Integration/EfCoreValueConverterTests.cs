@@ -8,7 +8,9 @@ using NetEvolve.Ids.Tests.Unit.Generator;
 
 public class EfCoreValueConverterTests
 {
-    private const string HintSuffix = ".EfCore.g.cs";
+    // The file of the ID, and a declaration that only the section of the integration in that file contains.
+    private const string HintSuffix = ".Id.g.cs";
+    private const string Section = "class EfCoreValueConverter";
 
     [Test]
     public Task Snapshot_Int(CancellationToken cancellationToken) =>
@@ -32,7 +34,9 @@ public class EfCoreValueConverterTests
 
         var sources = Generate("[Id<int>] partial struct OrderId;", withEfCore: false, cancellationToken);
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
         _ = await Assert.That(sources).HasSingleItem();
     }
 
@@ -47,7 +51,9 @@ public class EfCoreValueConverterTests
             cancellationToken
         );
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
         _ = await Assert.That(sources).HasSingleItem();
     }
 
@@ -58,7 +64,9 @@ public class EfCoreValueConverterTests
 
         var sources = Generate("[Id<int>] partial class OrderId;", withEfCore: true, cancellationToken);
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
     }
 
     [Test]
@@ -72,7 +80,9 @@ public class EfCoreValueConverterTests
             cancellationToken
         );
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
     }
 
     [Test]

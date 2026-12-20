@@ -14,8 +14,18 @@ internal static class SystemTextJsonSourceBuilder
         "System.Text.Json.Serialization.Metadata=JsonMetadataServices",
     ];
 
-    internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, _usings, BuildStruct(declaration));
+    // With Newtonsoft.Json in the same file the types of the library are written fully qualified: both declare JsonConverter.
+    private static readonly string[] _qualifiedUsings =
+    [
+        "System=Tuple",
+        "System.Globalization=CultureInfo,NumberStyles",
+    ];
+
+    /// <summary>The section of the converter in the file of the ID.</summary>
+    /// <param name="declaration">The ID.</param>
+    /// <param name="qualified">Writes the types of System.Text.Json fully qualified instead of importing its namespaces.</param>
+    internal static (string[] Usings, string Text) Build(IdDeclaration declaration, bool qualified = false) =>
+        (qualified ? _qualifiedUsings : _usings, BuildStruct(declaration, qualified));
 
     // The built-in converters of the framework are reachable without reflection, which keeps the generated code free of
     // trim and AOT warnings. Ulid has none and falls back to the options lookup, which the framework annotates.
@@ -33,27 +43,31 @@ internal static class SystemTextJsonSourceBuilder
         ["global::System.Guid"] = "GuidConverter",
     };
 
-    private static string BuildStruct(IdDeclaration declaration)
+    private static string BuildStruct(IdDeclaration declaration, bool qualified)
     {
         var name = GeneratedSource.GetReference(declaration);
         var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
+        // The namespaces of the types of the library, empty where the file imports them.
+        var json = qualified ? "global::System.Text.Json." : string.Empty;
+        var serialization = qualified ? "global::System.Text.Json.Serialization." : string.Empty;
+        var metadata = qualified ? "global::System.Text.Json.Serialization.Metadata." : string.Empty;
         // The raw type's converter does the work, so output, options (for example number handling) and dictionary
         // key format match the raw value by construction. The ID's value is passed on without boxing or conversion.
-        var rawType = $"JsonConverter<{type}{(type == "string" ? "?" : "")}>";
+        var rawType = $"{serialization}JsonConverter<{type}{(type == "string" ? "?" : "")}>";
         // Without a built-in converter the lookup is cached per converter instance as one immutable (options, converter)
         // pair, so a converter the user registered in the options is still the one used, and one instance serves several
         // options. The pair is replaced with a single reference write, so racing threads never see a torn pair.
         var rawMember = BuiltInConverters.TryGetValue(type, out var builtIn)
             ? $"""
-                private static {rawType} Raw(JsonSerializerOptions options) =>
-                            JsonMetadataServices.{builtIn};
+                private static {rawType} Raw({json}JsonSerializerOptions options) =>
+                            {metadata}JsonMetadataServices.{builtIn};
                 """
             : $$"""
-                private Tuple<JsonSerializerOptions, {{rawType}}>? _raw;
+                private Tuple<{{json}}JsonSerializerOptions, {{rawType}}>? _raw;
 
-                        private {{rawType}} Raw(JsonSerializerOptions options)
+                        private {{rawType}} Raw({{json}}JsonSerializerOptions options)
                         {
                             var raw = _raw;
                             if (raw is null || !ReferenceEquals(raw.Item1, options))
@@ -69,7 +83,7 @@ internal static class SystemTextJsonSourceBuilder
         var attribute =
             declaration.HasJsonConverterAttribute || declaration.IsForeign
                 ? string.Empty
-                : $"[JsonConverter(typeof({name}.SystemTextJsonConverter))]\n";
+                : $"[{serialization}JsonConverter(typeof({name}.SystemTextJsonConverter))]\n";
         // The UTF-8 bytes are parsed in place, which allocates nothing. A value that is escaped or split over several
         // segments has no contiguous raw text, so it is unescaped through GetString as before.
         // The converter of the framework reads a number from a string only on the serializer's own path, which a call to
@@ -80,8 +94,8 @@ internal static class SystemTextJsonSourceBuilder
         const string pad = "                ";
         var numberInString = IdSourceBuilder.IntegerTypes.Contains(type)
             ? $"""
-                : reader.TokenType == JsonTokenType.String
-                {pad}    && (options.NumberHandling & JsonNumberHandling.AllowReadingFromString) != 0
+                : reader.TokenType == {json}JsonTokenType.String
+                {pad}    && (options.NumberHandling & {serialization}JsonNumberHandling.AllowReadingFromString) != 0
                 {pad}    && (!reader.HasValueSequence && !reader.ValueIsEscaped
                 {pad}        ? {type}.TryParse(reader.ValueSpan, NumberStyles.{styles}, CultureInfo.InvariantCulture, out var number)
                 {pad}        : {type}.TryParse(reader.GetString(), NumberStyles.{styles}, CultureInfo.InvariantCulture, out number))
@@ -97,7 +111,7 @@ internal static class SystemTextJsonSourceBuilder
         const string call = "Raw(options).Write(writer, value.Value, options)";
         var write = IdSourceBuilder.IntegerTypes.Contains(type)
             ? "\n        {\n"
-                + "            if ((options.NumberHandling & JsonNumberHandling.WriteAsString) != 0)\n"
+                + $"            if ((options.NumberHandling & {serialization}JsonNumberHandling.WriteAsString) != 0)\n"
                 + "            {\n"
                 + "                global::System.Span<byte> buffer = stackalloc byte[20];\n"
                 + "                _ = value.Value.TryFormat(buffer, out var written, default, CultureInfo.InvariantCulture);\n"
@@ -117,33 +131,33 @@ internal static class SystemTextJsonSourceBuilder
             ? string.Empty
             : $$"""
                     /// <summary>Reads and writes <see cref="{{name}}"/> as its raw value, exactly like the backing type.</summary>
-                    {{accessibility}}sealed class SystemTextJsonConverter : JsonConverter<{{name}}>
+                    {{accessibility}}sealed class SystemTextJsonConverter : {{serialization}}JsonConverter<{{name}}>
                     {
                         public override {{name}} Read(
-                            ref Utf8JsonReader reader,
+                            ref {{json}}Utf8JsonReader reader,
                             global::System.Type typeToConvert,
-                            JsonSerializerOptions options
+                            {{json}}JsonSerializerOptions options
                         ) =>
-                            reader.TokenType == JsonTokenType.Null
-                                ? throw new JsonException("A JSON null cannot be converted to a non-nullable {{label}}.")
+                            reader.TokenType == {{json}}JsonTokenType.Null
+                                ? throw new {{json}}JsonException("A JSON null cannot be converted to a non-nullable {{label}}.")
                                 {{numberInString}}: new {{name}}(Raw(options).Read(ref reader, typeof({{type}}), options)!);
 
                         public override void Write(
-                            Utf8JsonWriter writer,
+                            {{json}}Utf8JsonWriter writer,
                             {{name}} value,
-                            JsonSerializerOptions options
+                            {{json}}JsonSerializerOptions options
                         ){{write}}
 
                         public override {{name}} ReadAsPropertyName(
-                            ref Utf8JsonReader reader,
+                            ref {{json}}Utf8JsonReader reader,
                             global::System.Type typeToConvert,
-                            JsonSerializerOptions options
+                            {{json}}JsonSerializerOptions options
                         ) => new {{name}}(Raw(options).ReadAsPropertyName(ref reader, typeof({{type}}), options)!);
 
                         public override void WriteAsPropertyName(
-                            Utf8JsonWriter writer,
+                            {{json}}Utf8JsonWriter writer,
                             {{name}} value,
-                            JsonSerializerOptions options
+                            {{json}}JsonSerializerOptions options
                         ) => Raw(options).WriteAsPropertyName(writer, value.Value, options);
 
                         {{rawMember}}

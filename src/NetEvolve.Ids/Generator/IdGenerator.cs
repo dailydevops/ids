@@ -83,32 +83,28 @@ internal sealed class IdGenerator : IIncrementalGenerator
             )
             .WithTrackingName(TrackingNames.ResolvedModels);
 
+        // One file per ID with all of its integrations: every syntax tree costs the compiler a fixed amount.
         context.RegisterSourceOutput(resolvedModels, static (output, resolved) =>
         {
             var (declaration, integrationsToGenerate, isValid, messagePackShape, guidKind) = resolved;
             if (isValid)
             {
-                output.AddSource(
-                    GeneratedSource.GetHintName(declaration, "Id"),
-                    IdSourceBuilder.Build(declaration, guidKind)
-                );
+                var sections = new List<(string[] Usings, string Text)>();
+                // Both libraries declare JsonConverter, so a file with both writes their types fully qualified.
+                var qualifyJson =
+                    integrationsToGenerate.HasFlag(Integrations.SystemTextJson)
+                    && integrationsToGenerate.HasFlag(Integrations.NewtonsoftJson);
                 // A nested type of the same name declared by the user wins; the convention extension then refers to it.
                 if (
                     integrationsToGenerate.HasFlag(Integrations.EntityFramework)
                     && !declaration.DeclaredMembers.AsImmutableArray().Contains("N:EfCoreValueConverter")
                 )
                 {
-                    output.AddSource(
-                        GeneratedSource.GetHintName(declaration, "EfCore"),
-                        EfCoreSourceBuilder.Build(declaration)
-                    );
+                    sections.Add(EfCoreSourceBuilder.Build(declaration));
                 }
                 if (integrationsToGenerate.HasFlag(Integrations.SystemTextJson))
                 {
-                    output.AddSource(
-                        GeneratedSource.GetHintName(declaration, "SystemTextJson"),
-                        SystemTextJsonSourceBuilder.Build(declaration)
-                    );
+                    sections.Add(SystemTextJsonSourceBuilder.Build(declaration, qualifyJson));
                 }
                 // A nested type of the same name declared by the user wins; the registration then refers to it.
                 if (
@@ -116,17 +112,11 @@ internal sealed class IdGenerator : IIncrementalGenerator
                     && !declaration.DeclaredMembers.AsImmutableArray().Contains("N:DapperTypeHandler")
                 )
                 {
-                    output.AddSource(
-                        GeneratedSource.GetHintName(declaration, "Dapper"),
-                        DapperTypeHandlerSourceBuilder.Build(declaration)
-                    );
+                    sections.Add(DapperTypeHandlerSourceBuilder.Build(declaration));
                 }
                 if (integrationsToGenerate.HasFlag(Integrations.TypeConverter))
                 {
-                    output.AddSource(
-                        GeneratedSource.GetHintName(declaration, "TypeConverter"),
-                        TypeConverterSourceBuilder.Build(declaration)
-                    );
+                    sections.Add(TypeConverterSourceBuilder.Build(declaration));
                 }
                 // A formatter attribute the user applied wins: a second attribute would be CS0579, and a second formatter
                 // for the same type is reported by the analyzer of MessagePack (MsgPack009).
@@ -136,26 +126,22 @@ internal sealed class IdGenerator : IIncrementalGenerator
                     && !declaration.HasMessagePackFormatterAttribute
                 )
                 {
-                    output.AddSource(
-                        GeneratedSource.GetHintName(declaration, "MessagePack"),
-                        MessagePackFormatterSourceBuilder.Build(declaration, messagePackShape)
-                    );
+                    sections.Add(MessagePackFormatterSourceBuilder.Build(declaration, messagePackShape));
                 }
                 if (integrationsToGenerate.HasFlag(Integrations.NewtonsoftJson))
                 {
-                    output.AddSource(
-                        GeneratedSource.GetHintName(declaration, "NewtonsoftJson"),
-                        NewtonsoftJsonSourceBuilder.Build(declaration)
-                    );
+                    sections.Add(NewtonsoftJsonSourceBuilder.Build(declaration, qualifyJson));
                 }
                 // The Orleans generator emits its own codec for a type with [GenerateSerializer]; a second codec would be ambiguous.
                 if (integrationsToGenerate.HasFlag(Integrations.Orleans) && !declaration.HasOrleansSerializerAttribute)
                 {
-                    output.AddSource(
-                        GeneratedSource.GetHintName(declaration, "Orleans"),
-                        OrleansCodecSourceBuilder.Build(declaration)
-                    );
+                    sections.Add(OrleansCodecSourceBuilder.Build(declaration));
                 }
+
+                output.AddSource(
+                    GeneratedSource.GetHintName(declaration, "Id"),
+                    IdSourceBuilder.Build(declaration, guidKind, sections)
+                );
             }
         });
 
@@ -190,40 +176,36 @@ internal sealed class IdGenerator : IIncrementalGenerator
                 return;
             }
 
+            // One file per foreign ID, like a local ID. Newtonsoft.Json is not generated for a foreign ID, so the names of
+            // System.Text.Json stay short.
+            var sections = new List<(string[] Usings, string Text)>();
             if (emit.HasFlag(Integrations.EntityFramework))
             {
-                output.AddSource(
-                    GeneratedSource.GetHintName(declaration, "Foreign.EfCore"),
-                    EfCoreSourceBuilder.Build(declaration)
-                );
+                sections.Add(EfCoreSourceBuilder.Build(declaration));
             }
             // The same exceptions as for a local ID: the converter, formatter or serializer of the user wins.
             if (emit.HasFlag(Integrations.SystemTextJson) && !declaration.HasJsonConverterAttribute)
             {
-                output.AddSource(
-                    GeneratedSource.GetHintName(declaration, "Foreign.SystemTextJson"),
-                    SystemTextJsonSourceBuilder.Build(declaration)
-                );
+                sections.Add(SystemTextJsonSourceBuilder.Build(declaration));
             }
             if (emit.HasFlag(Integrations.Dapper))
             {
-                output.AddSource(
-                    GeneratedSource.GetHintName(declaration, "Foreign.Dapper"),
-                    DapperTypeHandlerSourceBuilder.Build(declaration)
-                );
+                sections.Add(DapperTypeHandlerSourceBuilder.Build(declaration));
             }
             if (emit.HasFlag(Integrations.MessagePack) && !declaration.HasMessagePackFormatterAttribute)
             {
-                output.AddSource(
-                    GeneratedSource.GetHintName(declaration, "Foreign.MessagePack"),
-                    MessagePackFormatterSourceBuilder.Build(declaration, messagePackShape)
-                );
+                sections.Add(MessagePackFormatterSourceBuilder.Build(declaration, messagePackShape));
             }
             if (emit.HasFlag(Integrations.Orleans) && !declaration.HasOrleansSerializerAttribute)
             {
+                sections.Add(OrleansCodecSourceBuilder.Build(declaration));
+            }
+
+            if (sections.Count > 0)
+            {
                 output.AddSource(
-                    GeneratedSource.GetHintName(declaration, "Foreign.Orleans"),
-                    OrleansCodecSourceBuilder.Build(declaration)
+                    GeneratedSource.GetHintName(declaration, "Foreign"),
+                    GeneratedSource.Wrap(declaration, sections)
                 );
             }
         });

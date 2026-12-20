@@ -11,8 +11,8 @@ internal static class TypeConverterSourceBuilder
         "System.Globalization=CultureInfo",
     ];
 
-    internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, _usings, BuildStruct(declaration));
+    internal static (string[] Usings, string Text) Build(IdDeclaration declaration) =>
+        (_usings, BuildStruct(declaration));
 
     private static string BuildStruct(IdDeclaration declaration)
     {

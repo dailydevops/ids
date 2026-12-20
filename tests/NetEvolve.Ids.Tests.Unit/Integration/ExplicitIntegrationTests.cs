@@ -29,6 +29,18 @@ public class ExplicitIntegrationTests
 
     private const string ConventionHintName = "IdModelConfigurationBuilderExtensions.g.cs";
 
+    // The declaration that only the section of an integration in the file of an ID contains.
+    private static readonly Dictionary<string, string> _sections = new(StringComparer.Ordinal)
+    {
+        ["EfCore"] = "class EfCoreValueConverter",
+        ["SystemTextJson"] = "class SystemTextJsonConverter",
+        ["TypeConverter"] = "class TypeConverter ",
+        ["NewtonsoftJson"] = "class NewtonsoftJsonConverter",
+        ["Dapper"] = "class DapperTypeHandler",
+        ["MessagePack"] = "class MessagePackFormatter",
+        ["Orleans"] = "class OrleansCodec",
+    };
+
     private static readonly string[] _allReferences =
     [
         EntityFrameworkReference,
@@ -67,8 +79,9 @@ public class ExplicitIntegrationTests
         );
 
         var hintNames = sources.Select(s => s.HintName).ToList();
-        _ = await Assert.That(hintNames).Contains($"OrderId.{suffix}.g.cs");
-        _ = await Assert.That(hintNames.Count(n => n.StartsWith("OrderId.", StringComparison.Ordinal))).IsEqualTo(2);
+        _ = await Assert.That(SectionCount(sources, "OrderId", suffix)).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "LineId", suffix)).IsEqualTo(0);
+        _ = await Assert.That(hintNames.Count(n => n.StartsWith("OrderId.", StringComparison.Ordinal))).IsEqualTo(1);
         _ = await Assert.That(hintNames.Count(n => n.StartsWith("LineId.", StringComparison.Ordinal))).IsEqualTo(1);
         _ = await Assert.That(diagnostics).IsEmpty();
     }
@@ -108,19 +121,19 @@ public class ExplicitIntegrationTests
     }
 
     [Test]
-    [Arguments("IdSupportEntityFramework", EntityFrameworkReference, "OrderId.EfCore.g.cs")]
-    [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "OrderId.SystemTextJson.g.cs")]
+    [Arguments("IdSupportEntityFramework", EntityFrameworkReference, "EfCore")]
+    [Arguments("IdSupportSystemTextJson", SystemTextJsonReference, "SystemTextJson")]
     [Arguments("IdSupportOpenApi", OpenApiReference, null)]
     [Arguments("IdSupportNSwag", NSwagReference, null)]
     [Arguments("IdSupportSwashbuckle", SwashbuckleReference, null)]
-    [Arguments("IdSupportDapper", DapperReference, "OrderId.Dapper.g.cs")]
-    [Arguments("IdSupportMessagePack", MessagePackReference, "OrderId.MessagePack.g.cs")]
-    [Arguments("IdSupportOrleans", OrleansReference, "OrderId.Orleans.g.cs")]
+    [Arguments("IdSupportDapper", DapperReference, "Dapper")]
+    [Arguments("IdSupportMessagePack", MessagePackReference, "MessagePack")]
+    [Arguments("IdSupportOrleans", OrleansReference, "Orleans")]
     [Arguments("IdSupportSerilog", SerilogReference, null)]
     public async Task Explicit_AutoGenerationActiveAndLibraryDetected_WarnsAndStillGenerates(
         string attribute,
         string reference,
-        string? hintName,
+        string? integration,
         CancellationToken cancellationToken
     )
     {
@@ -134,35 +147,35 @@ public class ExplicitIntegrationTests
         _ = await Assert.That(diagnostic.Descriptor.DefaultSeverity).IsEqualTo(DiagnosticSeverity.Warning);
         ArgumentNullException.ThrowIfNull(attribute);
         await AssertLocation(diagnostic, source, attribute);
-        _ = await Assert.That(hintName is null || sources.Any(s => s.HintName == hintName)).IsTrue();
+        _ = await Assert.That(integration is null || SectionCount(sources, "OrderId", integration) == 1).IsTrue();
     }
 
     [Test]
-    [Arguments("IdSupportEntityFramework", "OrderId.EfCore.g.cs", true)]
-    [Arguments("IdSupportEntityFramework", "OrderId.EfCore.g.cs", false)]
-    [Arguments("IdSupportSystemTextJson", "OrderId.SystemTextJson.g.cs", true)]
-    [Arguments("IdSupportSystemTextJson", "OrderId.SystemTextJson.g.cs", false)]
-    [Arguments("IdSupportTypeConverter", "OrderId.TypeConverter.g.cs", true)]
-    [Arguments("IdSupportNewtonsoftJson", "OrderId.NewtonsoftJson.g.cs", true)]
-    [Arguments("IdSupportTypeConverter", "OrderId.TypeConverter.g.cs", false)]
-    [Arguments("IdSupportNewtonsoftJson", "OrderId.NewtonsoftJson.g.cs", false)]
+    [Arguments("IdSupportEntityFramework", "EfCore", true)]
+    [Arguments("IdSupportEntityFramework", "EfCore", false)]
+    [Arguments("IdSupportSystemTextJson", "SystemTextJson", true)]
+    [Arguments("IdSupportSystemTextJson", "SystemTextJson", false)]
+    [Arguments("IdSupportTypeConverter", "TypeConverter", true)]
+    [Arguments("IdSupportNewtonsoftJson", "NewtonsoftJson", true)]
+    [Arguments("IdSupportTypeConverter", "TypeConverter", false)]
+    [Arguments("IdSupportNewtonsoftJson", "NewtonsoftJson", false)]
     [Arguments("IdSupportOpenApi", null, true)]
     [Arguments("IdSupportOpenApi", null, false)]
     [Arguments("IdSupportNSwag", null, true)]
     [Arguments("IdSupportSwashbuckle", null, true)]
     [Arguments("IdSupportDapper", null, true)]
-    [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", true)]
-    [Arguments("IdSupportOrleans", "OrderId.Orleans.g.cs", true)]
+    [Arguments("IdSupportMessagePack", "MessagePack", true)]
+    [Arguments("IdSupportOrleans", "Orleans", true)]
     [Arguments("IdSupportSerilog", null, true)]
     [Arguments("IdSupportNSwag", null, false)]
     [Arguments("IdSupportSwashbuckle", null, false)]
     [Arguments("IdSupportDapper", null, false)]
-    [Arguments("IdSupportMessagePack", "OrderId.MessagePack.g.cs", false)]
-    [Arguments("IdSupportOrleans", "OrderId.Orleans.g.cs", false)]
+    [Arguments("IdSupportMessagePack", "MessagePack", false)]
+    [Arguments("IdSupportOrleans", "Orleans", false)]
     [Arguments("IdSupportSerilog", null, false)]
     public async Task Explicit_LibraryNotReferenced_ReportsErrorAndGeneratesNothingForIntegration(
         string attribute,
-        string? hintName,
+        string? integration,
         bool autoGeneration,
         CancellationToken cancellationToken
     )
@@ -179,7 +192,7 @@ public class ExplicitIntegrationTests
         ArgumentNullException.ThrowIfNull(attribute);
         await AssertLocation(diagnostic, source, attribute);
         _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
-        _ = await Assert.That(hintName is null || sources.All(s => s.HintName != hintName)).IsTrue();
+        _ = await Assert.That(integration is null || SectionCount(sources, "OrderId", integration) == 0).IsTrue();
     }
 
     [Test]
@@ -223,10 +236,9 @@ public class ExplicitIntegrationTests
         );
 
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009"]);
-        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.Id.g.cs")).IsTrue();
-        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.SystemTextJson.g.cs")).IsTrue();
-        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.EfCore.g.cs")).IsFalse();
-        _ = await Assert.That(sources.Any(s => s.HintName == "LineId.SystemTextJson.g.cs")).IsTrue();
+        _ = await Assert.That(SectionCount(sources, "OrderId", "SystemTextJson")).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "OrderId", "EfCore")).IsEqualTo(0);
+        _ = await Assert.That(SectionCount(sources, "LineId", "SystemTextJson")).IsEqualTo(1);
     }
 
     [Test]
@@ -268,9 +280,8 @@ public class ExplicitIntegrationTests
             cancellationToken
         );
 
-        var hintNames = sources.Select(s => s.HintName).ToList();
-        _ = await Assert.That(hintNames).Contains($"OrderId.{suffix}.g.cs");
-        _ = await Assert.That(hintNames).Contains($"LineId.{suffix}.g.cs");
+        _ = await Assert.That(SectionCount(sources, "OrderId", suffix)).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "LineId", suffix)).IsEqualTo(1);
         _ = await Assert.That(diagnostics).IsEmpty();
     }
 
@@ -336,9 +347,13 @@ public class ExplicitIntegrationTests
             cancellationToken
         );
 
-        _ = await Assert
-            .That(sources.Select(s => s.HintName))
-            .IsEquivalentTo(["OrderId.Id.g.cs", "OrderId.TypeConverter.g.cs"]);
+        _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
+        foreach (var integration in _sections.Keys)
+        {
+            _ = await Assert
+                .That(SectionCount(sources, "OrderId", integration))
+                .IsEqualTo(integration == "TypeConverter" ? 1 : 0);
+        }
     }
 
     [Test]
@@ -410,7 +425,7 @@ public class ExplicitIntegrationTests
         var (sources, diagnostics) = Run(source, [reference], cancellationToken);
 
         _ = await Assert.That(diagnostics).IsEmpty();
-        _ = await Assert.That(sources.Any(s => s.HintName == $"OrderId.{suffix}.g.cs")).IsTrue();
+        _ = await Assert.That(SectionCount(sources, "OrderId", suffix)).IsEqualTo(1);
     }
 
     [Test]
@@ -486,6 +501,7 @@ public class ExplicitIntegrationTests
         ArgumentNullException.ThrowIfNull(attribute);
         await AssertLocation(diagnostic, source, attribute);
         _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs", "LineId.Id.g.cs"]);
+        _ = await Assert.That(HasAnySection(sources)).IsFalse();
     }
 
     [Test]
@@ -535,8 +551,8 @@ public class ExplicitIntegrationTests
         );
 
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009"]);
-        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.TypeConverter.g.cs")).IsTrue();
-        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId.EfCore.g.cs")).IsFalse();
+        _ = await Assert.That(SectionCount(sources, "OrderId", "TypeConverter")).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "OrderId", "EfCore")).IsEqualTo(0);
     }
 
     // Newtonsoft.Json never asks a JsonConverter for a dictionary key, so the attribute brings the TypeConverter that reads it.
@@ -560,9 +576,8 @@ public class ExplicitIntegrationTests
             cancellationToken
         );
 
-        var hintNames = sources.Select(s => s.HintName).ToList();
-        _ = await Assert.That(hintNames).Contains("OrderId.NewtonsoftJson.g.cs");
-        _ = await Assert.That(hintNames.Count(n => n == "OrderId.TypeConverter.g.cs")).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "OrderId", "NewtonsoftJson")).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "OrderId", "TypeConverter")).IsEqualTo(1);
         _ = await Assert.That(diagnostics).IsEmpty();
     }
 
@@ -579,8 +594,8 @@ public class ExplicitIntegrationTests
             cancellationToken
         );
 
-        _ = await Assert.That(sources.Count(s => s.HintName == "OrderId.TypeConverter.g.cs")).IsEqualTo(1);
-        _ = await Assert.That(sources.Count(s => s.HintName == "OrderId.NewtonsoftJson.g.cs")).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "OrderId", "TypeConverter")).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "OrderId", "NewtonsoftJson")).IsEqualTo(1);
         _ = await Assert.That(diagnostics).IsEmpty();
     }
 
@@ -596,6 +611,7 @@ public class ExplicitIntegrationTests
         );
 
         _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
+        _ = await Assert.That(HasAnySection(sources)).IsFalse();
         _ = await Assert.That(diagnostics).IsEmpty();
     }
 
@@ -616,6 +632,7 @@ public class ExplicitIntegrationTests
 
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009"]);
         _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
+        _ = await Assert.That(HasAnySection(sources)).IsFalse();
     }
 
     // The TypeConverter needs its home assembly (System.ComponentModel.TypeConverter, netstandard or System). When it is
@@ -633,11 +650,22 @@ public class ExplicitIntegrationTests
             cancellationToken
         );
 
-        _ = await Assert
-            .That(sources.Select(s => s.HintName))
-            .IsEquivalentTo(["OrderId.Id.g.cs", "OrderId.NewtonsoftJson.g.cs"]);
+        _ = await Assert.That(sources.Select(s => s.HintName)).IsEquivalentTo(["OrderId.Id.g.cs"]);
+        _ = await Assert.That(SectionCount(sources, "OrderId", "NewtonsoftJson")).IsEqualTo(1);
+        _ = await Assert.That(SectionCount(sources, "OrderId", "TypeConverter")).IsEqualTo(0);
         _ = await Assert.That(diagnostics).IsEmpty();
     }
+
+    // How often the file of the ID contains the section of the integration.
+    private static int SectionCount(List<GeneratedSourceResult> sources, string id, string integration) =>
+        sources.Single(s => s.HintName == $"{id}.Id.g.cs").SourceText.ToString().Split(_sections[integration]).Length
+        - 1;
+
+    // Whether a generated file contains the section of any integration.
+    private static bool HasAnySection(List<GeneratedSourceResult> sources) =>
+        sources.Any(s =>
+            _sections.Values.Any(section => s.SourceText.ToString().Contains(section, StringComparison.Ordinal))
+        );
 
     private static async Task AssertLocation(Diagnostic diagnostic, string source, string expected)
     {

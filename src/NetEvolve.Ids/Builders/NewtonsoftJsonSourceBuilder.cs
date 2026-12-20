@@ -8,10 +8,20 @@ internal static class NewtonsoftJsonSourceBuilder
 {
     private static readonly string[] _usings = ["System.Globalization=CultureInfo", "Newtonsoft.Json=JsonConverter"];
 
-    internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, _usings, BuildStruct(declaration));
+    // With System.Text.Json in the same file the types of the library are written fully qualified: both declare JsonConverter.
+    private static readonly string[] _qualifiedUsings = ["System.Globalization=CultureInfo"];
 
-    private static string BuildStruct(IdDeclaration declaration)
+    /// <summary>The section of the converter in the file of the ID.</summary>
+    /// <param name="declaration">The ID.</param>
+    /// <param name="qualified">Writes the types of Newtonsoft.Json fully qualified instead of importing its namespace.</param>
+    internal static (string[] Usings, string Text) Build(IdDeclaration declaration, bool qualified = false) =>
+        (
+            qualified ? _qualifiedUsings : _usings,
+            BuildStruct(declaration, qualified ? "global::Newtonsoft.Json." : string.Empty)
+        );
+
+    // json: the namespace of the types of the library, empty where the file imports it.
+    private static string BuildStruct(IdDeclaration declaration, string json)
     {
         var name = declaration.Name;
         var type = declaration.BackingType;
@@ -24,7 +34,7 @@ internal static class NewtonsoftJsonSourceBuilder
         // A converter attribute the user applied wins; a second one would be CS0579.
         var attribute = declaration.HasNewtonsoftJsonConverterAttribute
             ? string.Empty
-            : $"[JsonConverter(typeof({name}.NewtonsoftJsonConverter))]\n";
+            : $"[{json}JsonConverter(typeof({name}.NewtonsoftJsonConverter))]\n";
         var header = $$"""
             {{attribute}}{{accessibility}}readonly partial struct {{name}}
             {
@@ -38,12 +48,12 @@ internal static class NewtonsoftJsonSourceBuilder
                     /// Reads and writes <see cref="{{name}}"/> as its raw value for Newtonsoft.Json. The API of the library is based on
                     /// <see cref="object"/>, so the ID is boxed on this path.
                     /// </summary>
-                    {{accessibility}}sealed class NewtonsoftJsonConverter : JsonConverter
+                    {{accessibility}}sealed class NewtonsoftJsonConverter : {{json}}JsonConverter
                     {
                         public override bool CanConvert(global::System.Type objectType) =>
                             objectType == typeof({{name}}) || objectType == typeof({{name}}?);
 
-                        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
+                        public override void WriteJson({{json}}JsonWriter writer, object? value, {{json}}JsonSerializer serializer)
                         {
                             if (value is {{name}} id)
                             {
@@ -56,16 +66,16 @@ internal static class NewtonsoftJsonSourceBuilder
                         }
 
                         public override object? ReadJson(
-                            JsonReader reader,
+                            {{json}}JsonReader reader,
                             global::System.Type objectType,
                             object? existingValue,
-                            JsonSerializer serializer
+                            {{json}}JsonSerializer serializer
                         )
                         {
-                            if (reader.TokenType == JsonToken.Null)
+                            if (reader.TokenType == {{json}}JsonToken.Null)
                             {
                                 return objectType == typeof({{name}})
-                                    ? throw new JsonSerializationException("A JSON null cannot be converted to a non-nullable {{name}}.")
+                                    ? throw new {{json}}JsonSerializationException("A JSON null cannot be converted to a non-nullable {{name}}.")
                                     : null;
                             }
 

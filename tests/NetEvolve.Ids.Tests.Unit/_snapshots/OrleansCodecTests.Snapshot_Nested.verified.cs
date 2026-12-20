@@ -3,18 +3,196 @@
 #nullable enable annotations
 #nullable disable warnings
 
+using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Buffers;
 using Orleans.Serialization.Buffers;
 using Orleans.Serialization.Cloning;
 using Orleans.Serialization.Codecs;
 using Orleans.Serialization.WireProtocol;
 using System.CodeDom.Compiler;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Shop
 {
     public partial class Outer
     {
+        internal readonly partial struct OrderId : IEquatable<OrderId>,
+            IComparable<OrderId>, IComparable,
+            IParsable<OrderId>, ISpanParsable<OrderId>,
+            IUtf8SpanParsable<OrderId>, IFormattable,
+            ISpanFormattable, IUtf8SpanFormattable
+        {
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            private readonly long _value;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public OrderId(long value) => _value = value;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public long Value => _value;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static OrderId Empty => default;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public bool IsEmpty => _value == default;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public bool Equals(OrderId other) => _value == other._value;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public int CompareTo(OrderId other) => _value.CompareTo(other._value);
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            int IComparable.CompareTo(object? obj) =>
+                obj is null ? 1
+                : obj is OrderId other ? CompareTo(other)
+                : throw new ArgumentException("Object must be of type OrderId.", nameof(obj));
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public override bool Equals(object? obj) => obj is OrderId other && Equals(other);
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public override int GetHashCode() => _value.GetHashCode();
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public override string ToString() => _value.ToString();
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public string ToString(string? format, IFormatProvider? provider) =>
+                _value.ToString(format, provider);
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public bool TryFormat(
+                Span<char> destination,
+                out int charsWritten,
+                ReadOnlySpan<char> format,
+                IFormatProvider? provider
+            ) => _value.TryFormat(destination, out charsWritten, format, provider);
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public bool TryFormat(
+                Span<byte> utf8Destination,
+                out int bytesWritten,
+                ReadOnlySpan<char> format,
+                IFormatProvider? provider
+            ) => _value.TryFormat(utf8Destination, out bytesWritten, format, provider);
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static OrderId Parse(string s, IFormatProvider? provider) =>
+                new OrderId(long.Parse(s, provider));
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static OrderId Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>
+                new OrderId(long.Parse(s, provider));
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static OrderId Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
+                new OrderId(long.Parse(utf8Text, provider));
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool TryParse(
+                [NotNullWhen(true)] string? s,
+                IFormatProvider? provider,
+                out OrderId result
+            )
+            {
+                if (long.TryParse(s, provider, out var value))
+                {
+                    result = new OrderId(value);
+                    return true;
+                }
+
+                result = default;
+                return false;
+            }
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool TryParse(
+                ReadOnlySpan<char> s,
+                IFormatProvider? provider,
+                out OrderId result
+            )
+            {
+                if (long.TryParse(s, provider, out var value))
+                {
+                    result = new OrderId(value);
+                    return true;
+                }
+
+                result = default;
+                return false;
+            }
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool TryParse(
+                ReadOnlySpan<byte> utf8Text,
+                IFormatProvider? provider,
+                out OrderId result
+            )
+            {
+                if (long.TryParse(utf8Text, provider, out var value))
+                {
+                    result = new OrderId(value);
+                    return true;
+                }
+
+                result = default;
+                return false;
+            }
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool operator ==(OrderId left, OrderId right) => left.Equals(right);
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool operator !=(OrderId left, OrderId right) => !left.Equals(right);
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool operator <(OrderId left, OrderId right) => left._value < right._value;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool operator <=(OrderId left, OrderId right) => left._value <= right._value;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool operator >(OrderId left, OrderId right) => left._value > right._value;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static bool operator >=(OrderId left, OrderId right) => left._value >= right._value;
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static explicit operator OrderId(long value) => new OrderId(value);
+
+            [GeneratedCode("NetEvolve.Ids", "{version}")]
+            [ExcludeFromCodeCoverage]
+            public static explicit operator long(OrderId id) => id._value;
+        }
+
         internal readonly partial struct OrderId
         {
             /// <summary>Writes and reads <see cref="OrderId"/> with the codec of its raw value, so the bytes equal those of the raw value.</summary>

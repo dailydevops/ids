@@ -7,8 +7,8 @@ internal static class EfCoreSourceBuilder
 {
     private static readonly string[] _usings = ["Microsoft.EntityFrameworkCore.Storage.ValueConversion=ValueConverter"];
 
-    internal static string Build(IdDeclaration declaration) =>
-        GeneratedSource.Wrap(declaration, _usings, BuildStruct(declaration));
+    internal static (string[] Usings, string Text) Build(IdDeclaration declaration) =>
+        (_usings, BuildStruct(declaration));
 
     private static string BuildStruct(IdDeclaration declaration)
     {

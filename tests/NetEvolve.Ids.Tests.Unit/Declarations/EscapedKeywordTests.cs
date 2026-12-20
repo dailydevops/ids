@@ -63,7 +63,7 @@ public class EscapedKeywordTests
         _ = await Assert.That(result.Diagnostics).IsEmpty();
         _ = await Assert
             .That(result.Results.SelectMany(r => r.GeneratedSources).Select(s => s.HintName))
-            .Contains("class.event.Foreign.EfCore.g.cs");
+            .Contains("class.event.Foreign.g.cs");
         _ = await Assert
             .That(updated.GetDiagnostics(cancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error))
             .IsEmpty();
@@ -98,12 +98,13 @@ public class EscapedKeywordTests
             driver
                 .GetRunResult()
                 .Results.SelectMany(r => r.GeneratedSources)
-                .Where(s => s.HintName.Contains(integration, StringComparison.Ordinal))
+                .Where(s => s.HintName == "Shop.event.Id.g.cs")
                 .Select(s => s.SourceText.ToString())
         );
 
+        ArgumentNullException.ThrowIfNull(message);
         _ = await Assert.That(text).Contains(message);
-        _ = await Assert.That(text).DoesNotContain("@event.\"");
+        _ = await Assert.That(text).DoesNotContain(message.Replace(" event.", " @event.", StringComparison.Ordinal));
         _ = await Assert.That(text).Contains("@event");
     }
 

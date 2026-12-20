@@ -12,7 +12,9 @@ using NetEvolve.Ids.Tests.Unit.Generator;
 /// </summary>
 public class MessagePack4FormatterTests
 {
-    private const string HintSuffix = ".MessagePack.g.cs";
+    // The file of the ID, and a declaration that only the section of the integration in that file contains.
+    private const string HintSuffix = ".Id.g.cs";
+    private const string Section = "[MessagePackFormatter(";
 
     [Test]
     public Task Snapshot_Int(CancellationToken cancellationToken) =>
@@ -132,7 +134,9 @@ public class MessagePack4FormatterTests
             cancellationToken
         ).Sources;
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
     }
 
     [Test]
