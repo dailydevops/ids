@@ -684,6 +684,16 @@ dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*BuildCostBenchmarks*"
 ```
 
+### AllIntegrationsEmitBenchmarks
+
+`Emit` parses and emits, single-threaded like `BuildCostBenchmarks`, the generated code of 100 IDs (`int`, `long`, `System.Guid`, `string` in turn, in a namespace) with every integration: all integration libraries referenced and `[assembly: IdSupportTypeConverter]`. The benchmark process does not reference all of these libraries, so `IDS_INTEGRATION_LIBRARIES` must name a folder that holds them, for example the output of `NetEvolve.Ids.Tests.Integration` for the same target framework. The ASP.NET Core shared framework is added for the OpenAPI libraries. With `IDS_BASELINE_GENERATOR` set as well, the `Generator` column compares two builds of the generator. Not measured yet, so there is no table.
+
+```shell
+dotnet build -c Release tests/NetEvolve.Ids.Tests.Integration -f net11.0
+IDS_INTEGRATION_LIBRARIES=tests/NetEvolve.Ids.Tests.Integration/bin/Release/net11.0 \
+  dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*AllIntegrationsEmitBenchmarks*"
+```
+
 ### TypeLookupBenchmarks
 
 The `GetRawType` lookup of the generated OpenAPI extensions, with 10 and 1000 IDs, as a hit on the ID that sorts last and as a miss.

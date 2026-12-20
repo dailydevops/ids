@@ -24,6 +24,7 @@ internal static class NewtonsoftJsonSourceBuilder
     private static string BuildStruct(IdDeclaration declaration, string json)
     {
         var name = declaration.Name;
+        var label = name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         // A Ulid has no writer overload and is no JSON primitive; it is written as its text, like the other integrations do.
@@ -75,7 +76,7 @@ internal static class NewtonsoftJsonSourceBuilder
                             if (reader.TokenType == {{json}}JsonToken.Null)
                             {
                                 return objectType == typeof({{name}})
-                                    ? throw new {{json}}JsonSerializationException("A JSON null cannot be converted to a non-nullable {{name}}.")
+                                    ? throw new {{json}}JsonSerializationException("A JSON null cannot be converted to a non-nullable {{label}}.")
                                     : null;
                             }
 

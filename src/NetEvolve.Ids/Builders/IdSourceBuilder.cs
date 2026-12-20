@@ -178,7 +178,7 @@ internal static class IdSourceBuilder
             int IComparable.CompareTo(object? obj) =>
                 obj is null ? 1
                 : obj is {{name}} other ? CompareTo(other)
-                : throw new ArgumentException("Object must be of type {{name}}.", nameof(obj));
+                : throw new ArgumentException("Object must be of type {{name.TrimStart('@')}}.", nameof(obj));
             """
         );
         _ = Add(

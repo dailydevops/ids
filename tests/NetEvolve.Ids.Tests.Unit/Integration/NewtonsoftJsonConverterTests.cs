@@ -15,7 +15,7 @@ public class NewtonsoftJsonConverterTests
     private const string Section = "class NewtonsoftJsonConverter";
 
     // The generator detects the type JsonConverter in the assembly Newtonsoft.Json; the attribute lets a test apply its own.
-    private const string Reference = """
+    internal const string Reference = """
         namespace Newtonsoft.Json
         {
             public abstract class JsonConverter { }
