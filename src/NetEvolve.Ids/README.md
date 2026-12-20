@@ -1168,7 +1168,7 @@ referenced as [NEID0009](https://github.com/dailydevops/ids/blob/main/docs/rules
 - Before .NET 10, the UTF-8 `Parse` and `TryParse` of a `Guid` ID transcode into a 256 byte buffer and reject longer input, including a valid value padded with whitespace
 - The generator does not check the C# language version; the generated types implement static abstract interface members (`IParsable<T>`), so the language version must be C# 11 or later, and the default of a project targeting .NET 8 is C# 12
 - The samples declare IDs as `partial struct X;`, which needs C# 12; with C# 11 write `partial struct X { }`
-- `ByteAether.Ulid` 1.0.0 or later for `Ulid` IDs (the generated `TryFormat` calls the public `TryFormat` overloads of `Ulid`, which every published version has); tested with 1.4.2
+- `ByteAether.Ulid` 1.0.0 or later for `Ulid` IDs (the generated `TryFormat` calls the public `TryFormat` overloads of `Ulid`, which every published version has); tested with the version pinned in `Directory.Packages.props`
 - Tested with projects targeting .NET 10.0 and .NET 11.0; the generated core code is also compiled against the .NET 8 and .NET 9 reference assemblies (not run on those frameworks)
 - Optional: `ByteAether.Ulid` for `Ulid` IDs, `Microsoft.EntityFrameworkCore` and `Microsoft.AspNetCore.OpenApi`, `NSwag.AspNetCore`, `Swashbuckle.AspNetCore` (10 or later), `Dapper`, `MessagePack` (2, 3 or 4), `Orleans` (7 or later), `Newtonsoft.Json` and `Serilog` for
   their integrations
