@@ -126,13 +126,42 @@ internal static class GeneratedSource
     internal static string ToGeneratedString(this StringBuilder source) => AnnotateTypes(source.ToString());
 
     /// <summary>
-    /// Wraps <paramref name="declarationText"/>, the declaration of the ID itself, in the namespace and containing
-    /// types of <paramref name="declaration"/> and indents it accordingly.
+    /// Wraps <paramref name="sections"/>, the partial declarations of the integrations of one ID, in one file: in the
+    /// namespace and containing types of <paramref name="declaration"/>, behind one header with the directives of all.
     /// </summary>
-    internal static string Wrap(IdDeclaration declaration, string[] usings, string declarationText) =>
-        Wrap(declaration, usings, declarationText.Length, (source, prefix) =>
-            AppendIndented(source, prefix, declarationText, Marking.Types)
+    internal static string Wrap(IdDeclaration declaration, List<(string[] Usings, string Text)> sections) =>
+        Wrap(declaration, Usings([], sections), Length(sections), (source, prefix) =>
+            AppendSections(source, prefix, sections)
         );
+
+    /// <summary><paramref name="usings"/> followed by the entries of every section.</summary>
+    internal static string[] Usings(string[] usings, List<(string[] Usings, string Text)> sections) =>
+        [.. usings, .. sections.SelectMany(static section => section.Usings)];
+
+    /// <summary>The length of the text of all sections.</summary>
+    internal static int Length(List<(string[] Usings, string Text)> sections) =>
+        sections.Sum(static section => section.Text.Length + 1);
+
+    /// <summary>
+    /// Appends every section behind <paramref name="prefix"/> with the attributes of <see cref="Marking.Types"/>, a blank
+    /// line between two sections.
+    /// </summary>
+    internal static void AppendSections(
+        StringBuilder source,
+        string prefix,
+        List<(string[] Usings, string Text)> sections
+    )
+    {
+        for (var i = 0; i < sections.Count; i++)
+        {
+            if (i > 0)
+            {
+                _ = source.Append('\n');
+            }
+
+            AppendIndented(source, prefix, sections[i].Text, Marking.Types);
+        }
+    }
 
     /// <summary>The file header followed by one <see langword="using"/> directive per namespace, all of which the file needs.</summary>
     internal static string CreateFixedHeader(params string[] namespaces)
@@ -332,8 +361,9 @@ internal static class GeneratedSource
     }
 
     /// <summary>
-    /// Hint name of a per-ID source file, for example <c>Shop.Outer.OrderId.EfCore.g.cs</c>: a dotted path can only name
-    /// one entity (namespace or type), and the suffix keeps it apart from the other generated files of the same ID.
+    /// Hint name of a per-ID source file, for example <c>Shop.Outer.OrderId.Id.g.cs</c>: a dotted path can only name
+    /// one entity (namespace or type), and the suffix keeps the file of a local ID (<c>Id</c>) apart from the file of a
+    /// foreign ID (<c>Foreign</c>) and from the shared files.
     /// </summary>
     internal static string GetHintName(IdDeclaration declaration, string suffix) =>
         GetQualifiedName(declaration).Replace("@", "").Append('.').Append(suffix).Append(".g.cs").ToString();

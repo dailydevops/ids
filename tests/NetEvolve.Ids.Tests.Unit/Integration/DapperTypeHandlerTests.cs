@@ -6,7 +6,9 @@ using NetEvolve.Ids.Tests.Unit.Generator;
 
 public class DapperTypeHandlerTests
 {
-    private const string HandlerSuffix = ".Dapper.g.cs";
+    // The file of the ID, and a declaration that only the section of the handler in that file contains.
+    private const string HandlerSuffix = ".Id.g.cs";
+    private const string Section = "class DapperTypeHandler";
     private const string RegistrationHintName = "IdDapperTypeHandlerRegistration.g.cs";
 
     [Test]
@@ -94,8 +96,12 @@ public class DapperTypeHandlerTests
             cancellationToken
         );
 
-        _ = await Assert.That(sources.Select(s => s.HintName)).Contains("OrderId" + HandlerSuffix);
-        _ = await Assert.That(sources.Any(s => s.HintName == "OtherId" + HandlerSuffix)).IsFalse();
+        _ = await Assert
+            .That(sources.Single(s => s.HintName == "OrderId" + HandlerSuffix).SourceText.ToString())
+            .Contains(Section);
+        _ = await Assert
+            .That(sources.Single(s => s.HintName == "OtherId" + HandlerSuffix).SourceText.ToString())
+            .DoesNotContain(Section);
         var registration = sources.Single(s => s.HintName == RegistrationHintName).SourceText.ToString();
         _ = await Assert.That(registration).Contains("global::OrderId.DapperTypeHandler");
         _ = await Assert.That(registration).DoesNotContain("OtherId");
@@ -140,7 +146,9 @@ public class DapperTypeHandlerTests
             cancellationToken
         );
 
-        _ = await Assert.That(sources.Any(s => s.HintName == "OrderId" + HandlerSuffix)).IsFalse();
+        _ = await Assert
+            .That(sources.Any(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsFalse();
         var registration = sources.Single(s => s.HintName == RegistrationHintName).SourceText.ToString();
         _ = await Assert.That(registration).Contains("new global::OrderId.DapperTypeHandler()");
     }

@@ -29,10 +29,19 @@ internal static class IdSourceBuilder
         "System.Text.Unicode=Utf8.",
     ];
 
-    internal static string Build(IdDeclaration declaration, GuidKind guidKind = GuidKind.Auto)
+    /// <summary>
+    /// The file of the ID: its generated part, followed by <paramref name="sections"/>, the partial declarations of its
+    /// integrations. One file per ID instead of one per integration saves the compiler the fixed cost of a syntax tree.
+    /// </summary>
+    internal static string Build(
+        IdDeclaration declaration,
+        GuidKind guidKind = GuidKind.Auto,
+        List<(string[] Usings, string Text)>? sections = null
+    )
     {
+        sections ??= [];
         var members = BuildMembers(declaration, guidKind, out var header);
-        var length = header.Length;
+        var length = header.Length + GeneratedSource.Length(sections);
         // Each member is written with both attributes in front of it.
         var marks = GeneratedSource.GeneratedCode.Length + GeneratedSource.ExcludeFromCodeCoverage.Length + 2;
         foreach (var (text, _) in members)
@@ -40,7 +49,7 @@ internal static class IdSourceBuilder
             length += text.Length + 1 + marks;
         }
 
-        return GeneratedSource.Wrap(declaration, _usings, length, (source, prefix) =>
+        return GeneratedSource.Wrap(declaration, GeneratedSource.Usings(_usings, sections), length, (source, prefix) =>
         {
             GeneratedSource.AppendIndented(source, prefix, header, GeneratedSource.Marking.Types);
             var memberPrefix = $"{prefix}    ";
@@ -55,6 +64,11 @@ internal static class IdSourceBuilder
             }
 
             _ = source.Append(prefix).Append("}\n");
+            if (sections.Count > 0)
+            {
+                _ = source.Append('\n');
+                GeneratedSource.AppendSections(source, prefix, sections);
+            }
         });
     }
 
@@ -164,7 +178,7 @@ internal static class IdSourceBuilder
             int IComparable.CompareTo(object? obj) =>
                 obj is null ? 1
                 : obj is {{name}} other ? CompareTo(other)
-                : throw new ArgumentException("Object must be of type {{name}}.", nameof(obj));
+                : throw new ArgumentException("Object must be of type {{name.TrimStart('@')}}.", nameof(obj));
             """
         );
         _ = Add(

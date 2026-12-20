@@ -86,10 +86,10 @@ public class GeneratedSourceTests
     }
 
     [Test]
-    [Arguments("Shop.Orders", "Shop.Orders.Outer.Inner.OrderId.EfCore.g.cs")]
-    [Arguments(null, "Outer.Inner.OrderId.EfCore.g.cs")]
+    [Arguments("Shop.Orders", "Shop.Orders.Outer.Inner.OrderId.Id.g.cs")]
+    [Arguments(null, "Outer.Inner.OrderId.Id.g.cs")]
     public async Task GetHintName_JoinsNamespaceContainingTypesNameAndSuffix(string? ns, string expected) =>
-        _ = await Assert.That(GeneratedSource.GetHintName(Declaration(ns), "EfCore")).IsEqualTo(expected);
+        _ = await Assert.That(GeneratedSource.GetHintName(Declaration(ns), "Id")).IsEqualTo(expected);
 
     [Test]
     [Arguments("Shop.Orders", "global::Shop.Orders.Outer.Inner.OrderId")]
@@ -103,17 +103,20 @@ public class GeneratedSourceTests
         cancellationToken.ThrowIfCancellationRequested();
         var declaration = Declaration("Shop.Orders");
         // The first run creates the static state, such as the text of the attributes.
-        var length = IdSourceBuilder.Build(declaration).Length + SystemTextJsonSourceBuilder.Build(declaration).Length;
+        var length = Build(declaration).Length;
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        _ = IdSourceBuilder.Build(declaration);
-        _ = SystemTextJsonSourceBuilder.Build(declaration);
+        _ = Build(declaration);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         // The members, the builder, its text and the text with the header take about four and a half copies of the text (two
         // bytes a char); the limit of six leaves headroom. Adding the attributes to the finished text line by line took more
         // than twelve.
         _ = await Assert.That(allocated).IsLessThan(length * 2L * 6);
+
+        // The file of an ID with the System.Text.Json section.
+        static string Build(IdDeclaration declaration) =>
+            IdSourceBuilder.Build(declaration, GuidKind.Auto, [SystemTextJsonSourceBuilder.Build(declaration)]);
     }
 
     private static IdDeclaration Declaration(string? ns)

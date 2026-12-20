@@ -63,16 +63,19 @@ public class EscapedKeywordTests
         _ = await Assert.That(result.Diagnostics).IsEmpty();
         _ = await Assert
             .That(result.Results.SelectMany(r => r.GeneratedSources).Select(s => s.HintName))
-            .Contains("class.event.Foreign.EfCore.g.cs");
+            .Contains("class.event.Foreign.g.cs");
         _ = await Assert
             .That(updated.GetDiagnostics(cancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error))
             .IsEmpty();
     }
 
+    // The file of the ID holds the core and every integration, so no message in it may name the escaped identifier.
     [Test]
+    [Arguments("Core", "Object must be of type event.")]
     [Arguments("Dapper", "Cannot convert DBNull to event.")]
     [Arguments("SystemTextJson", "A JSON null cannot be converted to a non-nullable event.")]
     [Arguments("MessagePack", "A nil value cannot be converted to a non-nullable event.")]
+    [Arguments("NewtonsoftJson", "A JSON null cannot be converted to a non-nullable event.")]
     public async Task Generator_EscapedKeywordInErrorMessage_UsesTheUnescapedNameInTheTextOnly(
         string integration,
         string message,
@@ -82,13 +85,19 @@ public class EscapedKeywordTests
         cancellationToken.ThrowIfCancellationRequested();
         var references = integration switch
         {
+            "Core" => [],
             "Dapper" => [GeneratorHarness.CreateReference(DapperReferences.Current, cancellationToken)],
             "MessagePack" => [GeneratorHarness.CreateReference(MessagePackReferences.Current, cancellationToken)],
+            "NewtonsoftJson" =>
+            [
+                GeneratorHarness.CreateReference(NewtonsoftJsonConverterTests.Reference, cancellationToken),
+            ],
             _ => JsonReferences(),
         };
+        var request = integration == "NewtonsoftJson" ? ", IdSupportNewtonsoftJson" : string.Empty;
         var compilation = GeneratorHarness.CreateCompilation(
             "EscapedKeywords",
-            "using NetEvolve.Ids;\nnamespace Shop { [Id<string>] public partial struct @event; }",
+            $"using NetEvolve.Ids;\nnamespace Shop {{ [Id<string>{request}] public partial struct @event; }}",
             references,
             cancellationToken
         );
@@ -98,7 +107,7 @@ public class EscapedKeywordTests
             driver
                 .GetRunResult()
                 .Results.SelectMany(r => r.GeneratedSources)
-                .Where(s => s.HintName.Contains(integration, StringComparison.Ordinal))
+                .Where(s => s.HintName == "Shop.event.Id.g.cs")
                 .Select(s => s.SourceText.ToString())
         );
 

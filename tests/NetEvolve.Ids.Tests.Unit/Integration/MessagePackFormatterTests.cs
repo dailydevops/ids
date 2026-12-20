@@ -10,7 +10,9 @@ using NetEvolve.Ids.Tests.Unit.Generator;
 /// </summary>
 public class MessagePackFormatterTests
 {
-    private const string HintSuffix = ".MessagePack.g.cs";
+    // The file of the ID, and a declaration that only the section of the integration in that file contains.
+    private const string HintSuffix = ".Id.g.cs";
+    private const string Section = "[MessagePackFormatter(";
 
     [Test]
     public Task Snapshot_Int(CancellationToken cancellationToken) =>
@@ -90,7 +92,9 @@ public class MessagePackFormatterTests
             cancellationToken
         );
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
     }
 
     [Test]
@@ -100,7 +104,9 @@ public class MessagePackFormatterTests
 
         var sources = Generate("[Id<int>] partial struct OrderId;", withMessagePack: false, cancellationToken);
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
         _ = await Assert.That(sources).HasSingleItem();
     }
 
@@ -115,7 +121,9 @@ public class MessagePackFormatterTests
             cancellationToken
         );
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
         _ = await Assert.That(sources).HasSingleItem();
     }
 
@@ -126,7 +134,9 @@ public class MessagePackFormatterTests
 
         var sources = Generate("[Id<int>] partial class OrderId;", withMessagePack: true, cancellationToken);
 
-        _ = await Assert.That(sources.Where(s => s.HintName.EndsWith(HintSuffix, StringComparison.Ordinal))).IsEmpty();
+        _ = await Assert
+            .That(sources.Where(s => s.SourceText.ToString().Contains(Section, StringComparison.Ordinal)))
+            .IsEmpty();
     }
 
     private static async Task Snapshot(string declaration, CancellationToken cancellationToken)

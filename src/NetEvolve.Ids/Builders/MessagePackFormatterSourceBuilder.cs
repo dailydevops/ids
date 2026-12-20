@@ -118,14 +118,13 @@ internal static class MessagePackFormatterSourceBuilder
         });
     }
 
-    internal static string Build(IdDeclaration declaration, MessagePackShape shape = MessagePackShape.V3) =>
+    internal static (string[] Usings, string Text) Build(
+        IdDeclaration declaration,
+        MessagePackShape shape = MessagePackShape.V3
+    ) =>
         shape is MessagePackShape.V4 or MessagePackShape.V4AllowsRefStruct
-            ? GeneratedSource.Wrap(
-                declaration,
-                _usings4,
-                BuildStruct4(declaration, shape == MessagePackShape.V4AllowsRefStruct)
-            )
-            : GeneratedSource.Wrap(declaration, _usings3, BuildStruct(declaration));
+            ? (_usings4, BuildStruct4(declaration, shape == MessagePackShape.V4AllowsRefStruct))
+            : (_usings3, BuildStruct(declaration));
 
     private static string BuildStruct4(IdDeclaration declaration, bool allowsRefStruct)
     {

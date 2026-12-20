@@ -38,8 +38,8 @@ public class ForeignIdGenerationTests
         );
 
         var hints = result.GeneratedSources.Select(s => s.HintName).ToList();
-        _ = await Assert.That(hints).Contains("Domain.OrderId.Foreign.EfCore.g.cs");
-        _ = await Assert.That(hints).DoesNotContain("Domain.CustomerId.Foreign.EfCore.g.cs");
+        _ = await Assert.That(hints).Contains("Domain.OrderId.Foreign.g.cs");
+        _ = await Assert.That(hints).DoesNotContain("Domain.CustomerId.Foreign.g.cs");
         var convention = result
             .GeneratedSources.Single(s => s.HintName == "IdModelConfigurationBuilderExtensions.g.cs")
             .SourceText.ToString();
@@ -202,35 +202,35 @@ public class ForeignIdGenerationTests
     [Arguments(
         "IdSupportDapper",
         DapperReferences.Current,
-        "Dapper",
+        "DapperTypeHandler",
         "IdDapperTypeHandlerRegistration.g.cs",
         $"Add(new {Holder}.DapperTypeHandler());"
     )]
     [Arguments(
         "IdSupportMessagePack",
         MessagePackReferences.Current,
-        "MessagePack",
+        "MessagePackFormatter",
         "IdMessagePackSerializerOptionsExtensions.g.cs",
         $"new {Holder}.MessagePackFormatter(),"
     )]
     [Arguments(
         "IdSupportOrleans",
         OrleansReferences.Current,
-        "Orleans",
+        "OrleansCodec",
         "IdOrleansTypeManifest.g.cs",
         $"typeof({Holder}.OrleansCodec)"
     )]
     [Arguments(
         "IdSupportSystemTextJson",
         JsonStub,
-        "SystemTextJson",
+        "SystemTextJsonConverter",
         "IdJsonSerializerOptionsExtensions.g.cs",
         $"new {Holder}.SystemTextJsonConverter()"
     )]
     public async Task Integration_WithNestedConverter_EmitsItNextToTheRegistration(
         string attribute,
         string reference,
-        string suffix,
+        string nested,
         string registrationHint,
         string expectedRegistration,
         CancellationToken cancellationToken
@@ -246,9 +246,10 @@ public class ForeignIdGenerationTests
         );
 
         var holder = result
-            .GeneratedSources.Single(s => s.HintName == $"Domain.OrderId.Foreign.{suffix}.g.cs")
+            .GeneratedSources.Single(s => s.HintName == "Domain.OrderId.Foreign.g.cs")
             .SourceText.ToString();
         _ = await Assert.That(holder).Contains("namespace NetEvolve.Ids.ForeignIds");
+        _ = await Assert.That(holder).Contains($"sealed class {nested}");
         _ = await Assert.That(holder).Contains("static partial class Domain_OrderId");
         _ = await Assert.That(holder).Contains("global::Domain.OrderId");
         _ = await Assert
@@ -432,7 +433,7 @@ public class ForeignIdGenerationTests
         );
 
         _ = await Assert
-            .That(result.GeneratedSources.Count(s => s.HintName == "Domain.OrderId.Foreign.EfCore.g.cs"))
+            .That(result.GeneratedSources.Count(s => s.HintName == "Domain.OrderId.Foreign.g.cs"))
             .IsEqualTo(1);
         _ = await Assert.That(Errors(updated, cancellationToken)).IsEmpty();
     }
@@ -450,11 +451,15 @@ public class ForeignIdGenerationTests
         );
 
         // The generic request names one foreign ID. It must not act as the assembly-wide request of the local IDs.
-        _ = await Assert.That(result.GeneratedSources.Any(s => s.HintName == "LocalId.EfCore.g.cs")).IsFalse();
+        _ = await Assert
+            .That(result.GeneratedSources.Single(s => s.HintName == "LocalId.Id.g.cs").SourceText.ToString())
+            .DoesNotContain("class EfCoreValueConverter");
         // A request for a foreign ID does not depend on the automatic generation.
         _ = await Assert
-            .That(result.GeneratedSources.Any(s => s.HintName == "Domain.OrderId.Foreign.EfCore.g.cs"))
-            .IsTrue();
+            .That(
+                result.GeneratedSources.Single(s => s.HintName == "Domain.OrderId.Foreign.g.cs").SourceText.ToString()
+            )
+            .Contains("class EfCoreValueConverter");
         _ = await Assert.That(result.Diagnostics).IsEmpty();
     }
 

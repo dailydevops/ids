@@ -116,6 +116,35 @@ public class BenchmarkCoverageTests
     }
 
     [Test]
+    public async Task AllIntegrationsEmit_CompilesOneFilePerIdWithEveryIntegration(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // The output of this project holds every integration library, like the folder the benchmark is pointed at.
+        var (_, sources) = NetEvolve.Ids.Benchmarks.AllIntegrationsEmitBenchmarks.Prepare(
+            "Candidate",
+            AppContext.BaseDirectory
+        );
+        var files = sources.Where(source => source.Path.EndsWith(".Id.g.cs", StringComparison.Ordinal)).ToList();
+
+        _ = await Assert.That(files.Count).IsEqualTo(100);
+        foreach (
+            var section in new[]
+            {
+                "class EfCoreValueConverter",
+                "class SystemTextJsonConverter",
+                "class DapperTypeHandler",
+                "class TypeConverter",
+                "class MessagePackFormatter",
+                "class OrleansCodec",
+            }
+        )
+        {
+            _ = await Assert.That(files[0].Text).Contains(section);
+        }
+    }
+
+    [Test]
     public async Task EfCoreStartup_BuildsAModelWithAtLeast200IdProperties(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

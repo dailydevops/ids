@@ -165,19 +165,22 @@ public class GeneratorBenchmarks
         Console.WriteLine($"TrackedOutputSteps: {string.Join(", ", outputReasons)}");
     }
 
-    private static List<string> GetAspNetCoreAssemblies()
+    internal static List<string> GetAspNetCoreAssemblies()
     {
         var runtimeDirectory = new DirectoryInfo(
             System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory()
         );
-        var framework = Path.Combine(
-            runtimeDirectory.Parent!.Parent!.FullName,
-            "Microsoft.AspNetCore.App",
-            runtimeDirectory.Name
+        return GetAssemblies(
+            Path.Combine(runtimeDirectory.Parent!.Parent!.FullName, "Microsoft.AspNetCore.App", runtimeDirectory.Name)
         );
+    }
+
+    /// <summary>The managed assemblies in <paramref name="directory"/>, one per assembly name.</summary>
+    internal static List<string> GetAssemblies(string directory)
+    {
         var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<string>();
-        foreach (var path in Directory.GetFiles(framework, "*.dll"))
+        foreach (var path in Directory.GetFiles(directory, "*.dll"))
         {
             try
             {

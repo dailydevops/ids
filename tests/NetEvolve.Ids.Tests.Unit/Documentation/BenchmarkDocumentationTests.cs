@@ -29,6 +29,7 @@ public class BenchmarkDocumentationTests
     [Arguments("GeneratorBenchmarks")]
     [Arguments("ForeignGeneratorBenchmarks")]
     [Arguments("BuildCostBenchmarks")]
+    [Arguments("AllIntegrationsEmitBenchmarks")]
     public async Task EveryBenchmarkMethod_OfGeneratorClasses_IsListedInBenchmarkPage(
         string className,
         CancellationToken cancellationToken
