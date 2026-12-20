@@ -97,6 +97,24 @@ public class GeneratedSourceTests
     public async Task GetTypeName_ReturnsGlobalQualifiedName(string? ns, string expected) =>
         _ = await Assert.That(GeneratedSource.GetTypeName(Declaration(ns))).IsEqualTo(expected);
 
+    [Test]
+    public async Task Build_AllocatesFewCopiesOfTheGeneratedText(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var declaration = Declaration("Shop.Orders");
+        // The first run creates the static state, such as the text of the attributes.
+        var length = IdSourceBuilder.Build(declaration).Length + SystemTextJsonSourceBuilder.Build(declaration).Length;
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        _ = IdSourceBuilder.Build(declaration);
+        _ = SystemTextJsonSourceBuilder.Build(declaration);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // The members, the builder, its text and the text with the header take less than five copies of the text (two bytes
+        // a char). Adding the attributes to the finished text line by line took more than twelve.
+        _ = await Assert.That(allocated).IsLessThan(length * 2L * 6);
+    }
+
     private static IdDeclaration Declaration(string? ns)
     {
         var location = new SourceLocation(string.Empty, default, default);
