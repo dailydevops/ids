@@ -8,8 +8,9 @@ using Microsoft.CodeAnalysis.CSharp;
 #pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
 /// <summary>
 /// Measures the cold run of the generator, the incremental re-run after an edit that only shifts the position of the
-/// ID declarations (a comment line inserted above them) and the re-run after an edit in an unrelated file, on one file
-/// with 50 IDs and on a layout of one ID per file. The incremental runs use a driver without step tracking, like a
+/// ID declarations (a comment line inserted above them), the re-run after an edit that only shifts an assembly-level
+/// <c>[IdSupport…]</c> attribute and the re-run after an edit in an unrelated file, on one file with 50 IDs and on a
+/// layout of one ID per file. The incremental runs use a driver without step tracking, like a
 /// build; a second, tracking driver only prints the tracked steps once in the setup.
 /// </summary>
 public class GeneratorBenchmarks
@@ -19,6 +20,8 @@ public class GeneratorBenchmarks
 
     private static readonly string[] _backingTypes = ["int", "long", "System.Guid", "string"];
 
+    private GeneratorDriver _attributesDriver = null!;
+    private CSharpCompilation _attributesShifted = null!;
     private GeneratorDriver _layoutDriver = null!;
     private CSharpCompilation _layoutUnrelated = null!;
     private GeneratorDriver _driver = null!;
@@ -113,19 +116,32 @@ public class GeneratorBenchmarks
             CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }")
         );
 
+        // The same IDs with an assembly-level attribute in the second file; the edit only moves the attribute.
+        const string AssemblyAttribute = "using NetEvolve.Ids;\n[assembly: IdSupportTypeConverter]\n";
+        var attributeTree = CSharpSyntaxTree.ParseText(AssemblyAttribute);
+        var attributes = compilation.ReplaceSyntaxTree(compilation.SyntaxTrees[1], attributeTree);
+        _attributesDriver = _cold.RunGenerators(attributes);
+        _attributesShifted = attributes.ReplaceSyntaxTree(
+            attributeTree,
+            CSharpSyntaxTree.ParseText("// shifts every span below\n" + AssemblyAttribute)
+        );
+
         // The driver of the benchmarks tracks no steps, as a build does. Tracking is on a separate driver that only prints
         // the tracked step results of the incremental re-runs once next to the timings.
-        var tracking = CSharpGeneratorDriver
-            .Create(
-                [generator.AsSourceGenerator()],
-                driverOptions: new GeneratorDriverOptions(
-                    IncrementalGeneratorOutputKind.None,
-                    trackIncrementalGeneratorSteps: true
-                )
+        var trackingCold = CSharpGeneratorDriver.Create(
+            [generator.AsSourceGenerator()],
+            driverOptions: new GeneratorDriverOptions(
+                IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true
             )
-            .RunGenerators(compilation);
+        );
+        var tracking = trackingCold.RunGenerators(compilation);
         PrintTrackedSteps("shift", tracking.RunGenerators(_shifted));
         PrintTrackedSteps("unrelated edit", tracking.RunGenerators(_unrelated));
+        PrintTrackedSteps(
+            "assembly attribute shift",
+            trackingCold.RunGenerators(attributes).RunGenerators(_attributesShifted)
+        );
     }
 
     private static void PrintTrackedSteps(string scenario, GeneratorDriver driver)
@@ -190,6 +206,11 @@ public class GeneratorBenchmarks
     /// <summary>Measures the incremental run after the declarations only moved.</summary>
     [Benchmark]
     public GeneratorDriver IncrementalRerunAfterShift() => _driver.RunGenerators(_shifted);
+
+    /// <summary>Measures the incremental run after the assembly-level attribute only moved.</summary>
+    [Benchmark]
+    public GeneratorDriver IncrementalRerunAfterAssemblyAttributeShift() =>
+        _attributesDriver.RunGenerators(_attributesShifted);
 
     /// <summary>Measures the incremental run after an edit in a file without IDs, with one ID per file.</summary>
     [Benchmark]

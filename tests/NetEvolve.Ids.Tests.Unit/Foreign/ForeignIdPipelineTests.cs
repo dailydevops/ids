@@ -76,7 +76,7 @@ public class ForeignIdPipelineTests
             .IsEqualTo(IncrementalStepRunReason.Modified);
         _ = await Assert
             .That(Reasons(result, TrackingNames.ForeignModels).Single())
-            .IsEqualTo(IncrementalStepRunReason.Unchanged);
+            .IsEqualTo(IncrementalStepRunReason.Cached);
         _ = await Assert
             .That(Reasons(result, TrackingNames.ForeignResolvedModels).Single())
             .IsEqualTo(IncrementalStepRunReason.Cached);

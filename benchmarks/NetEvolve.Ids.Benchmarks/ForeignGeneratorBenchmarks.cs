@@ -19,6 +19,7 @@ public class ForeignGeneratorBenchmarks
     private GeneratorDriver _cold = null!;
     private CSharpCompilation _compilation = null!;
     private CSharpCompilation _unrelated = null!;
+    private CSharpCompilation _shifted = null!;
 
     /// <summary>The generator under test, see <see cref="GeneratorLoader"/>.</summary>
     [ParamsSource(nameof(Generators))]
@@ -86,6 +87,10 @@ public class ForeignGeneratorBenchmarks
             _compilation.SyntaxTrees[1],
             CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }")
         );
+        _shifted = _compilation.ReplaceSyntaxTree(
+            _compilation.SyntaxTrees[0],
+            CSharpSyntaxTree.ParseText("// shifts every span below\n" + requests)
+        );
         Console.WriteLine($"References: {references.Count}");
     }
 
@@ -96,4 +101,8 @@ public class ForeignGeneratorBenchmarks
     /// <summary>Measures the incremental run after an edit in a file without requests.</summary>
     [Benchmark]
     public GeneratorDriver IncrementalRerunAfterUnrelatedEdit() => _driver.RunGenerators(_unrelated);
+
+    /// <summary>Measures the incremental run after the requests only moved.</summary>
+    [Benchmark]
+    public GeneratorDriver IncrementalRerunAfterRequestShift() => _driver.RunGenerators(_shifted);
 }

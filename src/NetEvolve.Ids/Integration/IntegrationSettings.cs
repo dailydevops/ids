@@ -20,6 +20,22 @@ internal sealed record IntegrationSettings(
     GuidKind GuidKind = GuidKind.Auto
 )
 {
+    /// <summary>
+    /// Copy without the positions of the assembly-level requests, so an edit that only moves them leaves it equal. Only
+    /// the diagnostics of the assembly-level requests need the positions.
+    /// </summary>
+    internal IntegrationSettings WithoutLocations() =>
+        AssemblyRequests.AsImmutableArray().IsEmpty
+            ? this
+            : this with
+            {
+                AssemblyRequests = new EquatableArray<ExplicitIntegration>([
+                    .. AssemblyRequests
+                        .AsImmutableArray()
+                        .Select(static request => request with { Location = SourceLocation.None }),
+                ]),
+            };
+
     /// <summary>Whether an assembly-level attribute requests the integration.</summary>
     internal bool IsRequestedByAssembly(Integrations integration) =>
         AssemblyRequests.AsImmutableArray().Any(request => request.Integration == integration);

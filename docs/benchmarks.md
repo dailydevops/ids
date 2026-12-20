@@ -608,6 +608,7 @@ The incremental runs use a driver without step tracking, like a build. A second 
 - `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without IDs.
 - `IncrementalRerunAfterShift`: incremental run after a comment line was inserted above the declarations. Only the position of the declarations changes, so the generation step stays unchanged.
 - `IncrementalRerunAfterUnrelatedEditPerFileLayout`: like `IncrementalRerunAfterUnrelatedEdit`, on the one-ID-per-file layout.
+- `IncrementalRerunAfterAssemblyAttributeShift`: the same 50 IDs with `[assembly: IdSupportTypeConverter]` in the second file, incremental run after a comment line was inserted above the attribute. Only the position of the attribute changes, so the resolved models of the IDs stay cached. Not measured yet, so the table below has no row for it.
 
 | Method                                          | References | Generator | Mean     | Error     | StdDev    | Allocated  |
 |------------------------------------------------ |----------- |---------- |---------:|----------:|----------:|-----------:|
@@ -628,6 +629,7 @@ An assembly that requests three integrations (`EntityFramework`, `SystemTextJson
 
 - `ColdRun`: first run on a fresh driver, so every step is computed.
 - `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without requests. The requests are read from the compilation again on every edit, so this is the cost per keystroke of an assembly that uses IDs of another assembly.
+- `IncrementalRerunAfterRequestShift`: incremental run after a comment line was inserted above the requests. Only the position of the requests changes, so the foreign models stay cached. Not measured yet, so the table below has no row for it.
 
 | Method                             | Generator | Mean     | Error     | StdDev    | Allocated |
 |----------------------------------- |---------- |---------:|----------:|----------:|----------:|
