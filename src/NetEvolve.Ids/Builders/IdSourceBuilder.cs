@@ -33,14 +33,16 @@ internal static class IdSourceBuilder
     {
         var members = BuildMembers(declaration, guidKind, out var header);
         var length = header.Length;
-        foreach (var member in members)
+        // Each member is written with both attributes in front of it.
+        var marks = GeneratedSource.GeneratedCode.Length + GeneratedSource.ExcludeFromCodeCoverage.Length + 2;
+        foreach (var (text, _) in members)
         {
-            length += member.Length + 1;
+            length += text.Length + 1 + marks;
         }
 
         return GeneratedSource.Wrap(declaration, _usings, length, (source, prefix) =>
         {
-            GeneratedSource.AppendIndented(source, prefix, header);
+            GeneratedSource.AppendIndented(source, prefix, header, GeneratedSource.Marking.Types);
             var memberPrefix = $"{prefix}    ";
             for (var i = 0; i < members.Count; i++)
             {
@@ -49,14 +51,18 @@ internal static class IdSourceBuilder
                     _ = source.Append('\n');
                 }
 
-                GeneratedSource.AppendIndented(source, memberPrefix, members[i]);
+                GeneratedSource.AppendIndented(source, memberPrefix, members[i].Text, members[i].Marking);
             }
 
             _ = source.Append(prefix).Append("}\n");
         });
     }
 
-    private static List<string> BuildMembers(IdDeclaration declaration, GuidKind guidKind, out string header)
+    private static List<(string Text, GeneratedSource.Marking Marking)> BuildMembers(
+        IdDeclaration declaration,
+        GuidKind guidKind,
+        out string header
+    )
     {
         var name = declaration.Name;
         var type = declaration.BackingType;
@@ -86,7 +92,7 @@ internal static class IdSourceBuilder
         }
 
         var declared = new HashSet<string>(declaration.DeclaredMembers.AsImmutableArray());
-        var members = new List<string>();
+        var members = new List<(string, GeneratedSource.Marking)>();
 
         // Only members the user did not declare are generated; the user's version is the one that runs.
         bool Add(string key, string text)
@@ -97,7 +103,7 @@ internal static class IdSourceBuilder
             }
 
             // The backing field is the only generated field; ExcludeFromCodeCoverage is not valid on fields.
-            members.Add(GeneratedSource.Mark(text, coverage: key != "N:_value"));
+            members.Add((text, key == "N:_value" ? GeneratedSource.Marking.Field : GeneratedSource.Marking.Member));
             return true;
         }
 

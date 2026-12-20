@@ -37,73 +37,43 @@ internal static class GeneratedSource
         return plus < 0 ? version : version.Substring(0, plus);
     }
 
-    /// <summary>Both attributes on their own lines in front of <paramref name="text"/>, the text of a generated member.</summary>
-    /// <remarks>
-    /// The attributes go on the generated member, never on the partial ID declaration, so members that the user writes in
-    /// their part of the struct stay analyzed and covered. They are placed behind leading XML documentation and, for a member
-    /// with <c>#if</c> branches, inside every branch.
-    /// </remarks>
-    internal static string Mark(string text, bool coverage = true)
+    /// <summary>Which attributes <see cref="AppendIndented"/> adds while it appends a text.</summary>
+    internal enum Marking
     {
-        var result = new StringBuilder(text.Length + 160);
-        var pending = true;
-        foreach (var line in text.Split('\n'))
-        {
-            var trimmed = line.TrimStart();
-            if (trimmed.StartsWith("#", StringComparison.Ordinal))
-            {
-                pending =
-                    trimmed.StartsWith("#if", StringComparison.Ordinal)
-                    || trimmed.StartsWith("#else", StringComparison.Ordinal)
-                    || trimmed.StartsWith("#elif", StringComparison.Ordinal);
-            }
-            else if (pending && !trimmed.StartsWith("///", StringComparison.Ordinal))
-            {
-                _ = result.Append(GeneratedCode).Append('\n');
-                if (coverage)
-                {
-                    _ = result.Append(ExcludeFromCodeCoverage).Append('\n');
-                }
+        /// <summary>None, the text is only indented.</summary>
+        None,
 
-                pending = false;
-            }
+        /// <summary>
+        /// Both attributes on every class and struct declaration that is not <see langword="partial"/>, that is on every
+        /// type the generator emits completely itself. A partial type, the ID, is left alone, since the user adds members to it.
+        /// </summary>
+        Types,
 
-            _ = result.Append(line).Append('\n');
-        }
+        /// <summary>
+        /// As <see cref="Types"/>, and both attributes in front of the text, a generated member. The attributes go on the
+        /// generated member, never on the partial ID declaration, so members that the user writes in their part of the struct
+        /// stay analyzed and covered. They are placed behind leading XML documentation and, for a member with <c>#if</c>
+        /// branches, inside every branch.
+        /// </summary>
+        Member,
 
-        return result.Length > 0 ? result.ToString(0, result.Length - 1) : text;
+        /// <summary>As <see cref="Member"/> without <c>ExcludeFromCodeCoverage</c>, which is not valid on a field.</summary>
+        Field,
     }
 
     /// <summary>
-    /// Puts both attributes on every class and struct declaration of <paramref name="source"/> that is not
-    /// <see langword="partial"/>, that is on every type the generator emits completely itself. A partial type, the ID, is
-    /// left alone, since the user adds members to it.
+    /// <paramref name="source"/> with both attributes on every type the generator emits completely itself, see
+    /// <see cref="Marking.Types"/>.
     /// </summary>
     internal static string AnnotateTypes(string source)
     {
         var result = new StringBuilder(source.Length + 512);
-        var lines = source.Split('\n');
-        for (var i = 0; i < lines.Length; i++)
-        {
-            var line = lines[i];
-            if (IsCompleteTypeDeclaration(line))
-            {
-                var indent = line.Substring(0, line.Length - line.TrimStart().Length);
-                _ = result.Append(indent).Append(GeneratedCode).Append('\n');
-                _ = result.Append(indent).Append(ExcludeFromCodeCoverage).Append('\n');
-            }
-
-            _ = result.Append(line);
-            if (i < lines.Length - 1)
-            {
-                _ = result.Append('\n');
-            }
-        }
-
-        return result.ToString();
+        AppendIndented(result, string.Empty, source, Marking.Types);
+        // AppendIndented ends every line, the last one too.
+        return result.ToString(0, result.Length - 1);
     }
 
-    private static readonly HashSet<string> _typeModifiers =
+    private static readonly string[] _typeModifiers =
     [
         "public",
         "internal",
@@ -115,23 +85,42 @@ internal static class GeneratedSource
         "readonly",
     ];
 
-    private static bool IsCompleteTypeDeclaration(string line)
+    /// <summary>
+    /// Whether the line <paramref name="text"/>[<paramref name="start"/>..<paramref name="stop"/>), whose leading white
+    /// space is skipped, is modifiers separated by single spaces followed by <see langword="class"/> or
+    /// <see langword="struct"/>.
+    /// </summary>
+    private static bool IsCompleteTypeDeclaration(string text, int start, int stop)
     {
-        foreach (var word in line.TrimStart().Split(' '))
+        while (true)
         {
-            if (word is "class" or "struct")
+            var space = text.IndexOf(' ', start, stop - start);
+            var end = space < 0 ? stop : space;
+            if (IsWord(text, start, end, "class") || IsWord(text, start, end, "struct"))
             {
                 return true;
             }
 
-            if (!_typeModifiers.Contains(word))
+            var modifier = false;
+            foreach (var word in _typeModifiers)
+            {
+                modifier |= IsWord(text, start, end, word);
+            }
+
+            if (!modifier || space < 0)
             {
                 return false;
             }
-        }
 
-        return false;
+            start = space + 1;
+        }
     }
+
+    private static bool IsWord(string text, int start, int end, string word) =>
+        end - start == word.Length && string.CompareOrdinal(text, start, word, 0, word.Length) == 0;
+
+    private static bool StartsWith(string text, int start, int stop, string value) =>
+        stop - start >= value.Length && string.CompareOrdinal(text, start, value, 0, value.Length) == 0;
 
     /// <summary><see cref="StringBuilder.ToString()"/> with <see cref="AnnotateTypes"/> applied.</summary>
     internal static string ToGeneratedString(this StringBuilder source) => AnnotateTypes(source.ToString());
@@ -142,7 +131,7 @@ internal static class GeneratedSource
     /// </summary>
     internal static string Wrap(IdDeclaration declaration, string[] usings, string declarationText) =>
         Wrap(declaration, usings, declarationText.Length, (source, prefix) =>
-            AppendIndented(source, prefix, declarationText)
+            AppendIndented(source, prefix, declarationText, Marking.Types)
         );
 
     /// <summary>The file header followed by one <see langword="using"/> directive per namespace, all of which the file needs.</summary>
@@ -216,7 +205,8 @@ internal static class GeneratedSource
     /// <summary>
     /// Wraps the declaration that <paramref name="writeBody"/> appends, in the namespace and containing types of
     /// <paramref name="declaration"/>. The callback receives the builder and the indentation of the declaration and
-    /// writes it complete with that indentation and a trailing line feed.
+    /// writes it complete with that indentation and a trailing line feed, through <see cref="AppendIndented"/> with at
+    /// least <see cref="Marking.Types"/>, so the attributes are written with the text instead of added afterwards.
     /// </summary>
     internal static string Wrap(
         IdDeclaration declaration,
@@ -266,21 +256,66 @@ internal static class GeneratedSource
             _ = source.Append(' ', indent * 4).Append("}\n");
         }
 
-        var text = AnnotateTypes(source.ToString());
+        var text = source.ToString();
         return CreateHeader(text, usings) + text;
     }
 
     /// <summary>
     /// Appends <paramref name="text"/> line by line, each non-empty line behind <paramref name="prefix"/> and followed
-    /// by a line feed, without splitting the text.
+    /// by a line feed, without splitting the text, and adds the attributes that <paramref name="marking"/> selects on lines
+    /// of their own.
     /// </summary>
-    internal static void AppendIndented(StringBuilder source, string prefix, string text)
+    internal static void AppendIndented(
+        StringBuilder source,
+        string prefix,
+        string text,
+        Marking marking = Marking.None
+    )
     {
+        var member = marking is Marking.Member or Marking.Field;
+        var pending = member;
         var start = 0;
         while (true)
         {
             var end = text.IndexOf('\n', start);
             var stop = end < 0 ? text.Length : end;
+            if (marking != Marking.None)
+            {
+                var code = start;
+                while (code < stop && char.IsWhiteSpace(text[code]))
+                {
+                    code++;
+                }
+
+                if (member && StartsWith(text, code, stop, "#"))
+                {
+                    pending =
+                        StartsWith(text, code, stop, "#if")
+                        || StartsWith(text, code, stop, "#else")
+                        || StartsWith(text, code, stop, "#elif");
+                }
+                else if (pending && !StartsWith(text, code, stop, "///"))
+                {
+                    _ = source.Append(prefix).Append(GeneratedCode).Append('\n');
+                    if (marking == Marking.Member)
+                    {
+                        _ = source.Append(prefix).Append(ExcludeFromCodeCoverage).Append('\n');
+                    }
+
+                    pending = false;
+                }
+
+                if (IsCompleteTypeDeclaration(text, code, stop))
+                {
+                    _ = source.Append(prefix).Append(text, start, code - start).Append(GeneratedCode).Append('\n');
+                    _ = source
+                        .Append(prefix)
+                        .Append(text, start, code - start)
+                        .Append(ExcludeFromCodeCoverage)
+                        .Append('\n');
+                }
+            }
+
             if (stop > start)
             {
                 _ = source.Append(prefix).Append(text, start, stop - start);
