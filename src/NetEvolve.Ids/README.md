@@ -795,7 +795,7 @@ public partial struct OrderId;
 - An ID that has a `[MessagePackFormatter]` attribute of its own gets nothing generated and is left out of
   `Add{Assembly}IdFormatters` and of the factory. A nested type named `MessagePackFormatter` (with MessagePack 4, `MessagePackFormatter<TWriteBuffer, TReadBuffer>`)
   that you declare replaces the generated formatter.
-- Supported versions and what is tested: MessagePack 4 (4.0.0, the version this repository pins) is covered by the integration tests,
+- Supported versions and what is tested: MessagePack 4 (the version pinned in `Directory.Packages.props`) is covered by the integration tests,
   which round-trip every backing type, nil, the Ulid, the formatters of the user and IDs of another project, and publish for Native AOT. MessagePack 2 and 3
   are covered by the unit tests, which compile the generated code against the reference assemblies of 3.1.12 and check that its text did not
   change; the generated code of 2 and 3 ran against 2.5.307 and 3.1.12 (attribute, `Add{Assembly}IdFormatters`, and Native AOT with 3.1.12 and its source-generated resolver) before the
@@ -987,7 +987,7 @@ public sealed class Order
 
 ### Refit
 
-Refit needs no integration and no registration for most places an ID appears. The integration tests run a Refit 17 client
+Refit needs no integration and no registration for most places an ID appears. The integration tests run a Refit 18 client (the version pinned in `Directory.Packages.props`)
 (`RestService.For` with the `Refit.Reflection` package) against an in-memory handler for `int`, `long`, `Guid`, `Ulid`
 and `string` IDs and check the request that Refit sends:
 
