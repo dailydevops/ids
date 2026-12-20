@@ -71,6 +71,10 @@ internal static class ForeignIdFactory
         return new EquatableArray<ForeignRequest>(requests.ToImmutable());
     }
 
+    /// <summary>Copy of the requests without their positions, so an edit that only moves them leaves it equal.</summary>
+    internal static EquatableArray<ForeignRequest> WithoutLocations(EquatableArray<ForeignRequest> requests) =>
+        new([.. requests.AsImmutableArray().Select(static request => request with { Location = SourceLocation.None })]);
+
     /// <summary>Groups the requests per ID and drops everything that depends on the position in the source.</summary>
     internal static EquatableArray<ForeignModel> ToModels(EquatableArray<ForeignRequest> requests)
     {

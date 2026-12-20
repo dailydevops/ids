@@ -381,6 +381,80 @@ public class IdPipelineTests
     }
 
     [Test]
+    public async Task Pipeline_EditShiftingAssemblyLevelRequests_KeepsModelsCachedAndReportsAtShiftedLocation(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        // EF Core and the TypeConverter are referenced, Newtonsoft.Json and Dapper are not.
+        const string Requests = """
+            using NetEvolve.Ids;
+            [assembly: IdSupportTypeConverter]
+            [assembly: IdSupportEntityFramework]
+            [assembly: IdSupportNewtonsoftJson]
+            [assembly: IdSupportEntityFramework<Domain.OrderId>]
+            [assembly: IdSupportEntityFramework<Domain.CustomerId>]
+            [assembly: IdSupportDapper<Domain.OrderId>]
+            [assembly: IdSupportEntityFramework<Domain.NotAnId>]
+            """;
+        var domain = GeneratorHarness.EmitDomain(
+            "Domain" + Guid.NewGuid().ToString("N"),
+            "using NetEvolve.Ids;\nnamespace Domain { [Id<int>] public partial struct OrderId; [Id<long>] public partial struct CustomerId; public struct NotAnId { } }",
+            cancellationToken: cancellationToken
+        );
+        var compilation = GeneratorHarness
+            .CreateCompilation(
+                "Infra",
+                "using NetEvolve.Ids;\n[Id<int>] partial struct LocalId;\n[Id<System.Guid>] partial struct OtherId;",
+                [.. GeneratorHarness.EfCoreReferences(), MetadataReference.CreateFromImage(domain)],
+                cancellationToken
+            )
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText(Requests, cancellationToken: cancellationToken));
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.Last(),
+            CSharpSyntaxTree.ParseText("// shifts every span below\n" + Requests, cancellationToken: cancellationToken)
+        );
+
+        var first = RequestDiagnostics(driver.GetRunResult());
+        var second = driver.RunGenerators(edited, cancellationToken).GetRunResult();
+
+        // Only the diagnostics need the position of the requests; nothing on the generation path runs again.
+        foreach (
+            var name in new[]
+            {
+                TrackingNames.ResolvedModels,
+                TrackingNames.ForeignModels,
+                TrackingNames.ForeignResolvedModels,
+            }
+        )
+        {
+            var reasons = second
+                .Results.Single()
+                .TrackedSteps[name]
+                .SelectMany(step => step.Outputs)
+                .Select(o => o.Reason)
+                .ToList();
+            _ = await Assert.That(reasons).IsNotEmpty();
+            _ = await Assert.That(reasons.Where(r => r is not IncrementalStepRunReason.Cached)).IsEmpty();
+        }
+
+        _ = await Assert
+            .That(first)
+            .IsEquivalentTo([("NEID0008", 2), ("NEID0009", 3), ("NEID0009", 6), ("NEID0012", 7)]);
+        _ = await Assert
+            .That(RequestDiagnostics(second))
+            .IsEquivalentTo([("NEID0008", 3), ("NEID0009", 4), ("NEID0009", 7), ("NEID0012", 8)]);
+    }
+
+    private static List<(string Id, int Line)> RequestDiagnostics(GeneratorDriverRunResult result) =>
+        [
+            .. result
+                .Diagnostics.Where(d => d.Id is "NEID0008" or "NEID0009" or "NEID0012")
+                .Select(d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line)),
+        ];
+
+    [Test]
     public async Task Pipeline_ChangedIntegrations_KeepConventionsStepUnchangedWhenNoNameChanges(
         CancellationToken cancellationToken
     )

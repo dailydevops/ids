@@ -39,14 +39,18 @@ internal sealed class IdGenerator : IIncrementalGenerator
             )
             .WithTrackingName(TrackingNames.Integrations);
 
-        // The emitters consume this step per ID. The step also runs on its own, so the detection result is
-        // available when the assembly declares no ID. It reports the assembly-level IdSupport requests once.
+        // The emitters consume a location-free copy of this step per ID. The step also runs on its own, so the detection
+        // result is available when the assembly declares no ID. It reports the assembly-level IdSupport requests once.
         context.RegisterSourceOutput(integrations, static (output, settings) =>
             DeclarationDiagnostics.ReportAssemblyIntegrations(output, settings)
         );
 
+        // Everything else reads a copy without the positions of the assembly-level requests, so it stays unchanged when an
+        // edit only moves them.
+        var generationSettings = integrations.Select(static (settings, _) => settings.WithoutLocations());
+
         // Diagnostics need the source locations, but produce no source. They run again whenever an ID shifts.
-        context.RegisterSourceOutput(declarations.Combine(integrations), static (output, pair) =>
+        context.RegisterSourceOutput(declarations.Combine(generationSettings), static (output, pair) =>
         {
             var (declaration, settings) = pair;
             if (!DeclarationDiagnostics.Report(output, declaration))
@@ -63,7 +67,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
 
         // Resolved and validated once per ID; every emitter reads this node instead of combining on its own.
         var resolvedModels = generationModels
-            .Combine(integrations)
+            .Combine(generationSettings)
             .Select(
                 static (pair, _) =>
                 {
@@ -163,14 +167,16 @@ internal sealed class IdGenerator : IIncrementalGenerator
             )
             .WithTrackingName(TrackingNames.ForeignRequests);
 
-        context.RegisterSourceOutput(foreignRequests.Combine(integrations), static (output, pair) =>
+        context.RegisterSourceOutput(foreignRequests.Combine(generationSettings), static (output, pair) =>
             DeclarationDiagnostics.ReportForeign(output, pair.Left, pair.Right)
         );
 
+        // The models are built from a copy without the positions, like the generation models of the local IDs.
         var foreignResolvedModels = foreignRequests
+            .Select(static (requests, _) => ForeignIdFactory.WithoutLocations(requests))
             .Select(static (requests, _) => ForeignIdFactory.ToModels(requests))
             .WithTrackingName(TrackingNames.ForeignModels)
-            .Combine(integrations)
+            .Combine(generationSettings)
             .SelectMany(static (pair, _) => ForeignIdFactory.Resolve(pair.Left, pair.Right))
             .WithTrackingName(TrackingNames.ForeignResolvedModels);
 
