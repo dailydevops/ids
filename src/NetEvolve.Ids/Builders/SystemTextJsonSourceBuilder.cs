@@ -91,12 +91,17 @@ internal static class SystemTextJsonSourceBuilder
             : string.Empty;
         // The framework converter of the backing type writes a number as a string only on the serializer's own path,
         // or, before .NET 11, never from its Write, so the option is honored here. Dictionary keys are not affected.
+        // The value is formatted as UTF-8 into a stack buffer and allocates nothing, like the raw value; ToString would
+        // allocate a string for every value outside the 0..299 that .NET caches. 20 bytes hold the longest integer
+        // (ulong.MaxValue, long.MinValue).
         const string call = "Raw(options).Write(writer, value.Value, options)";
         var write = IdSourceBuilder.IntegerTypes.Contains(type)
             ? "\n        {\n"
                 + "            if ((options.NumberHandling & JsonNumberHandling.WriteAsString) != 0)\n"
                 + "            {\n"
-                + "                writer.WriteStringValue(value.Value.ToString(CultureInfo.InvariantCulture));\n"
+                + "                global::System.Span<byte> buffer = stackalloc byte[20];\n"
+                + "                _ = value.Value.TryFormat(buffer, out var written, default, CultureInfo.InvariantCulture);\n"
+                + "                writer.WriteStringValue(buffer.Slice(0, written));\n"
                 + "                return;\n"
                 + "            }\n\n"
                 + $"            {call};\n"

@@ -45,7 +45,9 @@ namespace Shop
                 {
                     if ((options.NumberHandling & JsonNumberHandling.WriteAsString) != 0)
                     {
-                        writer.WriteStringValue(value.Value.ToString(CultureInfo.InvariantCulture));
+                        global::System.Span<byte> buffer = stackalloc byte[20];
+                        _ = value.Value.TryFormat(buffer, out var written, default, CultureInfo.InvariantCulture);
+                        writer.WriteStringValue(buffer.Slice(0, written));
                         return;
                     }
 
