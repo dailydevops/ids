@@ -2,19 +2,25 @@ namespace NetEvolve.Ids.Benchmarks;
 
 using System.Buffers;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 #pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
 /// <summary>
 /// Reads and writes the value with System.Text.Json, each direction on its own: a read deserializes prepared bytes,
 /// a write serializes into a reused buffer, so an allocation of a write is the allocation of the converter.
 /// The categories ending in <c>Property</c> and <c>Key</c> use the value as a property of an object and as a
-/// dictionary key, the categories ending in <c>Quoted</c> read a number from a JSON string.
+/// dictionary key, the categories ending in <c>Quoted</c> read a number from a JSON string, the categories ending in
+/// <c>WriteAsString</c> write a number as a JSON string (<see cref="JsonNumberHandling.WriteAsString"/>).
 /// </summary>
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
 public class JsonBenchmarks : IDisposable
 #pragma warning restore CA1515
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions AsString = new()
+    {
+        NumberHandling = JsonNumberHandling.WriteAsString,
+    };
     private readonly ArrayBufferWriter<byte> _buffer = new(256);
     private readonly byte[] _quotedInt = "\"123456\""u8.ToArray();
     private readonly byte[] _quotedLong = "\"1234567890123\""u8.ToArray();
@@ -31,6 +37,8 @@ public class JsonBenchmarks : IDisposable
     private readonly Named<int> _intProperty = new() { Id = 1, Value = 123456 };
     private readonly Named<IntId> _intIdProperty = new() { Id = 1, Value = new IntId(123456) };
     private byte[] _intPropertyBytes = [];
+    private readonly Named<long> _longProperty = new() { Id = 1, Value = 1234567890123L };
+    private readonly Named<LongId> _longIdProperty = new() { Id = 1, Value = new LongId(1234567890123L) };
     private readonly Dictionary<int, int> _intDictionary = new() { [123456] = 1 };
     private readonly Dictionary<IntId, int> _intIdDictionary = new() { [new IntId(123456)] = 1 };
     private byte[] _intDictionaryBytes = [];
@@ -296,11 +304,43 @@ public class JsonBenchmarks : IDisposable
     [Benchmark, BenchmarkCategory("StringKeyWrite")]
     public int StringKeyIdWrite() => Write(_stringIdDictionary);
 
-    private int Write<T>(T value)
+    /// <summary>Measures writing the raw int as a JSON string.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("IntWriteAsString")]
+    public int IntRawWriteAsString() => Write(_int, AsString);
+
+    /// <summary>Measures writing the generated IntId as a JSON string.</summary>
+    [Benchmark, BenchmarkCategory("IntWriteAsString")]
+    public int IntIdWriteAsString() => Write(new IntId(_int), AsString);
+
+    /// <summary>Measures writing the raw long as a JSON string.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("LongWriteAsString")]
+    public int LongRawWriteAsString() => Write(_long, AsString);
+
+    /// <summary>Measures writing the generated LongId as a JSON string.</summary>
+    [Benchmark, BenchmarkCategory("LongWriteAsString")]
+    public int LongIdWriteAsString() => Write(new LongId(_long), AsString);
+
+    /// <summary>Measures writing the raw int as a property in a JSON string.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("IntPropertyWriteAsString")]
+    public int IntPropertyRawWriteAsString() => Write(_intProperty, AsString);
+
+    /// <summary>Measures writing the generated IntId as a property in a JSON string.</summary>
+    [Benchmark, BenchmarkCategory("IntPropertyWriteAsString")]
+    public int IntPropertyIdWriteAsString() => Write(_intIdProperty, AsString);
+
+    /// <summary>Measures writing the raw long as a property in a JSON string.</summary>
+    [Benchmark(Baseline = true), BenchmarkCategory("LongPropertyWriteAsString")]
+    public int LongPropertyRawWriteAsString() => Write(_longProperty, AsString);
+
+    /// <summary>Measures writing the generated LongId as a property in a JSON string.</summary>
+    [Benchmark, BenchmarkCategory("LongPropertyWriteAsString")]
+    public int LongPropertyIdWriteAsString() => Write(_longIdProperty, AsString);
+
+    private int Write<T>(T value, JsonSerializerOptions? options = null)
     {
         _buffer.ResetWrittenCount();
         _writer!.Reset(_buffer);
-        JsonSerializer.Serialize(_writer, value);
+        JsonSerializer.Serialize(_writer, value, options);
         _writer.Flush();
         return _buffer.WrittenCount;
     }

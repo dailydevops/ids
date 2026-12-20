@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Tests.Unit.Integration;
 
+using System.Globalization;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using NetEvolve.Ids.Generator;
@@ -121,6 +122,90 @@ public class SystemTextJsonConverterTests
         _ = await Assert.That(bytes[0]).IsLessThanOrEqualTo(bytes[1]);
         _ = await Assert.That(bytes[2]).IsLessThanOrEqualTo(bytes[3] + extraPerKey);
         _ = await Assert.That(bytes[4]).IsLessThanOrEqualTo(bytes[5]);
+    }
+
+    // .NET caches the strings of 0..299 only, so the values reach beyond that range (wrapped into the backing type).
+    [Test]
+    [Arguments("byte")]
+    [Arguments("sbyte")]
+    [Arguments("short")]
+    [Arguments("ushort")]
+    [Arguments("int")]
+    [Arguments("uint")]
+    [Arguments("long")]
+    [Arguments("ulong")]
+    public async Task Json_WriteAsString_AllocatesNoMoreThanTheRawValue(
+        string backing,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using System;
+            using System.Buffers;
+            using System.Collections.Generic;
+            using System.Text.Json;
+            using System.Text.Json.Serialization;
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                [Id<{{backing}}>] public partial struct OrderId;
+                public sealed class Holder { public OrderId Id { get; set; } }
+                public sealed class RawHolder { public {{backing}} Id { get; set; } }
+                public static class Probe
+                {
+                    private static readonly JsonSerializerOptions AsString = new() { NumberHandling = JsonNumberHandling.WriteAsString };
+                    private static readonly ArrayBufferWriter<byte> Sink = new(256);
+                    private static readonly Utf8JsonWriter Writer = new(Sink);
+
+                    // [label, raw JSON, ID JSON, raw bytes, ID bytes] per value and position.
+                    public static string[][] Rows()
+                    {
+                        var list = new List<string[]>();
+                        foreach (var raw in new[] { {{backing}}.MaxValue, {{backing}}.MinValue, unchecked(({{backing}})123456), unchecked(({{backing}})-5) })
+                        {
+                            var id = new OrderId(raw);
+                            list.Add(Row(raw + " top level", raw, id));
+                            list.Add(Row(raw + " property", new RawHolder { Id = raw }, new Holder { Id = id }));
+                            list.Add(Row(raw + " collection element", new List<{{backing}}> { raw, raw }, new List<OrderId> { id, id }));
+                            list.Add(Row(raw + " dictionary value", new Dictionary<string, {{backing}}> { ["a"] = raw }, new Dictionary<string, OrderId> { ["a"] = id }));
+                        }
+
+                        return [.. list];
+                    }
+
+                    private static string[] Row<TRaw, TId>(string label, TRaw raw, TId id) =>
+                    [
+                        label,
+                        JsonSerializer.Serialize(raw, AsString),
+                        JsonSerializer.Serialize(id, AsString),
+                        Write(raw).ToString(),
+                        Write(id).ToString(),
+                    ];
+
+                    private static long Write<T>(T value) =>
+                        Measure(() => { Sink.Clear(); Writer.Reset(Sink); JsonSerializer.Serialize(Writer, value, AsString); });
+
+                    {{MeasureSource}}
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var rows = (string[][])
+            assembly.GetType("Shop.Probe", throwOnError: true)!.GetMethod("Rows")!.Invoke(null, null)!;
+
+        var differences = rows.Where(row =>
+                row[1] != row[2]
+                || long.Parse(row[4], CultureInfo.InvariantCulture) > long.Parse(row[3], CultureInfo.InvariantCulture)
+            )
+            .Select(row => $"{row[0]}: raw={row[1]} ({row[3]} B) id={row[2]} ({row[4]} B)");
+        _ = await Assert.That(string.Join("\n", differences)).IsEqualTo(string.Empty);
+
+        // Guard against a vacuous comparison: the value is written as a string.
+        _ = await Assert.That(rows[0][1]).StartsWith("\"");
     }
 
     [Test]
@@ -561,24 +646,7 @@ public class SystemTextJsonConverterTests
                         ];
                     }
 
-                    // Generic serializer code over a user-defined struct boxes while it is unoptimized, and the test project
-                    // disables tiered compilation so that every method is fully optimized when first jitted. Without that,
-                    // tier-up is starved while other tests jit new code and the measurement depends on timing.
-                    // One warm-up round absorbs one-time caches and initialization. The runtime can still allocate a few
-                    // bytes on the thread unrelated to the action, so the cheapest of five rounds is taken and reported
-                    // per operation: a one-off allocation disappears, a real per-operation allocation does not.
-                    private static long Measure(Action action)
-                    {
-                        for (var i = 0; i < 100; i++) { action(); }
-                        var min = long.MaxValue;
-                        for (var round = 0; round < 5; round++)
-                        {
-                            var before = GC.GetAllocatedBytesForCurrentThread();
-                            for (var i = 0; i < 100; i++) { action(); }
-                            min = Math.Min(min, GC.GetAllocatedBytesForCurrentThread() - before);
-                        }
-                        return min / 100;
-                    }
+                    {{MeasureSource}}
                 }
             }
             """,
@@ -586,6 +654,27 @@ public class SystemTextJsonConverterTests
         );
         return assembly.GetType("Shop.Probe", throwOnError: true)!;
     }
+
+    // Generic serializer code over a user-defined struct boxes while it is unoptimized, and the test project disables
+    // tiered compilation so that every method is fully optimized when first jitted. Without that, tier-up is starved
+    // while other tests jit new code and the measurement depends on timing.
+    // One warm-up round absorbs one-time caches and initialization. The runtime can still allocate a few bytes on the
+    // thread unrelated to the action, so the cheapest of five rounds is taken and reported per operation: a one-off
+    // allocation disappears, a real per-operation allocation does not.
+    private const string MeasureSource = """
+        private static long Measure(Action action)
+        {
+            for (var i = 0; i < 100; i++) { action(); }
+            var min = long.MaxValue;
+            for (var round = 0; round < 5; round++)
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 100; i++) { action(); }
+                min = Math.Min(min, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+            return min / 100;
+        }
+        """;
 
     private static async Task Snapshot(string declaration, CancellationToken cancellationToken)
     {
