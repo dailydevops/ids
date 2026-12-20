@@ -43,6 +43,22 @@ internal static class MarkerAttributes
             }
 
             [global::Microsoft.CodeAnalysis.Embedded]
+            internal enum IdGuidKind
+            {
+                Auto = 0,
+                Version4 = 1,
+            }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
+            [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+            internal sealed class IdGuidGenerationAttribute : global::System.Attribute
+            {
+                public IdGuidGenerationAttribute(IdGuidKind kind) => Kind = kind;
+
+                public IdGuidKind Kind { get; }
+            }
+
+            [global::Microsoft.CodeAnalysis.Embedded]
             [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
             internal sealed class IdSupportEntityFrameworkAttribute : global::System.Attribute { }
 

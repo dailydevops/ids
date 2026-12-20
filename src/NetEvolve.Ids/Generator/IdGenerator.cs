@@ -72,7 +72,8 @@ internal sealed class IdGenerator : IIncrementalGenerator
                         declaration,
                         settings.Resolve(declaration),
                         DeclarationRules.IsValid(declaration),
-                        settings.MessagePackShape
+                        settings.MessagePackShape,
+                        settings.GuidKind
                     );
                 }
             )
@@ -80,10 +81,13 @@ internal sealed class IdGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(resolvedModels, static (output, resolved) =>
         {
-            var (declaration, integrationsToGenerate, isValid, messagePackShape) = resolved;
+            var (declaration, integrationsToGenerate, isValid, messagePackShape, guidKind) = resolved;
             if (isValid)
             {
-                output.AddSource(GeneratedSource.GetHintName(declaration, "Id"), IdSourceBuilder.Build(declaration));
+                output.AddSource(
+                    GeneratedSource.GetHintName(declaration, "Id"),
+                    IdSourceBuilder.Build(declaration, guidKind)
+                );
                 // A nested type of the same name declared by the user wins; the convention extension then refers to it.
                 if (
                     integrationsToGenerate.HasFlag(Integrations.EntityFramework)
@@ -173,7 +177,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
         // The types of a foreign ID are emitted into this assembly, unless the declaring assembly generated them already.
         context.RegisterSourceOutput(foreignResolvedModels, static (output, resolved) =>
         {
-            var (declaration, requested, isValid, messagePackShape) = resolved;
+            var (declaration, requested, isValid, messagePackShape, _) = resolved;
             var emit = requested & ~declaration.ReusedIntegrations;
             if (!isValid)
             {

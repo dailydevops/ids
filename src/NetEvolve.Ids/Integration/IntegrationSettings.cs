@@ -11,11 +11,13 @@ using NetEvolve.Ids.Infrastructure;
 /// <param name="AutoGeneration">Whether integrations are generated automatically, see <c>IdAutoGenerationAttribute</c>.</param>
 /// <param name="AssemblyRequests">Integrations requested through assembly-level <c>[IdSupport…]</c> attributes.</param>
 /// <param name="MessagePackShape">The API of the referenced MessagePack, which decides how its formatter is emitted.</param>
+/// <param name="GuidKind">How <c>New()</c> of a Guid ID creates its value, see <c>IdGuidGenerationAttribute</c>.</param>
 internal sealed record IntegrationSettings(
     Integrations Detected,
     bool AutoGeneration,
     EquatableArray<ExplicitIntegration> AssemblyRequests = default,
-    MessagePackShape MessagePackShape = MessagePackShape.None
+    MessagePackShape MessagePackShape = MessagePackShape.None,
+    GuidKind GuidKind = GuidKind.Auto
 )
 {
     /// <summary>Whether an assembly-level attribute requests the integration.</summary>

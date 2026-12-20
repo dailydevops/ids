@@ -35,6 +35,33 @@ public class MarkerAttributeTests
     }
 
     [Test]
+    [Arguments("[assembly: IdGuidGeneration(IdGuidKind.Version4)]", false)]
+    [Arguments("[assembly: IdGuidGeneration(IdGuidKind.Auto)]", true)]
+    [Arguments("", true)]
+    public async Task Generator_GuidGenerationAttribute_DecidesBetweenVersion7AndRandom(
+        string attribute,
+        bool usesVersion7,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer",
+            $"using NetEvolve.Ids;\n{attribute}\n[Id<System.Guid>] public partial struct OrderId;",
+            cancellationToken: cancellationToken
+        );
+
+        var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+
+        var id = driver
+            .GetRunResult()
+            .GeneratedTrees.Select(tree => tree.GetText(cancellationToken).ToString())
+            .Single(text => text.Contains("OrderId New()", StringComparison.Ordinal));
+        _ = await Assert.That(id.Contains("CreateVersion7", StringComparison.Ordinal)).IsEqualTo(usesVersion7);
+        _ = await Assert.That(updated.GetDiagnostics(cancellationToken)).IsEmpty();
+    }
+
+    [Test]
     public async Task Generator_ConsumerUsingAllMarkers_CompilesWithoutDiagnostics(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
