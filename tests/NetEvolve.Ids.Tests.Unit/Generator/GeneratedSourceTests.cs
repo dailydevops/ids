@@ -110,8 +110,9 @@ public class GeneratedSourceTests
         _ = SystemTextJsonSourceBuilder.Build(declaration);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        // The members, the builder, its text and the text with the header take less than five copies of the text (two bytes
-        // a char). Adding the attributes to the finished text line by line took more than twelve.
+        // The members, the builder, its text and the text with the header take about four and a half copies of the text (two
+        // bytes a char); the limit of six leaves headroom. Adding the attributes to the finished text line by line took more
+        // than twelve.
         _ = await Assert.That(allocated).IsLessThan(length * 2L * 6);
     }
 
