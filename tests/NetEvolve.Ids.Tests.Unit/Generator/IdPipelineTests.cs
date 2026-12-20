@@ -439,6 +439,16 @@ public class IdPipelineTests
             _ = await Assert.That(reasons.Where(r => r is not IncrementalStepRunReason.Cached)).IsEmpty();
         }
 
+        // Of all outputs only the two that report the requests (assembly-level and foreign) run again; the per-ID
+        // diagnostics and every source output stay cached.
+        var outputReasons = second
+            .Results.Single()
+            .TrackedOutputSteps.SelectMany(pair => pair.Value)
+            .SelectMany(step => step.Outputs)
+            .Select(o => o.Reason)
+            .ToList();
+        _ = await Assert.That(outputReasons.Count(r => r is not IncrementalStepRunReason.Cached)).IsEqualTo(2);
+
         _ = await Assert
             .That(first)
             .IsEquivalentTo([("NEID0008", 2), ("NEID0009", 3), ("NEID0009", 6), ("NEID0012", 7)]);
