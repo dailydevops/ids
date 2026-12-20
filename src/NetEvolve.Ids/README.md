@@ -78,7 +78,9 @@ public partial struct OrderId;
 The generator adds the constructor, `Value`, `Empty`, `IsEmpty`, equality and comparison (including the operators),
 `ToString`, formatting and parsing (`IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanParsable<T>`) and explicit conversions
 from and to the raw type. A `Guid` or `Ulid` ID also gets `New()`, which creates a time-ordered value
-(`Guid.CreateVersion7()` on .NET 9 or later, `Guid.NewGuid()` on .NET 8; `Ulid.New()`):
+(`Guid.CreateVersion7()` on .NET 9 or later, `Guid.NewGuid()` on .NET 8; `Ulid.New()`).
+To get the .NET 8 behavior (`Guid.NewGuid()`, UUID v4) on every target framework, set
+`[assembly: IdGuidGeneration(IdGuidKind.Version4)]`; `IdGuidKind.Auto` is the default and does not affect `Ulid` IDs:
 
 ```csharp
 using System;

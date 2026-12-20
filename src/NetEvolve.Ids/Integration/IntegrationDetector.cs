@@ -9,6 +9,7 @@ using NetEvolve.Ids.Infrastructure;
 internal static class IntegrationDetector
 {
     private const string AutoGenerationAttributeName = "NetEvolve.Ids.IdAutoGenerationAttribute";
+    private const string GuidGenerationAttributeName = "NetEvolve.Ids.IdGuidGenerationAttribute";
 
     // MessagePack 4 moved the formatter interface to the namespace MessagePack and gave it the buffers as type arguments.
     private const string MessagePack4FormatterName = "MessagePack.IMessagePackFormatter`3";
@@ -118,8 +119,27 @@ internal static class IntegrationDetector
             new EquatableArray<ExplicitIntegration>(
                 IdDeclarationFactory.GetExplicitIntegrations(compilation.Assembly, cancellationToken)
             ),
-            shape
+            shape,
+            GetGuidKind(compilation)
         );
+    }
+
+    // Auto unless the assembly asks for random Guids.
+    private static GuidKind GetGuidKind(Compilation compilation)
+    {
+        foreach (var attribute in compilation.Assembly.GetAttributes())
+        {
+            if (
+                attribute.AttributeClass?.ToDisplayString() == GuidGenerationAttributeName
+                && attribute.ConstructorArguments.Length == 1
+                && attribute.ConstructorArguments[0].Value is int kind
+            )
+            {
+                return kind == (int)GuidKind.Version4 ? GuidKind.Version4 : GuidKind.Auto;
+            }
+        }
+
+        return GuidKind.Auto;
     }
 
     // The condition under which MessagePack itself constrains the buffers of a formatter with allows ref struct, evaluated on the

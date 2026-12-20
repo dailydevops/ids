@@ -2,6 +2,7 @@ namespace NetEvolve.Ids.Builders;
 
 using System.Text;
 using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Integration;
 
 /// <summary>Renders the generated part of an ID struct from its model.</summary>
 internal static class IdSourceBuilder
@@ -28,9 +29,9 @@ internal static class IdSourceBuilder
         "System.Text.Unicode=Utf8.",
     ];
 
-    internal static string Build(IdDeclaration declaration)
+    internal static string Build(IdDeclaration declaration, GuidKind guidKind = GuidKind.Auto)
     {
-        var members = BuildMembers(declaration, out var header);
+        var members = BuildMembers(declaration, guidKind, out var header);
         var length = header.Length;
         foreach (var member in members)
         {
@@ -55,7 +56,7 @@ internal static class IdSourceBuilder
         });
     }
 
-    private static List<string> BuildMembers(IdDeclaration declaration, out string header)
+    private static List<string> BuildMembers(IdDeclaration declaration, GuidKind guidKind, out string header)
     {
         var name = declaration.Name;
         var type = declaration.BackingType;
@@ -136,9 +137,12 @@ internal static class IdSourceBuilder
         if (type == "global::System.Guid")
         {
             // Guid.CreateVersion7 exists from .NET 9; .NET 8 falls back to a random Guid.
+            // [assembly: IdGuidGeneration(IdGuidKind.Version4)] keeps the .NET 8 behavior on every target framework.
             _ = Add(
                 "M:New()",
-                $"#if NET9_0_OR_GREATER\npublic static {name} New() => new {name}(global::System.Guid.CreateVersion7());\n#else\npublic static {name} New() => new {name}(global::System.Guid.NewGuid());\n#endif"
+                guidKind == GuidKind.Version4
+                    ? $"public static {name} New() => new {name}(global::System.Guid.NewGuid());"
+                    : $"#if NET9_0_OR_GREATER\npublic static {name} New() => new {name}(global::System.Guid.CreateVersion7());\n#else\npublic static {name} New() => new {name}(global::System.Guid.NewGuid());\n#endif"
             );
         }
         if (declaration.BackingIsUlid)
