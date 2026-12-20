@@ -38,6 +38,15 @@
     <!-- A real database that runs in the process, so the Dapper round trips need no container. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
+  <!-- Microsoft.AspNetCore.OpenApi reads the XML documentation file of every referenced project. The Benchmarks project runs
+       the generator too, so its file holds the same marker-attribute keys (T:NetEvolve.Ids.IdAttribute`1, ...) as this
+       project, and the OpenAPI document fails with "An item with the same key has already been added"
+       (https://github.com/dotnet/aspnetcore/issues/67192). The tests need no comments of that project. -->
+  <Target Name="ExcludeBenchmarksXmlFromOpenApi" AfterTargets="GenerateAdditionalXmlFilesForOpenApi">
+    <ItemGroup>
+      <AdditionalFiles Remove="@(AdditionalFiles)" Condition="'%(Filename)' == 'NetEvolve.Ids.Benchmarks' AND '%(Extension)' == '.xml'" />
+    </ItemGroup>
+  </Target>
   <PropertyGroup Label="The MessagePack allocation tests need the steady state, not a tiered JIT that other tests can starve">
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
