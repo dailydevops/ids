@@ -110,6 +110,65 @@ public class SerilogDestructuringTests
         _ = await Assert.That(withIds).IsEqualTo("Map=[{\"Key\":1,\"Value\":\"a\"}]");
     }
 
+    // The README documents this cost, measured on a 64-bit runtime. Serilog boxes the ID when it reads the property. A value
+    // type ID costs one more box, because the policy boxes the raw value again to hand it back. A string ID costs the box of
+    // the ID itself, which a raw string does not need.
+    [Test]
+    public async Task Destructure_IdProperty_AllocatesOneBoxMoreThanTheRawValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _ = await Assert
+            .That(ExtraBytesPerId(new { A = new SerilogLineId(1), B = new SerilogLineId(2) }, new { A = 1, B = 2 }))
+            .IsEqualTo(24);
+        _ = await Assert
+            .That(
+                ExtraBytesPerId(
+                    new { A = new SerilogOrderId(_guid), B = new SerilogOrderId(_guid) },
+                    new { A = _guid, B = _guid }
+                )
+            )
+            .IsEqualTo(32);
+        _ = await Assert
+            .That(
+                ExtraBytesPerId(
+                    new { A = new SerilogCodeId("a"), B = new SerilogCodeId("b") },
+                    new { A = "a", B = "b" }
+                )
+            )
+            .IsEqualTo(24);
+    }
+
+    // Both objects have two properties. The cheapest of five rounds of 100 calls is taken, after one warm-up round.
+    private static long ExtraBytesPerId(object ids, object raw)
+    {
+        using var logger = new LoggerConfiguration()
+            .Destructure.DestructureNetEvolveIdsTestsIntegrationIds()
+            .CreateLogger();
+
+        long Measure(object value)
+        {
+            var min = long.MaxValue;
+            for (var round = 0; round < 6; round++)
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 100; i++)
+                {
+                    _ = logger.BindProperty("Order", value, destructureObjects: true, out _);
+                }
+
+                if (round > 0)
+                {
+                    min = Math.Min(min, GC.GetAllocatedBytesForCurrentThread() - before);
+                }
+            }
+
+            return min / 100;
+        }
+
+        return (Measure(ids) - Measure(raw)) / 2;
+    }
+
     private static string Log(string template, object value)
     {
         var sink = new SerilogCapturingSink();

@@ -921,12 +921,12 @@ Limits:
   for scalar key types. The ID in the pair is transformed, the shape differs from `Dictionary<int, string>`.
 - A nullable ID needs no registration of its own, Serilog unwraps `Nullable<T>` and applies the transformation of the ID.
 - A `Ulid` ID is transformed into a `Ulid`, which Serilog then writes like a raw `Ulid`.
-- An ID logged with `@` allocates one boxed raw value more than the raw value: 24 B per `int` ID and 32 B per `Guid` ID, measured
+- An ID logged with `@` allocates one box more than the raw value: 24 B per `int` or `string` ID and 32 B per `Guid` ID, measured
   with Serilog 4.4.2 on .NET 10 and .NET 11, as a property, a nullable property and a collection element. Serilog reads the
-  ID as `object`, which boxes it, and the policy has to hand the raw value back as `object` again, because a `ScalarValue`
-  holds an `object` and the formatters write a number only for a boxed number (a boxed `int` ID would be written as `"7"`).
-  A `string` ID allocates nothing extra. The no-additional-allocation property of the ID does not hold for Serilog,
-  which is inherent to its destructuring API.
+  ID as `object`, which boxes it. For a value type ID the policy then has to hand the raw value back as `object`, which boxes
+  it again, because a `ScalarValue` holds an `object` and the formatters write a number only for a boxed number (a boxed `int`
+  ID would be written as `"7"`). For a `string` ID the extra box is the ID itself, which a raw `string` does not need. The
+  no-additional-allocation property of the ID does not hold for Serilog, which is inherent to its destructuring API.
 - Serilog creates the logger from the configuration once. Call `Destructure{Assembly}Ids()` before `CreateLogger()`, and call it
   once per assembly with IDs when IDs of several assemblies are logged.
 - `Microsoft.Extensions.Logging` has no destructuring. Measured with `Microsoft.Extensions.Logging.Console` 10.0.0 and the JSON
