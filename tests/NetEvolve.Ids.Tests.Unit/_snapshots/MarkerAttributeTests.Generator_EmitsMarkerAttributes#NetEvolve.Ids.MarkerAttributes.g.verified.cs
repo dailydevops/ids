@@ -37,21 +37,28 @@ namespace NetEvolve.Ids
         public bool Enabled { get; }
     }
 
+    // <summary>How <c>New()</c> of a <see cref="global::System.Guid"/> ID creates its value.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     internal enum IdGuidKind
     {
+        // <summary>Time-ordered <c>Guid.CreateVersion7()</c> on .NET 9 or later, <c>Guid.NewGuid()</c> before. The default.</summary>
         Auto = 0,
+        // <summary>UUID v4 via <c>Guid.NewGuid()</c> on every target framework (the .NET 8 behavior).</summary>
         Version4 = 1,
     }
 
+    // <summary>Assembly-level setting for how <c>New()</c> of the <see cref="global::System.Guid"/> IDs declared in the assembly creates its value. Does not affect <c>Ulid</c> IDs.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdGuidGenerationAttribute : global::System.Attribute
     {
+        // <summary>Initializes a new instance of the <see cref="IdGuidGenerationAttribute"/> class.</summary>
+        // <param name="kind">How <c>New()</c> creates the value.</param>
         public IdGuidGenerationAttribute(IdGuidKind kind) => Kind = kind;
 
+        // <summary>Gets how <c>New()</c> creates the value.</summary>
         public IdGuidKind Kind { get; }
     }
 
