@@ -22,6 +22,9 @@
          which also bring SerializerFoundation along. -->
     <PackageReference Include="MessagePack" />
   </ItemGroup>
+  <PropertyGroup Label="NuGetPackageRoot without a trailing separator breaks the path concatenation below">
+    <NuGetPackageRootSlash>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))</NuGetPackageRootSlash>
+  </PropertyGroup>
   <PropertyGroup Label="The MessagePack 3 reference assemblies, the generated formatters are compiled against them as well">
     <MessagePackV3Version>3.1.12</MessagePackV3Version>
   </PropertyGroup>
@@ -30,7 +33,7 @@
     <PackageDownload Include="MessagePack.Annotations" Version="[$(MessagePackV3Version)]" />
     <AssemblyMetadata
       Include="MessagePackV3Assemblies"
-      Value="$(NuGetPackageRoot)messagepack/$(MessagePackV3Version)/lib/net9.0/MessagePack.dll;$(NuGetPackageRoot)messagepack.annotations/$(MessagePackV3Version)/lib/netstandard2.0/MessagePack.Annotations.dll"
+      Value="$(NuGetPackageRootSlash)messagepack/$(MessagePackV3Version)/lib/net9.0/MessagePack.dll;$(NuGetPackageRootSlash)messagepack.annotations/$(MessagePackV3Version)/lib/netstandard2.0/MessagePack.Annotations.dll"
     />
   </ItemGroup>
   <PropertyGroup Label="The .NET 8 and .NET 9 reference assemblies, the generated core code is compiled against them">
@@ -44,10 +47,10 @@
   </ItemGroup>
   <ItemGroup Label="Locations of the older reference assemblies">
     <AssemblyMetadata Include="Net8UlidAssembly" Value="$(PkgByteAether_Ulid)/lib/net8.0/ByteAether.Ulid.dll" />
-    <AssemblyMetadata Include="Net8ReferenceDirectory" Value="$(NuGetPackageRoot)microsoft.netcore.app.ref/$(Net8RefVersion)/ref/net8.0" />
+    <AssemblyMetadata Include="Net8ReferenceDirectory" Value="$(NuGetPackageRootSlash)microsoft.netcore.app.ref/$(Net8RefVersion)/ref/net8.0" />
     <!-- No lib/net9.0 since 1.4.3: a net9.0 consumer resolves the net8.0 asset. -->
     <AssemblyMetadata Include="Net9UlidAssembly" Value="$(PkgByteAether_Ulid)/lib/net8.0/ByteAether.Ulid.dll" />
-    <AssemblyMetadata Include="Net9ReferenceDirectory" Value="$(NuGetPackageRoot)microsoft.netcore.app.ref/$(Net9RefVersion)/ref/net9.0" />
+    <AssemblyMetadata Include="Net9ReferenceDirectory" Value="$(NuGetPackageRootSlash)microsoft.netcore.app.ref/$(Net9RefVersion)/ref/net9.0" />
   </ItemGroup>
   <ItemGroup Label="README samples are compiled against the real OpenAPI integration">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
