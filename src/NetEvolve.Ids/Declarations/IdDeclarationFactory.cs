@@ -34,6 +34,8 @@ internal static class IdDeclarationFactory
         var hasMessagePackFormatter = false;
         var hasOrleansSerializer = false;
         var hasNewtonsoftJsonConverter = false;
+        var hasGeneratedCode = false;
+        var hasExcludeFromCodeCoverage = false;
         foreach (var candidate in symbol.GetAttributes())
         {
             var candidateClass = candidate.AttributeClass;
@@ -72,6 +74,14 @@ internal static class IdDeclarationFactory
             else if (IsNamed(candidateClass, "Newtonsoft.Json", "JsonConverterAttribute"))
             {
                 hasNewtonsoftJsonConverter = true;
+            }
+            else if (IsNamed(candidateClass, "System.CodeDom.Compiler", "GeneratedCodeAttribute"))
+            {
+                hasGeneratedCode = true;
+            }
+            else if (IsNamed(candidateClass, "System.Diagnostics.CodeAnalysis", "ExcludeFromCodeCoverageAttribute"))
+            {
+                hasExcludeFromCodeCoverage = true;
             }
             else if (
                 TryGetIntegration(candidateClass, 0, out var integration)
@@ -138,7 +148,9 @@ internal static class IdDeclarationFactory
             ),
             hasMessagePackFormatter,
             hasOrleansSerializer,
-            hasNewtonsoftJsonConverter
+            hasNewtonsoftJsonConverter,
+            HasGeneratedCodeAttribute: hasGeneratedCode,
+            HasExcludeFromCodeCoverageAttribute: hasExcludeFromCodeCoverage
         );
 
         var invalid = !DeclarationRules.IsValid(declaration);

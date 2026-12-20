@@ -45,20 +45,9 @@ internal static class GeneratedSource
 
         /// <summary>
         /// Both attributes on every class and struct declaration that is not <see langword="partial"/>, that is on every
-        /// type the generator emits completely itself. A partial type, the ID, is left alone, since the user adds members to it.
+        /// type the generator emits completely itself. A partial type, the ID, is left alone: its attributes are written once by IdSourceBuilder.
         /// </summary>
         Types,
-
-        /// <summary>
-        /// As <see cref="Types"/>, and both attributes in front of the text, a generated member. The attributes go on the
-        /// generated member, never on the partial ID declaration, so members that the user writes in their part of the struct
-        /// stay analyzed and covered. They are placed behind leading XML documentation and, for a member with <c>#if</c>
-        /// branches, inside every branch.
-        /// </summary>
-        Member,
-
-        /// <summary>As <see cref="Member"/> without <c>ExcludeFromCodeCoverage</c>, which is not valid on a field.</summary>
-        Field,
     }
 
     /// <summary>
@@ -301,8 +290,6 @@ internal static class GeneratedSource
         Marking marking = Marking.None
     )
     {
-        var member = marking is Marking.Member or Marking.Field;
-        var pending = member;
         var start = 0;
         while (true)
         {
@@ -314,24 +301,6 @@ internal static class GeneratedSource
                 while (code < stop && char.IsWhiteSpace(text[code]))
                 {
                     code++;
-                }
-
-                if (member && StartsWith(text, code, stop, "#"))
-                {
-                    pending =
-                        StartsWith(text, code, stop, "#if")
-                        || StartsWith(text, code, stop, "#else")
-                        || StartsWith(text, code, stop, "#elif");
-                }
-                else if (pending && !StartsWith(text, code, stop, "///"))
-                {
-                    _ = source.Append(prefix).Append(GeneratedCode).Append('\n');
-                    if (marking == Marking.Member)
-                    {
-                        _ = source.Append(prefix).Append(ExcludeFromCodeCoverage).Append('\n');
-                    }
-
-                    pending = false;
                 }
 
                 if (IsCompleteTypeDeclaration(text, code, stop))

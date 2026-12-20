@@ -41,16 +41,27 @@ internal static class IdSourceBuilder
     {
         sections ??= [];
         var members = BuildMembers(declaration, guidKind, out var header);
-        var length = header.Length + GeneratedSource.Length(sections);
-        // Each member is written with both attributes in front of it.
-        var marks = GeneratedSource.GeneratedCode.Length + GeneratedSource.ExcludeFromCodeCoverage.Length + 2;
-        foreach (var (text, _) in members)
+        var length = header.Length + GeneratedSource.Length(sections) + 128;
+        foreach (var text in members)
         {
-            length += text.Length + 1 + marks;
+            length += text.Length + 1;
         }
 
         return GeneratedSource.Wrap(declaration, GeneratedSource.Usings(_usings, sections), length, (source, prefix) =>
         {
+            // The attributes go once on this declaration, the first of the ID in the file, as neither allows multiple uses.
+            // The other partial declarations and every member are covered by them; so are the members of the user, but
+            // an attribute that the user wrote on the ID is not repeated (CS0579).
+            if (!declaration.HasGeneratedCodeAttribute)
+            {
+                _ = source.Append(prefix).Append(GeneratedSource.GeneratedCode).Append('\n');
+            }
+
+            if (!declaration.HasExcludeFromCodeCoverageAttribute)
+            {
+                _ = source.Append(prefix).Append(GeneratedSource.ExcludeFromCodeCoverage).Append('\n');
+            }
+
             GeneratedSource.AppendIndented(source, prefix, header, GeneratedSource.Marking.Types);
             var memberPrefix = $"{prefix}    ";
             for (var i = 0; i < members.Count; i++)
@@ -60,7 +71,7 @@ internal static class IdSourceBuilder
                     _ = source.Append('\n');
                 }
 
-                GeneratedSource.AppendIndented(source, memberPrefix, members[i].Text, members[i].Marking);
+                GeneratedSource.AppendIndented(source, memberPrefix, members[i]);
             }
 
             _ = source.Append(prefix).Append("}\n");
@@ -72,11 +83,7 @@ internal static class IdSourceBuilder
         });
     }
 
-    private static List<(string Text, GeneratedSource.Marking Marking)> BuildMembers(
-        IdDeclaration declaration,
-        GuidKind guidKind,
-        out string header
-    )
+    private static List<string> BuildMembers(IdDeclaration declaration, GuidKind guidKind, out string header)
     {
         var name = declaration.Name;
         var type = declaration.BackingType;
@@ -106,7 +113,7 @@ internal static class IdSourceBuilder
         }
 
         var declared = new HashSet<string>(declaration.DeclaredMembers.AsImmutableArray());
-        var members = new List<(string, GeneratedSource.Marking)>();
+        var members = new List<string>();
 
         // Only members the user did not declare are generated; the user's version is the one that runs.
         bool Add(string key, string text)
@@ -116,8 +123,8 @@ internal static class IdSourceBuilder
                 return false;
             }
 
-            // The backing field is the only generated field; ExcludeFromCodeCoverage is not valid on fields.
-            members.Add((text, key == "N:_value" ? GeneratedSource.Marking.Field : GeneratedSource.Marking.Member));
+            members.Add(text);
+
             return true;
         }
 
