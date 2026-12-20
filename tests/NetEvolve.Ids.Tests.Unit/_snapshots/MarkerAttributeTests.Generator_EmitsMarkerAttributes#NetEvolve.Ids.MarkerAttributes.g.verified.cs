@@ -8,36 +8,35 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Microsoft.CodeAnalysis
 {
-    /// <summary>Marks a type as embedded, so the compiler ignores copies imported from other assemblies instead of reporting ambiguous types.</summary>
+    // <summary>Marks a type as embedded, so the compiler ignores copies imported from other assemblies instead of reporting ambiguous types.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     internal sealed partial class EmbeddedAttribute : global::System.Attribute { }
 }
 
 namespace NetEvolve.Ids
 {
-    /// <summary>Declares the annotated <see langword="partial"/> struct as a strongly typed ID backed by <typeparamref name="T"/>, for example <see cref="global::System.Guid"/>, <see cref="string"/> or <see cref="int"/>.</summary>
+    // <summary>Declares the annotated <see langword="partial"/> struct as a strongly typed ID backed by <typeparamref name="T"/>, for example <see cref="global::System.Guid"/>, <see cref="string"/> or <see cref="int"/>.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdAttribute<T> : global::System.Attribute { }
 
-    /// <summary>Assembly-level switch for the automatic generation of integrations. When <see langword="true"/>, the integrations for all referenced libraries are generated for every ID of the assembly; when <see langword="false"/>, only the core and the integrations requested with an <c>IdSupport*</c> attribute are generated.</summary>
+    // <summary>Assembly-level switch for the automatic generation of integrations. When <see langword="true"/>, the integrations for all referenced libraries are generated for every ID of the assembly; when <see langword="false"/>, only the core and the integrations requested with an <c>IdSupport*</c> attribute are generated.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdAutoGenerationAttribute : global::System.Attribute
     {
-        /// <summary>Initializes a new instance of the <see cref="IdAutoGenerationAttribute"/> class.</summary>
-        /// <param name="enabled"><see langword="true"/> to generate integrations automatically; otherwise <see langword="false"/>.</param>
+        // <summary>Initializes a new instance of the <see cref="IdAutoGenerationAttribute"/> class.</summary>
+        // <param name="enabled"><see langword="true"/> to generate integrations automatically; otherwise <see langword="false"/>.</param>
         public IdAutoGenerationAttribute(bool enabled) => Enabled = enabled;
 
-        /// <summary>Gets a value indicating whether integrations are generated automatically.</summary>
+        // <summary>Gets a value indicating whether integrations are generated automatically.</summary>
         public bool Enabled { get; }
     }
 
-    /// <summary>Requests the Entity Framework Core (value converter and model configuration) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     internal enum IdGuidKind
     {
@@ -56,84 +55,85 @@ namespace NetEvolve.Ids
         public IdGuidKind Kind { get; }
     }
 
+    // <summary>Requests the Entity Framework Core (value converter and model configuration) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportEntityFrameworkAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the System.Text.Json (converter) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the System.Text.Json (converter) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSystemTextJsonAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the System.ComponentModel.TypeConverter integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the System.ComponentModel.TypeConverter integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportTypeConverterAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the OpenAPI (schema mapping) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the OpenAPI (schema mapping) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportOpenApiAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the NSwag (schema mapping) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the NSwag (schema mapping) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportNSwagAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the Swashbuckle (schema mapping) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the Swashbuckle (schema mapping) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSwashbuckleAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the Dapper (type handler) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the Dapper (type handler) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportDapperAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the MessagePack (formatter) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the MessagePack (formatter) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportMessagePackAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the Orleans (serialization support) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the Orleans (serialization support) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportOrleansAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the Newtonsoft.Json (converter, includes the TypeConverter) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the Newtonsoft.Json (converter, includes the TypeConverter) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportNewtonsoftJsonAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the Serilog (destructuring support) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
+    // <summary>Requests the Serilog (destructuring support) integration. On an ID struct it applies to that ID; on an assembly it applies to all IDs declared in the assembly.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Struct | global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
     internal sealed class IdSupportSerilogAttribute : global::System.Attribute { }
 
-    /// <summary>Requests the Entity Framework Core (value converter and model configuration) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the Entity Framework Core (value converter and model configuration) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -141,8 +141,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportEntityFrameworkAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the System.Text.Json (converter) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the System.Text.Json (converter) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -150,8 +150,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportSystemTextJsonAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the System.ComponentModel.TypeConverter integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the System.ComponentModel.TypeConverter integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -159,8 +159,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportTypeConverterAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the OpenAPI (schema mapping) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the OpenAPI (schema mapping) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -168,8 +168,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportOpenApiAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the NSwag (schema mapping) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the NSwag (schema mapping) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -177,8 +177,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportNSwagAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the Swashbuckle (schema mapping) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the Swashbuckle (schema mapping) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -186,8 +186,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportSwashbuckleAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the Dapper (type handler) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the Dapper (type handler) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -195,8 +195,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportDapperAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the MessagePack (formatter) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the MessagePack (formatter) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -204,8 +204,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportMessagePackAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the Orleans (serialization support) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the Orleans (serialization support) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -213,8 +213,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportOrleansAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the Newtonsoft.Json (converter, includes the TypeConverter) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the Newtonsoft.Json (converter, includes the TypeConverter) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
@@ -222,8 +222,8 @@ namespace NetEvolve.Ids
     internal sealed class IdSupportNewtonsoftJsonAttribute<T> : global::System.Attribute
         where T : struct { }
 
-    /// <summary>Requests the Serilog (destructuring support) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
-    /// <typeparam name="T">The ID struct the integration is generated for.</typeparam>
+    // <summary>Requests the Serilog (destructuring support) integration for the ID <typeparamref name="T"/> declared in a referenced assembly. Can be applied multiple times, once per ID.</summary>
+    // <typeparam name="T">The ID struct the integration is generated for.</typeparam>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
     [GeneratedCode("NetEvolve.Ids", "{version}")]
