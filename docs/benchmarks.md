@@ -5,18 +5,28 @@ The benchmarks live in `benchmarks/NetEvolve.Ids.Benchmarks`. The full (not shor
 
 ## Environment
 
+Re-measured tables (`DictionaryLookupBenchmarks`, `EqualityBenchmarks`, `HashCodeBenchmarks`, `JsonBenchmarks` on .NET 10 and .NET 11, and the generator tables `GeneratorBenchmarks`, `ForeignGeneratorBenchmarks`, `BuildCostBenchmarks`), taken from the BenchmarkDotNet header of the runs on 2026-12-21:
+
 - BenchmarkDotNet v0.15.8, in-process toolchain
-- Linux Debian GNU/Linux 13 (trixie)
-- Intel Core i7-7567U CPU (Kaby Lake), 1 CPU, 4 logical and 2 physical cores
-- .NET SDK 11.0.100
+- Windows 11 (10.0.26300.10191)
+- Intel Core Ultra 7 155H 1.40GHz, 1 CPU, 22 logical and 16 physical cores
+- .NET SDK 11.0.101
+- Run 1: runtime .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v3, built for `net10.0`
+- Run 2: runtime .NET 11.0.1 (11.0.1, 11.0.126.57004), X64 RyuJIT x86-64-v3, built for `net11.0`
+
+All other tables of this page (EF Core, format, parse, relational, hash, span format, type lookup, Serilog) were not measured again in this refresh. They keep the environment of the original runs:
+
+- Linux Debian GNU/Linux 13 (trixie), Intel Core i7-7567U CPU (Kaby Lake), 1 CPU, 4 logical and 2 physical cores
+- .NET SDK 11 pre-release build (before the released 11.0.101)
 - Run 1: runtime .NET 10.0.15 (X64 RyuJIT x86-64-v3), built for `net10.0`
-- Run 2: runtime .NET 11.0.0 (X64 RyuJIT x86-64-v3), built for `net11.0`
-- Re-measured tables (`DictionaryLookupBenchmarks`, `EqualityBenchmarks`, `HashCodeBenchmarks`, `JsonBenchmarks`, see the run record below): runtime .NET 10.0.14 (10.0.14, 10.0.1426.52326) and .NET 11.0.0 (11.0.0-rc.2.26504.105, 11.0.26.50505), both X64 RyuJIT x86-64-v3, SDK 11.0.100-rc.2.26504.105, Intel Core i7-7567U (Kaby Lake)
+- Run 2: runtime .NET 11 pre-release build (X64 RyuJIT x86-64-v3), built for `net11.0`
+
+Absolute times of the two environments are not comparable; compare ratios within a table.
 
 Both runs were done on a shared developer machine, so single rows carry noise. Rows with a large `Error` or `RatioSD`
 (for example the `Guid` rows of the dictionary lookup and format benchmarks) should not be read as a real difference.
-The two runs were not taken under identical machine conditions (BenchmarkDotNet reported a different CPU frequency header
-for the second run), so compare ratios within a run, not absolute times across runs.
+The two runs were not taken under identical machine conditions, so compare ratios within a run, not absolute times across runs.
+The 2026-12-21 runs shared the machine with other builds and test runs, which show in the standard deviations of the generator tables (up to 30 % of the mean).
 Accepted differences are explained in the README: [query performance](../README.md#query-performance-ef-core), [change tracking performance](../README.md#change-tracking-performance-ef-core),
 [serialization performance](../README.md#serialization-performance-systemtextjson), [dictionary keys](../README.md#dictionary-keys-string) and [parse performance](../README.md#parse-performance-guid).
 
@@ -28,26 +38,25 @@ dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -
 ```
 
 The `String` and `Ulid` rows were added together with a fresh run of the dictionary lookup, EF Core, equality, format,
-hash code, JSON and parse benchmarks; the dictionary lookup, equality, hash code and JSON tables were measured again in the run record below (`EfCoreChangeDetectionBenchmarks`, `RelationalBenchmarks` and the sections below were not re-run).
-That run used the .NET SDK 11.0.100-rc.2 build on .NET 11.0.0-rc.2 and .NET 10.0.14 (X64 RyuJIT x86-64-v3), in-process, on the same shared machine.
+hash code, JSON and parse benchmarks; the dictionary lookup, equality, hash code and JSON tables were measured again on the released runtimes in the run record below (the other tables were not re-run).
+That run used the .NET SDK 11.0.101 on .NET 11.0.1 and .NET 10.0.16 (X64 RyuJIT x86-64-v3), in-process, on the same shared Windows machine.
 Four things to read with care:
 
-- `DictionaryLookupBenchmarks` `StringId` takes about 1.7 times as long as `StringRaw` (37.7 ns against 22.4 ns on .NET 11 in the re-measured run, no allocation). That difference is accepted, see [dictionary keys](../README.md#dictionary-keys-string).
+- `DictionaryLookupBenchmarks` `StringId` takes about 1.9 to 2.0 times as long as `StringRaw` (26.4 ns against 13.2 ns on .NET 11 in the re-measured run, no allocation). That difference is accepted, see [dictionary keys](../README.md#dictionary-keys-string).
 - A string has nothing to parse and nothing to format: `ParseBenchmarks` and `FormatBenchmarks` return the string itself on both sides, so the `String` rows measure the null check and the call, not work. They sit at the resolution limit of the harness, like the equality and hash code rows of `Ulid`.
-- The `String` rows of `EqualityBenchmarks` and `HashCodeBenchmarks` compare a distinct string instance, so the characters are compared and hashed. In the re-measured run both are at 1.00 +/- 0.04 on both runtimes.
+- The `String` rows of `EqualityBenchmarks` and `HashCodeBenchmarks` compare a distinct string instance, so the characters are compared and hashed. In the re-measured run the ratios are 0.92 (.NET 10) and 1.14 (.NET 11) for equality and 1.04 and 0.96 for the hash code; the equality rows are about 3 ns, so the difference is inside the noise of the run.
 - The raw `Ulid` of `EfCoreBenchmarks` is mapped to the same 16 bytes as the generated converter, because EF Core has no mapping for it.
 
 ## Re-measured run record
 
-The `DictionaryLookupBenchmarks`, `EqualityBenchmarks`, `HashCodeBenchmarks` and `JsonBenchmarks` tables below were measured again on 2026-12-08, full default job, in-process, on the benchmark sources of commit `4f862bf` (branch `test/reliable-runtime-benchmarks`, based on `97dbc6e`), one process at a time on a machine with no other benchmark running.
-The one-minute load average read from `/proc/loadavg` at the start and the end of each process was 0.93 / 1.00 (.NET 10), 0.98 / 1.14 (.NET 11), 1.00 / 1.02 (.NET 10, `DOTNET_TieredPGO=0`) and 0.97 / 1.03 (.NET 11, `DOTNET_TieredPGO=0`); the load never fell below 0.9, so the machine was not idle and absolute times are only comparable inside one run.
-The .NET 10 runs started the `net10.0` build with the `/usr/bin/dotnet` runtime (the 10.0 SDK cannot evaluate the multi-targeted project), the .NET 11 runs used the .NET 11 SDK from `~/.dotnet`.
+The `DictionaryLookupBenchmarks`, `EqualityBenchmarks`, `HashCodeBenchmarks` and `JsonBenchmarks` tables below were measured again on 2026-12-21, full default job, in-process, on the benchmark sources of commit `66d7d91`, one process at a time.
+Windows offers no load average, and other builds and test runs shared the machine, so absolute times are only comparable inside one run. A first .NET 11 run was discarded because the machine was so busy that `RatioSD` reached 0.85; the tables are from the run that was repeated afterwards.
+The .NET 10 runs started the `net10.0` build on the installed .NET 10.0.16 runtime, the .NET 11 runs the `net11.0` build on .NET 11.0.1; BenchmarkDotNet reports the .NET SDK 11.0.101 in both headers.
 The tables of the other benchmark classes were not re-run.
 
-All operations are measured per operation: the equality, hash code and dictionary lookup rows iterate over arrays (`OperationsPerInvoke`), so the JIT cannot fold the operands and the numbers are no longer at the resolution limit of the harness. Every row has a ratio and a standard deviation below 5 % of the mean.
-Two rows are not within 1.00 +/- 0.03: `GuidId` equality is 1.05 on .NET 11 (1.00 on .NET 10) and `UlidId` equality is 1.05 on .NET 10 (0.97 on .NET 11), a difference of 0.02 to 0.04 ns per comparison.
-`DictionaryLookupBenchmarks` `StringId` takes 1.68 to 1.72 times as long as `StringRaw`; `StringIdByValue` (the raw string as key) is at 1.00. That difference is accepted, see [dictionary keys](../README.md#dictionary-keys-string).
-The `String` read of `JsonBenchmarks` allocates the 80 B of the string itself on both sides; as a dictionary key the generated `StringId` allocates 376 B against 296 B for the raw string (ratio 1.16): the extra 80 B is a second string of the key, see [serialization performance](../README.md#serialization-performance-systemtextjson).
+All operations are measured per operation: the equality, hash code and dictionary lookup rows iterate over arrays (`OperationsPerInvoke`), so the JIT cannot fold the operands. The standard deviation is at most 5 to 16 % of the mean (the `Guid` rows of the dictionary lookup on .NET 10 are the widest), the value type rows of equality and hash code take 0.2 to 0.5 ns, so their ratios (0.80 to 1.03) are read as 1.00 within the noise.
+`DictionaryLookupBenchmarks` `StringId` takes 1.87 (.NET 10) and about 2.0 (.NET 11) times as long as `StringRaw`; `StringIdByValue` (the raw string as key) is at 1.12 and 1.01. That difference is accepted, see [dictionary keys](../README.md#dictionary-keys-string).
+The `String` read of `JsonBenchmarks` allocates the 80 B of the string itself on both sides; as a dictionary key the generated `StringId` allocates 376 B against 296 B for the raw string (`Alloc Ratio` 1.27): the extra 80 B is a second string of the key, see [serialization performance](../README.md#serialization-performance-systemtextjson).
 
 ### Second run with `DOTNET_TieredPGO=0` (string categories)
 
@@ -59,19 +68,19 @@ DOTNET_TieredPGO=0 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benc
 
 | Benchmark | Method | .NET 10 PGO on | .NET 10 PGO off | .NET 11 PGO on | .NET 11 PGO off |
 |-----------|--------|---------------:|----------------:|---------------:|----------------:|
-| DictionaryLookup | StringRaw | 22.44 ns | 26.59 ns | 22.43 ns | 27.81 ns |
-| DictionaryLookup | StringId | 38.57 ns (1.72) | 37.98 ns (1.43) | 37.74 ns (1.68) | 38.47 ns (1.38) |
-| DictionaryLookup | StringIdByValue | 22.37 ns (1.00) | 26.94 ns (1.01) | 22.34 ns (1.00) | 27.57 ns (0.99) |
-| Equality | StringRaw | 3.90 ns | 4.01 ns | 3.71 ns | 4.04 ns |
-| Equality | StringId | 3.88 ns (0.99) | 4.09 ns (1.02) | 3.74 ns (1.01) | 4.54 ns (1.12) |
-| HashCode | StringRaw | 20.44 ns | 20.54 ns | 20.66 ns | 20.50 ns |
-| HashCode | StringId | 20.68 ns (1.01) | 20.67 ns (1.01) | 20.64 ns (1.00) | 20.73 ns (1.01) |
-| Json read | StringRaw | 84.37 ns | 98.34 ns | 84.78 ns | 101.25 ns |
-| Json read | StringId | 84.87 ns (1.01) | 104.61 ns (1.06) | 87.76 ns (1.04) | 110.60 ns (1.09) |
-| Json write | StringRaw | 58.65 ns | 67.34 ns | 50.64 ns | 60.66 ns |
-| Json write | StringId | 54.14 ns (0.92) | 72.13 ns (1.07) | 49.49 ns (0.98) | 65.58 ns (1.08) |
+| DictionaryLookup | StringRaw | 13.50 ns | 25.91 ns | 13.20 ns | 18.40 ns |
+| DictionaryLookup | StringId | 25.27 ns (1.87) | 27.01 ns (1.04) | 26.43 ns (2.00) | 27.27 ns (1.48) |
+| DictionaryLookup | StringIdByValue | 15.07 ns (1.12) | 21.37 ns (0.82) | 13.33 ns (1.01) | 18.17 ns (0.99) |
+| Equality | StringRaw | 3.52 ns | 2.84 ns | 2.98 ns | 2.76 ns |
+| Equality | StringId | 3.24 ns (0.92) | 2.80 ns (0.99) | 3.40 ns (1.14) | 2.72 ns (0.99) |
+| HashCode | StringRaw | 14.24 ns | 15.63 ns | 14.96 ns | 14.82 ns |
+| HashCode | StringId | 14.79 ns (1.04) | 15.09 ns (0.97) | 14.28 ns (0.95) | 15.00 ns (1.01) |
+| Json read | StringRaw | 50.90 ns | 55.49 ns | 50.48 ns | 57.86 ns |
+| Json read | StringId | 48.30 ns (0.95) | 60.90 ns (1.10) | 49.11 ns (0.97) | 62.34 ns (1.08) |
+| Json write | StringRaw | 43.15 ns | 48.12 ns | 30.70 ns | 39.41 ns |
+| Json write | StringId | 38.07 ns (0.88) | 50.27 ns (1.04) | 27.71 ns (0.90) | 47.13 ns (1.20) |
 
-The ratio in parentheses is `StringId` over `StringRaw` of the same column. Without PGO the raw string is 15 to 25 % slower in the dictionary lookup and the JSON rows, so the `StringId` / `StringRaw` ratio of the lookup drops from about 1.7 to about 1.4 while the absolute time of `StringId` stays at about 38 ns: read the ratio of the string categories together with this table.
+The ratio in parentheses is `StringId` over `StringRaw` of the same column. Without PGO the raw string is 9 to 92 % slower in the dictionary lookup and the JSON rows, so the `StringId` / `StringRaw` ratio of the lookup drops from about 1.9 to 2.0 to 1.0 (.NET 10) and 1.5 (.NET 11) while the absolute time of `StringId` stays at about 26 to 27 ns: read the ratio of the string categories together with this table.
 
 ## .NET 10
 
@@ -81,21 +90,21 @@ Dictionary lookup by key. Every row looks up all 1000 keys of the table in a fix
 
 | Method          | Mean      | Error     | StdDev    | Ratio | Allocated | Alloc Ratio |
 |---------------- |----------:|----------:|----------:|------:|----------:|------------:|
-| GuidRaw         |  4.338 ns | 0.0228 ns | 0.0213 ns |  1.00 |         - |          NA |
-| GuidId          |  4.469 ns | 0.0399 ns | 0.0354 ns |  1.03 |         - |          NA |
+| GuidRaw         |  2.875 ns | 0.1264 ns | 0.3628 ns |  1.01 |         - |          NA |
+| GuidId          |  2.577 ns | 0.0514 ns | 0.0800 ns |  0.91 |         - |          NA |
 |                 |           |           |           |       |           |             |
-| IntRaw          |  2.810 ns | 0.0247 ns | 0.0219 ns |  1.00 |         - |          NA |
-| IntId           |  2.799 ns | 0.0062 ns | 0.0052 ns |  1.00 |         - |          NA |
+| IntRaw          |  1.607 ns | 0.0319 ns | 0.0614 ns |  1.00 |         - |          NA |
+| IntId           |  1.646 ns | 0.0299 ns | 0.0624 ns |  1.03 |         - |          NA |
 |                 |           |           |           |       |           |             |
-| LongRaw         |  2.960 ns | 0.0136 ns | 0.0114 ns |  1.00 |         - |          NA |
-| LongId          |  2.974 ns | 0.0094 ns | 0.0079 ns |  1.00 |         - |          NA |
+| LongRaw         |  1.682 ns | 0.0332 ns | 0.0476 ns |  1.00 |         - |          NA |
+| LongId          |  1.834 ns | 0.0387 ns | 0.1099 ns |  1.09 |         - |          NA |
 |                 |           |           |           |       |           |             |
-| StringRaw       | 22.437 ns | 0.1430 ns | 0.1268 ns |  1.00 |         - |          NA |
-| StringId        | 38.572 ns | 0.0951 ns | 0.0890 ns |  1.72 |         - |          NA |
-| StringIdByValue | 22.370 ns | 0.1504 ns | 0.1333 ns |  1.00 |         - |          NA |
+| StringRaw       | 13.505 ns | 0.2641 ns | 0.6120 ns |  1.00 |         - |          NA |
+| StringId        | 25.265 ns | 0.5037 ns | 1.2545 ns |  1.87 |         - |          NA |
+| StringIdByValue | 15.066 ns | 0.8873 ns | 2.4588 ns |  1.12 |         - |          NA |
 |                 |           |           |           |       |           |             |
-| UlidRaw         |  4.435 ns | 0.0175 ns | 0.0155 ns |  1.00 |         - |          NA |
-| UlidId          |  4.450 ns | 0.0344 ns | 0.0322 ns |  1.00 |         - |          NA |
+| UlidRaw         |  2.645 ns | 0.0526 ns | 0.1239 ns |  1.00 |         - |          NA |
+| UlidId          |  2.613 ns | 0.0521 ns | 0.1428 ns |  0.99 |         - |          NA |
 
 ### EfCoreBenchmarks
 
@@ -142,20 +151,20 @@ Equality comparison. Every row compares two arrays of 1024 values element by ele
 
 | Method    | Mean      | Error     | StdDev    | Ratio | Allocated | Alloc Ratio |
 |---------- |----------:|----------:|----------:|------:|----------:|------------:|
-| GuidRaw   | 0.7040 ns | 0.0015 ns | 0.0012 ns |  1.00 |         - |          NA |
-| GuidId    | 0.7065 ns | 0.0018 ns | 0.0015 ns |  1.00 |         - |          NA |
+| GuidRaw   | 0.4894 ns | 0.0094 ns | 0.0116 ns |  1.00 |         - |          NA |
+| GuidId    | 0.4996 ns | 0.0100 ns | 0.0245 ns |  1.02 |         - |          NA |
 |           |           |           |           |       |           |             |
-| IntRaw    | 0.5164 ns | 0.0022 ns | 0.0020 ns |  1.00 |         - |          NA |
-| IntId     | 0.5205 ns | 0.0019 ns | 0.0017 ns |  1.01 |         - |          NA |
+| IntRaw    | 0.3989 ns | 0.0080 ns | 0.0223 ns |  1.00 |         - |          NA |
+| IntId     | 0.3462 ns | 0.0120 ns | 0.0316 ns |  0.87 |         - |          NA |
 |           |           |           |           |       |           |             |
-| LongRaw   | 0.5148 ns | 0.0017 ns | 0.0014 ns |  1.00 |         - |          NA |
-| LongId    | 0.5161 ns | 0.0012 ns | 0.0011 ns |  1.00 |         - |          NA |
+| LongRaw   | 0.3998 ns | 0.0079 ns | 0.0136 ns |  1.00 |         - |          NA |
+| LongId    | 0.3389 ns | 0.0066 ns | 0.0105 ns |  0.85 |         - |          NA |
 |           |           |           |           |       |           |             |
-| StringRaw | 3.9013 ns | 0.0431 ns | 0.0360 ns |  1.00 |         - |          NA |
-| StringId  | 3.8778 ns | 0.0192 ns | 0.0180 ns |  0.99 |         - |          NA |
+| StringRaw | 3.5235 ns | 0.0756 ns | 0.2134 ns |  1.00 |         - |          NA |
+| StringId  | 3.2437 ns | 0.0643 ns | 0.1566 ns |  0.92 |         - |          NA |
 |           |           |           |           |       |           |             |
-| UlidRaw   | 0.6753 ns | 0.0024 ns | 0.0021 ns |  1.00 |         - |          NA |
-| UlidId    | 0.7095 ns | 0.0012 ns | 0.0010 ns |  1.05 |         - |          NA |
+| UlidRaw   | 0.4903 ns | 0.0080 ns | 0.0071 ns |  1.00 |         - |          NA |
+| UlidId    | 0.4970 ns | 0.0098 ns | 0.0172 ns |  1.01 |         - |          NA |
 
 ### FormatBenchmarks
 
@@ -184,98 +193,110 @@ Hash code. Every row hashes the elements of an array of 1024 distinct values. On
 
 | Method    | Mean       | Error     | StdDev    | Ratio | Allocated | Alloc Ratio |
 |---------- |-----------:|----------:|----------:|------:|----------:|------------:|
-| GuidRaw   |  0.5324 ns | 0.0012 ns | 0.0010 ns |  1.00 |         - |          NA |
-| GuidId    |  0.5319 ns | 0.0009 ns | 0.0008 ns |  1.00 |         - |          NA |
+| GuidRaw   |  0.3685 ns | 0.0066 ns | 0.0051 ns |  1.00 |         - |          NA |
+| GuidId    |  0.3773 ns | 0.0075 ns | 0.0140 ns |  1.02 |         - |          NA |
 |           |            |           |           |       |           |             |
-| IntRaw    |  0.3169 ns | 0.0011 ns | 0.0010 ns |  1.00 |         - |          NA |
-| IntId     |  0.3160 ns | 0.0007 ns | 0.0006 ns |  1.00 |         - |          NA |
+| IntRaw    |  0.2380 ns | 0.0048 ns | 0.0065 ns |  1.00 |         - |          NA |
+| IntId     |  0.2414 ns | 0.0048 ns | 0.0103 ns |  1.02 |         - |          NA |
 |           |            |           |           |       |           |             |
-| LongRaw   |  0.5103 ns | 0.0014 ns | 0.0013 ns |  1.00 |         - |          NA |
-| LongId    |  0.5103 ns | 0.0015 ns | 0.0012 ns |  1.00 |         - |          NA |
+| LongRaw   |  0.2894 ns | 0.0051 ns | 0.0058 ns |  1.00 |         - |          NA |
+| LongId    |  0.2985 ns | 0.0059 ns | 0.0162 ns |  1.03 |         - |          NA |
 |           |            |           |           |       |           |             |
-| StringRaw | 20.4356 ns | 0.0375 ns | 0.0313 ns |  1.00 |         - |          NA |
-| StringId  | 20.6762 ns | 0.0386 ns | 0.0322 ns |  1.01 |         - |          NA |
+| StringRaw | 14.2428 ns | 0.2787 ns | 0.3525 ns |  1.00 |         - |          NA |
+| StringId  | 14.7909 ns | 0.2939 ns | 0.6135 ns |  1.04 |         - |          NA |
 |           |            |           |           |       |           |             |
-| UlidRaw   |  0.5321 ns | 0.0015 ns | 0.0014 ns |  1.00 |         - |          NA |
-| UlidId    |  0.5328 ns | 0.0025 ns | 0.0022 ns |  1.00 |         - |          NA |
+| UlidRaw   |  0.3772 ns | 0.0075 ns | 0.0139 ns |  1.00 |         - |          NA |
+| UlidId    |  0.3795 ns | 0.0076 ns | 0.0185 ns |  1.01 |         - |          NA |
 
 ### JsonBenchmarks
 
 System.Text.Json, read and write measured separately. `Int`, `Long`, `Guid`, `Ulid`, `String` read prepared bytes; the `Write` categories serialize into a reused buffer and a reused `Utf8JsonWriter`, so they show the allocation of the converter alone (0 B everywhere). `Property` is the value as a property of an object, `Key` is the value as a dictionary key, `Quoted` reads a number from a JSON string (`JsonSerializerDefaults.Web`).
 
-| Method                 | Mean      | Error    | StdDev   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
-|----------------------- |----------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
-| GuidRaw                |  82.15 ns | 0.714 ns | 0.596 ns |  1.00 |    0.01 |      - |         - |          NA |
-| GuidId                 |  87.26 ns | 1.033 ns | 0.863 ns |  1.06 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| GuidKeyRaw             | 237.47 ns | 2.165 ns | 1.919 ns |  1.00 |    0.01 | 0.1564 |     328 B |        1.00 |
-| GuidKeyId              | 236.17 ns | 2.072 ns | 1.837 ns |  0.99 |    0.01 | 0.1564 |     328 B |        1.00 |
-|                        |           |          |          |       |         |        |           |             |
-| GuidKeyRawWrite        |  77.13 ns | 0.857 ns | 0.759 ns |  1.00 |    0.01 |      - |         - |          NA |
-| GuidKeyIdWrite         |  80.87 ns | 1.313 ns | 1.228 ns |  1.05 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| GuidPropertyRaw        | 212.25 ns | 1.897 ns | 1.681 ns |  1.00 |    0.01 | 0.0191 |      40 B |        1.00 |
-| GuidPropertyId         | 223.12 ns | 1.530 ns | 1.357 ns |  1.05 |    0.01 | 0.0191 |      40 B |        1.00 |
-|                        |           |          |          |       |         |        |           |             |
-| GuidPropertyRawWrite   |  97.33 ns | 0.705 ns | 0.625 ns |  1.00 |    0.01 |      - |         - |          NA |
-| GuidPropertyIdWrite    |  98.61 ns | 1.002 ns | 0.836 ns |  1.01 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| GuidRawWrite           |  37.65 ns | 0.490 ns | 0.459 ns |  1.00 |    0.02 |      - |         - |          NA |
-| GuidIdWrite            |  38.56 ns | 0.214 ns | 0.167 ns |  1.02 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| IntRaw                 |  58.77 ns | 0.389 ns | 0.304 ns |  1.00 |    0.01 |      - |         - |          NA |
-| IntId                  |  62.49 ns | 0.498 ns | 0.442 ns |  1.06 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| IntKeyRaw              | 182.69 ns | 1.438 ns | 1.274 ns |  1.00 |    0.01 | 0.1109 |     232 B |        1.00 |
-| IntKeyId               | 188.42 ns | 2.174 ns | 1.927 ns |  1.03 |    0.01 | 0.1109 |     232 B |        1.00 |
-|                        |           |          |          |       |         |        |           |             |
-| IntKeyRawWrite         |  83.00 ns | 1.090 ns | 0.966 ns |  1.00 |    0.02 |      - |         - |          NA |
-| IntKeyIdWrite          |  84.03 ns | 0.330 ns | 0.258 ns |  1.01 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| IntPropertyRaw         | 189.35 ns | 2.875 ns | 2.548 ns |  1.00 |    0.02 | 0.0114 |      24 B |        1.00 |
-| IntPropertyId          | 194.06 ns | 1.886 ns | 1.672 ns |  1.03 |    0.02 | 0.0114 |      24 B |        1.00 |
-|                        |           |          |          |       |         |        |           |             |
-| IntPropertyRawWrite    |  92.75 ns | 0.672 ns | 0.561 ns |  1.00 |    0.01 |      - |         - |          NA |
-| IntPropertyIdWrite     | 101.76 ns | 1.705 ns | 1.512 ns |  1.10 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| IntRawQuoted           |  69.24 ns | 0.400 ns | 0.334 ns |  1.00 |    0.01 |      - |         - |          NA |
-| IntIdQuoted            |  75.16 ns | 0.788 ns | 0.698 ns |  1.09 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| IntRawWrite            |  36.43 ns | 0.597 ns | 0.559 ns |  1.00 |    0.02 |      - |         - |          NA |
-| IntIdWrite             |  38.06 ns | 0.722 ns | 0.640 ns |  1.04 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| LongRaw                |  75.59 ns | 0.410 ns | 0.363 ns |  1.00 |    0.01 |      - |         - |          NA |
-| LongId                 |  80.20 ns | 0.663 ns | 0.588 ns |  1.06 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| LongRawQuoted          |  57.98 ns | 0.779 ns | 0.691 ns |  1.00 |    0.02 |      - |         - |          NA |
-| LongIdQuoted           |  71.97 ns | 0.720 ns | 0.673 ns |  1.24 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| LongRawWrite           |  41.09 ns | 0.410 ns | 0.363 ns |  1.00 |    0.01 |      - |         - |          NA |
-| LongIdWrite            |  43.05 ns | 0.594 ns | 0.556 ns |  1.05 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| StringRaw              |  84.37 ns | 0.580 ns | 0.514 ns |  1.00 |    0.01 | 0.0381 |      80 B |        1.00 |
-| StringId               |  84.87 ns | 0.371 ns | 0.329 ns |  1.01 |    0.01 | 0.0381 |      80 B |        1.00 |
-|                        |           |          |          |       |         |        |           |             |
-| StringKeyRaw           | 210.98 ns | 1.547 ns | 1.292 ns |  1.00 |    0.01 | 0.1414 |     296 B |        1.00 |
-| StringKeyId            | 243.77 ns | 2.201 ns | 2.059 ns |  1.16 |    0.01 | 0.1798 |     376 B |        1.27 |
-|                        |           |          |          |       |         |        |           |             |
-| StringKeyRawWrite      |  97.83 ns | 0.867 ns | 0.769 ns |  1.00 |    0.01 |      - |         - |          NA |
-| StringKeyIdWrite       |  99.59 ns | 1.277 ns | 1.132 ns |  1.02 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| StringPropertyRaw      | 212.02 ns | 2.229 ns | 2.085 ns |  1.00 |    0.01 | 0.0534 |     112 B |        1.00 |
-| StringPropertyId       | 219.42 ns | 2.092 ns | 1.854 ns |  1.03 |    0.01 | 0.0534 |     112 B |        1.00 |
-|                        |           |          |          |       |         |        |           |             |
-| StringPropertyRawWrite | 119.17 ns | 0.438 ns | 0.366 ns |  1.00 |    0.00 |      - |         - |          NA |
-| StringPropertyIdWrite  | 114.33 ns | 0.989 ns | 0.876 ns |  0.96 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| StringRawWrite         |  58.65 ns | 1.049 ns | 0.930 ns |  1.00 |    0.02 |      - |         - |          NA |
-| StringIdWrite          |  54.14 ns | 0.504 ns | 0.472 ns |  0.92 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| UlidRaw                |  66.01 ns | 1.030 ns | 0.963 ns |  1.00 |    0.02 |      - |         - |          NA |
-| UlidId                 |  67.07 ns | 0.261 ns | 0.218 ns |  1.02 |    0.01 |      - |         - |          NA |
-|                        |           |          |          |       |         |        |           |             |
-| UlidRawWrite           |  53.50 ns | 0.539 ns | 0.505 ns |  1.00 |    0.01 |      - |         - |          NA |
-| UlidIdWrite            |  56.08 ns | 0.942 ns | 0.882 ns |  1.05 |    0.02 |      - |         - |          NA |
+| Method                       | Mean      | Error    | StdDev   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|----------------------------- |----------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
+| GuidRaw                      |  49.31 ns | 0.997 ns | 0.884 ns |  1.00 |    0.02 |      - |         - |          NA |
+| GuidId                       |  52.16 ns | 1.093 ns | 1.701 ns |  1.06 |    0.04 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| GuidKeyRaw                   | 133.54 ns | 2.698 ns | 5.691 ns |  1.00 |    0.06 | 0.0260 |     328 B |        1.00 |
+| GuidKeyId                    | 136.83 ns | 2.762 ns | 7.654 ns |  1.03 |    0.07 | 0.0260 |     328 B |        1.00 |
+|                              |           |          |          |       |         |        |           |             |
+| GuidKeyRawWrite              |  57.12 ns | 1.168 ns | 2.385 ns |  1.00 |    0.06 |      - |         - |          NA |
+| GuidKeyIdWrite               |  63.39 ns | 1.289 ns | 3.484 ns |  1.11 |    0.08 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| GuidPropertyRaw              | 131.25 ns | 2.529 ns | 5.860 ns |  1.00 |    0.06 | 0.0031 |      40 B |        1.00 |
+| GuidPropertyId               | 135.75 ns | 2.745 ns | 4.735 ns |  1.04 |    0.06 | 0.0031 |      40 B |        1.00 |
+|                              |           |          |          |       |         |        |           |             |
+| GuidPropertyRawWrite         |  56.82 ns | 1.187 ns | 2.451 ns |  1.00 |    0.06 |      - |         - |          NA |
+| GuidPropertyIdWrite          |  58.33 ns | 1.172 ns | 2.022 ns |  1.03 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| GuidRawWrite                 |  29.07 ns | 0.425 ns | 0.490 ns |  1.00 |    0.02 |      - |         - |          NA |
+| GuidIdWrite                  |  30.52 ns | 0.639 ns | 1.231 ns |  1.05 |    0.05 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| IntRaw                       |  33.58 ns | 0.688 ns | 1.326 ns |  1.00 |    0.05 |      - |         - |          NA |
+| IntId                        |  38.12 ns | 0.794 ns | 1.948 ns |  1.14 |    0.07 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| IntKeyRaw                    | 109.89 ns | 2.221 ns | 5.850 ns |  1.00 |    0.07 | 0.0185 |     232 B |        1.00 |
+| IntKeyId                     | 112.38 ns | 2.273 ns | 4.539 ns |  1.03 |    0.07 | 0.0185 |     232 B |        1.00 |
+|                              |           |          |          |       |         |        |           |             |
+| IntKeyRawWrite               |  54.51 ns | 1.089 ns | 1.416 ns |  1.00 |    0.04 |      - |         - |          NA |
+| IntKeyIdWrite                |  53.75 ns | 1.085 ns | 2.115 ns |  0.99 |    0.05 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| IntPropertyRaw               | 120.24 ns | 2.430 ns | 6.186 ns |  1.00 |    0.07 | 0.0019 |      24 B |        1.00 |
+| IntPropertyId                | 122.12 ns | 2.445 ns | 5.811 ns |  1.02 |    0.07 | 0.0019 |      24 B |        1.00 |
+|                              |           |          |          |       |         |        |           |             |
+| IntPropertyRawWrite          |  57.56 ns | 1.164 ns | 1.879 ns |  1.00 |    0.04 |      - |         - |          NA |
+| IntPropertyIdWrite           |  59.18 ns | 1.202 ns | 2.588 ns |  1.03 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| IntPropertyRawWriteAsString  |  70.72 ns | 2.100 ns | 5.642 ns |  1.01 |    0.11 |      - |         - |          NA |
+| IntPropertyIdWriteAsString   |  77.45 ns | 1.567 ns | 2.345 ns |  1.10 |    0.08 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| IntRawQuoted                 |  34.96 ns | 0.687 ns | 0.675 ns |  1.00 |    0.03 |      - |         - |          NA |
+| IntIdQuoted                  |  44.27 ns | 0.918 ns | 2.072 ns |  1.27 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| IntRawWrite                  |  29.89 ns | 0.622 ns | 1.004 ns |  1.00 |    0.05 |      - |         - |          NA |
+| IntIdWrite                   |  29.32 ns | 0.598 ns | 1.576 ns |  0.98 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| IntRawWriteAsString          |  33.83 ns | 0.694 ns | 0.799 ns |  1.00 |    0.03 |      - |         - |          NA |
+| IntIdWriteAsString           |  45.28 ns | 0.937 ns | 2.057 ns |  1.34 |    0.07 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| LongRaw                      |  50.41 ns | 1.032 ns | 1.637 ns |  1.00 |    0.04 |      - |         - |          NA |
+| LongId                       |  53.10 ns | 1.090 ns | 2.300 ns |  1.05 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| LongPropertyRawWriteAsString |  79.77 ns | 1.609 ns | 4.007 ns |  1.00 |    0.07 |      - |         - |          NA |
+| LongPropertyIdWriteAsString  |  76.39 ns | 1.548 ns | 2.982 ns |  0.96 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| LongRawQuoted                |  36.97 ns | 0.766 ns | 1.745 ns |  1.00 |    0.06 |      - |         - |          NA |
+| LongIdQuoted                 |  53.50 ns | 1.091 ns | 2.816 ns |  1.45 |    0.10 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| LongRawWrite                 |  31.33 ns | 0.593 ns | 1.184 ns |  1.00 |    0.05 |      - |         - |          NA |
+| LongIdWrite                  |  32.43 ns | 0.611 ns | 1.101 ns |  1.04 |    0.05 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| LongRawWriteAsString         |  34.84 ns | 0.711 ns | 1.386 ns |  1.00 |    0.05 |      - |         - |          NA |
+| LongIdWriteAsString          |  38.05 ns | 0.772 ns | 1.726 ns |  1.09 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| StringRaw                    |  50.90 ns | 1.065 ns | 2.898 ns |  1.00 |    0.08 | 0.0063 |      80 B |        1.00 |
+| StringId                     |  48.30 ns | 1.019 ns | 1.864 ns |  0.95 |    0.06 | 0.0063 |      80 B |        1.00 |
+|                              |           |          |          |       |         |        |           |             |
+| StringKeyRaw                 | 121.45 ns | 2.415 ns | 4.230 ns |  1.00 |    0.05 | 0.0234 |     296 B |        1.00 |
+| StringKeyId                  | 147.56 ns | 2.947 ns | 7.393 ns |  1.22 |    0.07 | 0.0298 |     376 B |        1.27 |
+|                              |           |          |          |       |         |        |           |             |
+| StringKeyRawWrite            |  64.38 ns | 1.301 ns | 3.240 ns |  1.00 |    0.07 |      - |         - |          NA |
+| StringKeyIdWrite             |  60.57 ns | 0.981 ns | 1.342 ns |  0.94 |    0.05 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| StringPropertyRaw            | 132.80 ns | 2.668 ns | 6.444 ns |  1.00 |    0.07 | 0.0088 |     112 B |        1.00 |
+| StringPropertyId             | 141.09 ns | 2.963 ns | 8.454 ns |  1.06 |    0.08 | 0.0088 |     112 B |        1.00 |
+|                              |           |          |          |       |         |        |           |             |
+| StringPropertyRawWrite       |  70.61 ns | 1.433 ns | 2.762 ns |  1.00 |    0.05 |      - |         - |          NA |
+| StringPropertyIdWrite        |  74.59 ns | 1.510 ns | 3.282 ns |  1.06 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| StringRawWrite               |  43.15 ns | 0.950 ns | 2.725 ns |  1.00 |    0.09 |      - |         - |          NA |
+| StringIdWrite                |  38.07 ns | 0.769 ns | 0.823 ns |  0.89 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| UlidRaw                      |  43.07 ns | 0.885 ns | 2.286 ns |  1.00 |    0.07 |      - |         - |          NA |
+| UlidId                       |  44.12 ns | 0.888 ns | 0.950 ns |  1.03 |    0.06 |      - |         - |          NA |
+|                              |           |          |          |       |         |        |           |             |
+| UlidRawWrite                 |  43.80 ns | 0.900 ns | 1.529 ns |  1.00 |    0.05 |      - |         - |          NA |
+| UlidIdWrite                  |  43.46 ns | 0.845 ns | 0.904 ns |  0.99 |    0.04 |      - |         - |          NA |
 
 ### ParseBenchmarks
 
@@ -306,21 +327,21 @@ Dictionary lookup by key. Every row looks up all 1000 keys of the table in a fix
 
 | Method          | Mean      | Error     | StdDev    | Ratio | RatioSD | Allocated | Alloc Ratio |
 |---------------- |----------:|----------:|----------:|------:|--------:|----------:|------------:|
-| GuidRaw         |  4.373 ns | 0.0584 ns | 0.0546 ns |  1.00 |    0.02 |         - |          NA |
-| GuidId          |  4.233 ns | 0.0346 ns | 0.0307 ns |  0.97 |    0.01 |         - |          NA |
+| GuidRaw         |  2.414 ns | 0.0479 ns | 0.1203 ns |  1.00 |    0.07 |         - |          NA |
+| GuidId          |  2.421 ns | 0.0481 ns | 0.0626 ns |  1.01 |    0.06 |         - |          NA |
 |                 |           |           |           |       |         |           |             |
-| IntRaw          |  3.312 ns | 0.0128 ns | 0.0100 ns |  1.00 |    0.00 |         - |          NA |
-| IntId           |  3.313 ns | 0.0084 ns | 0.0079 ns |  1.00 |    0.00 |         - |          NA |
+| IntRaw          |  1.524 ns | 0.0298 ns | 0.0560 ns |  1.00 |    0.05 |         - |          NA |
+| IntId           |  1.527 ns | 0.0287 ns | 0.0625 ns |  1.00 |    0.05 |         - |          NA |
 |                 |           |           |           |       |         |           |             |
-| LongRaw         |  3.572 ns | 0.0059 ns | 0.0055 ns |  1.00 |    0.00 |         - |          NA |
-| LongId          |  3.576 ns | 0.0234 ns | 0.0208 ns |  1.00 |    0.01 |         - |          NA |
+| LongRaw         |  1.699 ns | 0.0338 ns | 0.0913 ns |  1.00 |    0.07 |         - |          NA |
+| LongId          |  1.732 ns | 0.0345 ns | 0.0792 ns |  1.02 |    0.07 |         - |          NA |
 |                 |           |           |           |       |         |           |             |
-| StringRaw       | 22.428 ns | 0.1825 ns | 0.1707 ns |  1.00 |    0.01 |         - |          NA |
-| StringId        | 37.737 ns | 0.3898 ns | 0.3646 ns |  1.68 |    0.02 |         - |          NA |
-| StringIdByValue | 22.344 ns | 0.1440 ns | 0.1276 ns |  1.00 |    0.01 |         - |          NA |
+| StringRaw       | 13.196 ns | 0.2631 ns | 0.4608 ns |  1.00 |    0.05 |         - |          NA |
+| StringId        | 26.435 ns | 0.5222 ns | 1.1893 ns |  2.01 |    0.11 |         - |          NA |
+| StringIdByValue | 13.329 ns | 0.2448 ns | 0.2514 ns |  1.01 |    0.04 |         - |          NA |
 |                 |           |           |           |       |         |           |             |
-| UlidRaw         |  4.306 ns | 0.0212 ns | 0.0166 ns |  1.00 |    0.01 |         - |          NA |
-| UlidId          |  4.246 ns | 0.0273 ns | 0.0228 ns |  0.99 |    0.01 |         - |          NA |
+| UlidRaw         |  2.525 ns | 0.0484 ns | 0.0663 ns |  1.00 |    0.04 |         - |          NA |
+| UlidId          |  2.531 ns | 0.0498 ns | 0.0898 ns |  1.00 |    0.04 |         - |          NA |
 
 ### EfCoreBenchmarks
 
@@ -362,20 +383,20 @@ Equality comparison. Every row compares two arrays of 1024 values element by ele
 
 | Method    | Mean      | Error     | StdDev    | Ratio | RatioSD | Allocated | Alloc Ratio |
 |---------- |----------:|----------:|----------:|------:|--------:|----------:|------------:|
-| GuidRaw   | 0.6833 ns | 0.0034 ns | 0.0032 ns |  1.00 |    0.01 |         - |          NA |
-| GuidId    | 0.7189 ns | 0.0034 ns | 0.0030 ns |  1.05 |    0.01 |         - |          NA |
+| GuidRaw   | 0.5274 ns | 0.0188 ns | 0.0517 ns |  1.01 |    0.13 |         - |          NA |
+| GuidId    | 0.4871 ns | 0.0081 ns | 0.0072 ns |  0.93 |    0.08 |         - |          NA |
 |           |           |           |           |       |         |           |             |
-| IntRaw    | 0.5171 ns | 0.0025 ns | 0.0022 ns |  1.00 |    0.01 |         - |          NA |
-| IntId     | 0.5230 ns | 0.0025 ns | 0.0022 ns |  1.01 |    0.01 |         - |          NA |
+| IntRaw    | 0.3928 ns | 0.0078 ns | 0.0165 ns |  1.00 |    0.06 |         - |          NA |
+| IntId     | 0.3836 ns | 0.0169 ns | 0.0493 ns |  0.98 |    0.13 |         - |          NA |
 |           |           |           |           |       |         |           |             |
-| LongRaw   | 0.5174 ns | 0.0028 ns | 0.0025 ns |  1.00 |    0.01 |         - |          NA |
-| LongId    | 0.5231 ns | 0.0019 ns | 0.0017 ns |  1.01 |    0.01 |         - |          NA |
+| LongRaw   | 0.5201 ns | 0.0104 ns | 0.0211 ns |  1.00 |    0.06 |         - |          NA |
+| LongId    | 0.4149 ns | 0.0085 ns | 0.0236 ns |  0.80 |    0.05 |         - |          NA |
 |           |           |           |           |       |         |           |             |
-| StringRaw | 3.7118 ns | 0.0609 ns | 0.0540 ns |  1.00 |    0.02 |         - |          NA |
-| StringId  | 3.7446 ns | 0.0722 ns | 0.0742 ns |  1.01 |    0.02 |         - |          NA |
+| StringRaw | 2.9783 ns | 0.0580 ns | 0.1310 ns |  1.00 |    0.06 |         - |          NA |
+| StringId  | 3.4016 ns | 0.0532 ns | 0.0653 ns |  1.14 |    0.05 |         - |          NA |
 |           |           |           |           |       |         |           |             |
-| UlidRaw   | 0.7351 ns | 0.0050 ns | 0.0047 ns |  1.00 |    0.01 |         - |          NA |
-| UlidId    | 0.7132 ns | 0.0027 ns | 0.0023 ns |  0.97 |    0.01 |         - |          NA |
+| UlidRaw   | 0.4992 ns | 0.0099 ns | 0.0211 ns |  1.00 |    0.06 |         - |          NA |
+| UlidId    | 0.4855 ns | 0.0097 ns | 0.0115 ns |  0.97 |    0.05 |         - |          NA |
 
 ### FormatBenchmarks
 
@@ -404,98 +425,110 @@ Hash code. Every row hashes the elements of an array of 1024 distinct values. On
 
 | Method    | Mean       | Error     | StdDev    | Ratio | Allocated | Alloc Ratio |
 |---------- |-----------:|----------:|----------:|------:|----------:|------------:|
-| GuidRaw   |  0.5352 ns | 0.0021 ns | 0.0018 ns |  1.00 |         - |          NA |
-| GuidId    |  0.5353 ns | 0.0027 ns | 0.0024 ns |  1.00 |         - |          NA |
+| GuidRaw   |  0.3758 ns | 0.0075 ns | 0.0179 ns |  1.00 |         - |          NA |
+| GuidId    |  0.3761 ns | 0.0073 ns | 0.0140 ns |  1.00 |         - |          NA |
 |           |            |           |           |       |           |             |
-| IntRaw    |  0.3184 ns | 0.0009 ns | 0.0008 ns |  1.00 |         - |          NA |
-| IntId     |  0.3182 ns | 0.0010 ns | 0.0008 ns |  1.00 |         - |          NA |
+| IntRaw    |  0.2390 ns | 0.0048 ns | 0.0067 ns |  1.00 |         - |          NA |
+| IntId     |  0.2417 ns | 0.0048 ns | 0.0108 ns |  1.01 |         - |          NA |
 |           |            |           |           |       |           |             |
-| LongRaw   |  0.5124 ns | 0.0025 ns | 0.0021 ns |  1.00 |         - |          NA |
-| LongId    |  0.5132 ns | 0.0022 ns | 0.0020 ns |  1.00 |         - |          NA |
+| LongRaw   |  0.2938 ns | 0.0058 ns | 0.0097 ns |  1.00 |         - |          NA |
+| LongId    |  0.2965 ns | 0.0059 ns | 0.0132 ns |  1.01 |         - |          NA |
 |           |            |           |           |       |           |             |
-| StringRaw | 20.6566 ns | 0.1797 ns | 0.1593 ns |  1.00 |         - |          NA |
-| StringId  | 20.6386 ns | 0.1131 ns | 0.1058 ns |  1.00 |         - |          NA |
+| StringRaw | 14.9607 ns | 0.2984 ns | 0.8417 ns |  1.00 |         - |          NA |
+| StringId  | 14.2803 ns | 0.2340 ns | 0.1954 ns |  0.96 |         - |          NA |
 |           |            |           |           |       |           |             |
-| UlidRaw   |  0.5351 ns | 0.0021 ns | 0.0019 ns |  1.00 |         - |          NA |
-| UlidId    |  0.5346 ns | 0.0015 ns | 0.0013 ns |  1.00 |         - |          NA |
+| UlidRaw   |  0.3758 ns | 0.0075 ns | 0.0189 ns |  1.00 |         - |          NA |
+| UlidId    |  0.3880 ns | 0.0091 ns | 0.0260 ns |  1.03 |         - |          NA |
 
 ### JsonBenchmarks
 
 System.Text.Json, read and write measured separately. `Int`, `Long`, `Guid`, `Ulid`, `String` read prepared bytes; the `Write` categories serialize into a reused buffer and a reused `Utf8JsonWriter`, so they show the allocation of the converter alone (0 B everywhere). `Property` is the value as a property of an object, `Key` is the value as a dictionary key, `Quoted` reads a number from a JSON string (`JsonSerializerDefaults.Web`).
 
-| Method                 | Mean      | Error    | StdDev   | Median    | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
-|----------------------- |----------:|---------:|---------:|----------:|------:|--------:|-------:|----------:|------------:|
-| GuidRaw                |  82.69 ns | 1.603 ns | 1.846 ns |  82.07 ns |  1.00 |    0.03 |      - |         - |          NA |
-| GuidId                 |  85.45 ns | 1.358 ns | 1.271 ns |  85.06 ns |  1.03 |    0.03 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| GuidKeyRaw             | 231.26 ns | 2.538 ns | 2.250 ns | 231.62 ns |  1.00 |    0.01 | 0.1566 |     328 B |        1.00 |
-| GuidKeyId              | 230.53 ns | 2.949 ns | 2.758 ns | 229.64 ns |  1.00 |    0.01 | 0.1566 |     328 B |        1.00 |
-|                        |           |          |          |           |       |         |        |           |             |
-| GuidKeyRawWrite        |  71.84 ns | 1.328 ns | 1.177 ns |  71.31 ns |  1.00 |    0.02 |      - |         - |          NA |
-| GuidKeyIdWrite         |  78.38 ns | 0.553 ns | 0.490 ns |  78.19 ns |  1.09 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| GuidPropertyRaw        | 213.56 ns | 2.384 ns | 1.991 ns | 214.16 ns |  1.00 |    0.01 | 0.0191 |      40 B |        1.00 |
-| GuidPropertyId         | 219.32 ns | 1.482 ns | 1.238 ns | 219.00 ns |  1.03 |    0.01 | 0.0191 |      40 B |        1.00 |
-|                        |           |          |          |           |       |         |        |           |             |
-| GuidPropertyRawWrite   |  90.57 ns | 1.580 ns | 1.400 ns |  90.33 ns |  1.00 |    0.02 |      - |         - |          NA |
-| GuidPropertyIdWrite    |  99.78 ns | 1.953 ns | 1.827 ns | 100.26 ns |  1.10 |    0.03 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| GuidRawWrite           |  30.49 ns | 0.628 ns | 0.645 ns |  30.10 ns |  1.00 |    0.03 |      - |         - |          NA |
-| GuidIdWrite            |  32.65 ns | 0.636 ns | 0.595 ns |  32.37 ns |  1.07 |    0.03 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| IntRaw                 |  60.55 ns | 0.794 ns | 0.743 ns |  60.19 ns |  1.00 |    0.02 |      - |         - |          NA |
-| IntId                  |  66.73 ns | 1.295 ns | 1.684 ns |  66.78 ns |  1.10 |    0.03 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| IntKeyRaw              | 177.67 ns | 1.606 ns | 1.341 ns | 177.32 ns |  1.00 |    0.01 | 0.1109 |     232 B |        1.00 |
-| IntKeyId               | 184.66 ns | 2.762 ns | 2.584 ns | 184.22 ns |  1.04 |    0.02 | 0.1109 |     232 B |        1.00 |
-|                        |           |          |          |           |       |         |        |           |             |
-| IntKeyRawWrite         |  81.36 ns | 1.173 ns | 1.098 ns |  80.85 ns |  1.00 |    0.02 |      - |         - |          NA |
-| IntKeyIdWrite          |  80.16 ns | 1.157 ns | 1.026 ns |  79.70 ns |  0.99 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| IntPropertyRaw         | 187.53 ns | 2.422 ns | 2.147 ns | 187.32 ns |  1.00 |    0.02 | 0.0114 |      24 B |        1.00 |
-| IntPropertyId          | 193.33 ns | 2.986 ns | 2.647 ns | 191.88 ns |  1.03 |    0.02 | 0.0114 |      24 B |        1.00 |
-|                        |           |          |          |           |       |         |        |           |             |
-| IntPropertyRawWrite    |  91.16 ns | 1.314 ns | 1.229 ns |  91.04 ns |  1.00 |    0.02 |      - |         - |          NA |
-| IntPropertyIdWrite     | 102.78 ns | 2.061 ns | 2.454 ns | 102.80 ns |  1.13 |    0.03 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| IntRawQuoted           |  58.23 ns | 1.160 ns | 1.085 ns |  58.23 ns |  1.00 |    0.03 |      - |         - |          NA |
-| IntIdQuoted            |  67.64 ns | 1.374 ns | 1.971 ns |  67.27 ns |  1.16 |    0.04 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| IntRawWrite            |  36.03 ns | 0.749 ns | 0.999 ns |  35.90 ns |  1.00 |    0.04 |      - |         - |          NA |
-| IntIdWrite             |  38.91 ns | 1.158 ns | 3.030 ns |  37.97 ns |  1.08 |    0.09 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| LongRaw                |  77.04 ns | 1.205 ns | 1.127 ns |  76.60 ns |  1.00 |    0.02 |      - |         - |          NA |
-| LongId                 |  81.75 ns | 1.459 ns | 1.364 ns |  81.73 ns |  1.06 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| LongRawQuoted          |  57.65 ns | 1.020 ns | 0.954 ns |  57.17 ns |  1.00 |    0.02 |      - |         - |          NA |
-| LongIdQuoted           |  79.15 ns | 1.526 ns | 1.428 ns |  79.31 ns |  1.37 |    0.03 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| LongRawWrite           |  40.80 ns | 0.678 ns | 0.601 ns |  40.49 ns |  1.00 |    0.02 |      - |         - |          NA |
-| LongIdWrite            |  45.29 ns | 0.809 ns | 0.757 ns |  45.13 ns |  1.11 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| StringRaw              |  84.78 ns | 0.624 ns | 0.487 ns |  84.80 ns |  1.00 |    0.01 | 0.0381 |      80 B |        1.00 |
-| StringId               |  87.76 ns | 1.413 ns | 1.180 ns |  87.77 ns |  1.04 |    0.01 | 0.0381 |      80 B |        1.00 |
-|                        |           |          |          |           |       |         |        |           |             |
-| StringKeyRaw           | 207.50 ns | 3.743 ns | 3.501 ns | 207.04 ns |  1.00 |    0.02 | 0.1414 |     296 B |        1.00 |
-| StringKeyId            | 241.32 ns | 4.609 ns | 4.733 ns | 240.19 ns |  1.16 |    0.03 | 0.1798 |     376 B |        1.27 |
-|                        |           |          |          |           |       |         |        |           |             |
-| StringKeyRawWrite      |  82.20 ns | 1.547 ns | 1.520 ns |  81.76 ns |  1.00 |    0.03 |      - |         - |          NA |
-| StringKeyIdWrite       |  86.58 ns | 1.491 ns | 1.394 ns |  85.96 ns |  1.05 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| StringPropertyRaw      | 214.93 ns | 3.986 ns | 3.729 ns | 215.25 ns |  1.00 |    0.02 | 0.0534 |     112 B |        1.00 |
-| StringPropertyId       | 221.40 ns | 4.074 ns | 3.811 ns | 220.97 ns |  1.03 |    0.02 | 0.0534 |     112 B |        1.00 |
-|                        |           |          |          |           |       |         |        |           |             |
-| StringPropertyRawWrite | 119.52 ns | 2.411 ns | 4.223 ns | 118.21 ns |  1.00 |    0.05 |      - |         - |          NA |
-| StringPropertyIdWrite  | 111.36 ns | 1.939 ns | 1.619 ns | 111.12 ns |  0.93 |    0.03 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| StringRawWrite         |  50.64 ns | 1.039 ns | 1.112 ns |  50.35 ns |  1.00 |    0.03 |      - |         - |          NA |
-| StringIdWrite          |  49.49 ns | 0.940 ns | 1.119 ns |  49.33 ns |  0.98 |    0.03 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| UlidRaw                |  66.74 ns | 1.205 ns | 1.127 ns |  66.33 ns |  1.00 |    0.02 |      - |         - |          NA |
-| UlidId                 |  68.46 ns | 1.185 ns | 1.108 ns |  68.10 ns |  1.03 |    0.02 |      - |         - |          NA |
-|                        |           |          |          |           |       |         |        |           |             |
-| UlidRawWrite           |  47.42 ns | 0.956 ns | 0.939 ns |  47.05 ns |  1.00 |    0.03 |      - |         - |          NA |
-| UlidIdWrite            |  41.08 ns | 0.631 ns | 0.590 ns |  41.08 ns |  0.87 |    0.02 |      - |         - |          NA |
+| Method                       | Mean      | Error    | StdDev    | Median    | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
+|----------------------------- |----------:|---------:|----------:|----------:|------:|--------:|-------:|----------:|------------:|
+| GuidRaw                      |  48.57 ns | 0.990 ns |  1.482 ns |  48.34 ns |  1.00 |    0.04 |      - |         - |          NA |
+| GuidId                       |  53.55 ns | 1.058 ns |  2.161 ns |  52.86 ns |  1.10 |    0.05 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| GuidKeyRaw                   | 136.93 ns | 2.770 ns |  6.252 ns | 134.94 ns |  1.00 |    0.06 | 0.0260 |     328 B |        1.00 |
+| GuidKeyId                    | 137.20 ns | 2.759 ns |  6.923 ns | 134.55 ns |  1.00 |    0.07 | 0.0260 |     328 B |        1.00 |
+|                              |           |          |           |           |       |         |        |           |             |
+| GuidKeyRawWrite              |  48.39 ns | 0.791 ns |  0.701 ns |  48.29 ns |  1.00 |    0.02 |      - |         - |          NA |
+| GuidKeyIdWrite               |  52.05 ns | 1.072 ns |  2.767 ns |  51.06 ns |  1.08 |    0.06 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| GuidPropertyRaw              | 121.87 ns | 2.413 ns |  4.162 ns | 120.17 ns |  1.00 |    0.05 | 0.0031 |      40 B |        1.00 |
+| GuidPropertyId               | 130.17 ns | 2.633 ns |  6.049 ns | 127.66 ns |  1.07 |    0.06 | 0.0031 |      40 B |        1.00 |
+|                              |           |          |           |           |       |         |        |           |             |
+| GuidPropertyRawWrite         |  53.24 ns | 1.091 ns |  2.634 ns |  52.77 ns |  1.00 |    0.07 |      - |         - |          NA |
+| GuidPropertyIdWrite          |  53.92 ns | 1.100 ns |  2.438 ns |  53.07 ns |  1.02 |    0.07 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| GuidRawWrite                 |  20.59 ns | 0.443 ns |  1.060 ns |  20.23 ns |  1.00 |    0.07 |      - |         - |          NA |
+| GuidIdWrite                  |  22.43 ns | 0.479 ns |  1.148 ns |  21.93 ns |  1.09 |    0.08 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntRaw                       |  34.02 ns | 0.695 ns |  1.254 ns |  33.74 ns |  1.00 |    0.05 |      - |         - |          NA |
+| IntId                        |  35.28 ns | 0.734 ns |  0.816 ns |  35.01 ns |  1.04 |    0.04 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntKeyRaw                    | 106.58 ns | 2.098 ns |  3.675 ns | 105.39 ns |  1.00 |    0.05 | 0.0185 |     232 B |        1.00 |
+| IntKeyId                     | 108.67 ns | 2.181 ns |  4.202 ns | 108.38 ns |  1.02 |    0.05 | 0.0185 |     232 B |        1.00 |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntKeyRawWrite               |  46.34 ns | 0.950 ns |  2.436 ns |  45.32 ns |  1.00 |    0.07 |      - |         - |          NA |
+| IntKeyIdWrite                |  46.47 ns | 0.930 ns |  2.002 ns |  45.62 ns |  1.01 |    0.07 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntPropertyRaw               | 109.29 ns | 2.204 ns |  5.065 ns | 106.60 ns |  1.00 |    0.06 | 0.0019 |      24 B |        1.00 |
+| IntPropertyId                | 114.84 ns | 2.312 ns |  4.563 ns | 113.05 ns |  1.05 |    0.06 | 0.0019 |      24 B |        1.00 |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntPropertyRawWrite          |  53.14 ns | 1.084 ns |  2.512 ns |  52.46 ns |  1.00 |    0.07 |      - |         - |          NA |
+| IntPropertyIdWrite           |  55.21 ns | 1.128 ns |  2.147 ns |  54.47 ns |  1.04 |    0.06 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntPropertyRawWriteAsString  |  59.90 ns | 1.201 ns |  1.475 ns |  59.68 ns |  1.00 |    0.03 |      - |         - |          NA |
+| IntPropertyIdWriteAsString   |  66.65 ns | 1.362 ns |  3.730 ns |  65.19 ns |  1.11 |    0.07 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntRawQuoted                 |  32.71 ns | 0.666 ns |  0.818 ns |  32.41 ns |  1.00 |    0.03 |      - |         - |          NA |
+| IntIdQuoted                  |  44.78 ns | 0.922 ns |  1.905 ns |  44.11 ns |  1.37 |    0.07 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntRawWrite                  |  21.91 ns | 0.468 ns |  1.209 ns |  21.45 ns |  1.00 |    0.08 |      - |         - |          NA |
+| IntIdWrite                   |  23.39 ns | 0.493 ns |  1.051 ns |  22.99 ns |  1.07 |    0.07 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| IntRawWriteAsString          |  25.94 ns | 0.535 ns |  1.281 ns |  25.48 ns |  1.00 |    0.07 |      - |         - |          NA |
+| IntIdWriteAsString           |  29.81 ns | 0.626 ns |  1.452 ns |  29.30 ns |  1.15 |    0.08 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| LongRaw                      |  45.91 ns | 0.931 ns |  1.177 ns |  45.58 ns |  1.00 |    0.04 |      - |         - |          NA |
+| LongId                       |  49.45 ns | 1.013 ns |  2.466 ns |  48.64 ns |  1.08 |    0.06 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| LongPropertyRawWriteAsString |  63.73 ns | 1.229 ns |  2.216 ns |  63.23 ns |  1.00 |    0.05 |      - |         - |          NA |
+| LongPropertyIdWriteAsString  |  64.40 ns | 1.255 ns |  1.541 ns |  63.87 ns |  1.01 |    0.04 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| LongRawQuoted                |  35.15 ns | 0.682 ns |  1.021 ns |  34.89 ns |  1.00 |    0.04 |      - |         - |          NA |
+| LongIdQuoted                 |  51.08 ns | 0.981 ns |  1.819 ns |  50.58 ns |  1.45 |    0.07 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| LongRawWrite                 |  25.64 ns | 0.517 ns |  1.091 ns |  25.30 ns |  1.00 |    0.06 |      - |         - |          NA |
+| LongIdWrite                  |  27.20 ns | 0.573 ns |  1.184 ns |  26.81 ns |  1.06 |    0.06 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| LongRawWriteAsString         |  27.21 ns | 0.589 ns |  1.306 ns |  26.66 ns |  1.00 |    0.07 |      - |         - |          NA |
+| LongIdWriteAsString          |  29.96 ns | 0.629 ns |  1.518 ns |  29.47 ns |  1.10 |    0.07 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| StringRaw                    |  50.48 ns | 1.058 ns |  2.367 ns |  49.92 ns |  1.00 |    0.06 | 0.0063 |      80 B |        1.00 |
+| StringId                     |  49.11 ns | 1.025 ns |  2.313 ns |  48.33 ns |  0.97 |    0.06 | 0.0063 |      80 B |        1.00 |
+|                              |           |          |           |           |       |         |        |           |             |
+| StringKeyRaw                 | 121.77 ns | 2.450 ns |  6.541 ns | 119.98 ns |  1.00 |    0.07 | 0.0234 |     296 B |        1.00 |
+| StringKeyId                  | 147.94 ns | 2.925 ns |  7.009 ns | 146.09 ns |  1.22 |    0.08 | 0.0298 |     376 B |        1.27 |
+|                              |           |          |           |           |       |         |        |           |             |
+| StringKeyRawWrite            |  50.42 ns | 1.033 ns |  2.591 ns |  49.29 ns |  1.00 |    0.07 |      - |         - |          NA |
+| StringKeyIdWrite             |  51.38 ns | 1.050 ns |  2.576 ns |  50.90 ns |  1.02 |    0.07 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| StringPropertyRaw            | 119.30 ns | 2.383 ns |  5.180 ns | 118.04 ns |  1.00 |    0.06 | 0.0088 |     112 B |        1.00 |
+| StringPropertyId             | 124.57 ns | 1.776 ns |  1.661 ns | 124.48 ns |  1.05 |    0.05 | 0.0088 |     112 B |        1.00 |
+|                              |           |          |           |           |       |         |        |           |             |
+| StringPropertyRawWrite       |  74.00 ns | 4.901 ns | 13.581 ns |  69.03 ns |  1.03 |    0.25 |      - |         - |          NA |
+| StringPropertyIdWrite        |  60.98 ns | 1.250 ns |  2.871 ns |  59.96 ns |  0.85 |    0.14 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| StringRawWrite               |  30.70 ns | 0.640 ns |  1.753 ns |  29.97 ns |  1.00 |    0.08 |      - |         - |          NA |
+| StringIdWrite                |  27.71 ns | 0.582 ns |  1.254 ns |  27.16 ns |  0.91 |    0.06 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| UlidRaw                      |  41.71 ns | 0.861 ns |  2.030 ns |  41.17 ns |  1.00 |    0.07 |      - |         - |          NA |
+| UlidId                       |  42.98 ns | 0.873 ns |  1.039 ns |  42.76 ns |  1.03 |    0.05 |      - |         - |          NA |
+|                              |           |          |           |           |       |         |        |           |             |
+| UlidRawWrite                 |  30.28 ns | 0.635 ns |  0.930 ns |  30.11 ns |  1.00 |    0.04 |      - |         - |          NA |
+| UlidIdWrite                  |  31.86 ns | 0.653 ns |  1.090 ns |  31.53 ns |  1.05 |    0.05 |      - |         - |          NA |
 
 ### ParseBenchmarks
 
@@ -592,8 +625,8 @@ DOTNET_TieredPGO=0 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benc
 
 ## Generator
 
-Measured once on .NET 11 only, with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET 11.0.0 (11.0.0-rc.2.26504.105), SDK 11.0.100-rc.2.26504.105, Intel Core i7-7567U (4 logical cores), on 2026-12-09, at commit `46c9227`.
-One process per class, nothing else running; the load average at the start was 0.95 (`GeneratorBenchmarks`) and 0.92 (`ForeignGeneratorBenchmarks`).
+Measured once on .NET 11 only, with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET 11.0.1 (11.0.1, 11.0.126.57004), SDK 11.0.101, Intel Core Ultra 7 155H (22 logical cores), Windows 11, on 2026-12-21, at commit `66d7d91`.
+One process for the three classes (`GeneratorBenchmarks`, `ForeignGeneratorBenchmarks`, `BuildCostBenchmarks`); other builds and test runs shared the machine, so read the ratios inside one run and the standard deviations before the absolute times.
 
 To compare two builds of the generator in one run, point `IDS_BASELINE_GENERATOR` at another `NetEvolve.Ids.dll` (a build of the Roslyn 5.0 variant). The baseline is loaded into its own `AssemblyLoadContext`, and a `Generator` column (`Candidate`, `Baseline`) appears in `GeneratorBenchmarks` and `BuildCostBenchmarks`. Without the variable only `Candidate` runs.
 
@@ -608,18 +641,20 @@ The incremental runs use a driver without step tracking, like a build. A second 
 - `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without IDs.
 - `IncrementalRerunAfterShift`: incremental run after a comment line was inserted above the declarations. Only the position of the declarations changes, so the generation step stays unchanged.
 - `IncrementalRerunAfterUnrelatedEditPerFileLayout`: like `IncrementalRerunAfterUnrelatedEdit`, on the one-ID-per-file layout.
-- `IncrementalRerunAfterAssemblyAttributeShift`: the same 50 IDs with `[assembly: IdSupportTypeConverter]` in the second file, incremental run after a comment line was inserted above the attribute. Only the position of the attribute changes, so the resolved models of the IDs stay cached. Not measured yet, so the table below has no row for it.
+- `IncrementalRerunAfterAssemblyAttributeShift`: the same 50 IDs with `[assembly: IdSupportTypeConverter]` in the second file, incremental run after a comment line was inserted above the attribute. Only the position of the attribute changes, so the resolved models of the IDs stay cached.
 
-| Method                                          | References | Generator | Mean     | Error     | StdDev    | Allocated  |
-|------------------------------------------------ |----------- |---------- |---------:|----------:|----------:|-----------:|
-| ColdRun                                         | Runtime    | Candidate | 3.931 ms | 0.1138 ms | 0.3227 ms | 4730.33 KB |
-| IncrementalRerunAfterUnrelatedEdit              | Runtime    | Candidate | 1.353 ms | 0.0263 ms | 0.0314 ms |   376.4 KB |
-| IncrementalRerunAfterShift                      | Runtime    | Candidate | 1.390 ms | 0.0270 ms | 0.0266 ms |  379.78 KB |
-| IncrementalRerunAfterUnrelatedEditPerFileLayout | Runtime    | Candidate | 2.336 ms | 0.0331 ms | 0.0293 ms |  605.72 KB |
-| ColdRun                                         | AspNetCore | Candidate | 3.973 ms | 0.0761 ms | 0.0712 ms |  4747.7 KB |
-| IncrementalRerunAfterUnrelatedEdit              | AspNetCore | Candidate | 1.521 ms | 0.0197 ms | 0.0165 ms |   394.0 KB |
-| IncrementalRerunAfterShift                      | AspNetCore | Candidate | 1.561 ms | 0.0229 ms | 0.0191 ms |  397.38 KB |
-| IncrementalRerunAfterUnrelatedEditPerFileLayout | AspNetCore | Candidate | 2.562 ms | 0.0509 ms | 0.0451 ms |  628.13 KB |
+| Method                                          | References | Generator | Mean      | Error     | StdDev    | Allocated  |
+|------------------------------------------------ |----------- |---------- |----------:|----------:|----------:|-----------:|
+| ColdRun                                         | Runtime    | Candidate | 11.365 ms | 0.7454 ms | 2.1863 ms |  5983.6 KB |
+| IncrementalRerunAfterUnrelatedEdit              | Runtime    | Candidate |  2.966 ms | 0.1321 ms | 0.3616 ms |  402.87 KB |
+| IncrementalRerunAfterShift                      | Runtime    | Candidate |  3.286 ms | 0.1753 ms | 0.4859 ms |  405.44 KB |
+| IncrementalRerunAfterAssemblyAttributeShift     | Runtime    | Candidate |  7.916 ms | 0.6420 ms | 1.8931 ms |   544.5 KB |
+| IncrementalRerunAfterUnrelatedEditPerFileLayout | Runtime    | Candidate |  8.513 ms | 0.5969 ms | 1.7600 ms |  636.71 KB |
+| ColdRun                                         | AspNetCore | Candidate | 17.592 ms | 0.9695 ms | 2.8585 ms | 6000.68 KB |
+| IncrementalRerunAfterUnrelatedEdit              | AspNetCore | Candidate |  4.696 ms | 0.2310 ms | 0.6517 ms |  419.16 KB |
+| IncrementalRerunAfterShift                      | AspNetCore | Candidate |  4.929 ms | 0.3652 ms | 1.0536 ms |  423.03 KB |
+| IncrementalRerunAfterAssemblyAttributeShift     | AspNetCore | Candidate |  5.791 ms | 0.2428 ms | 0.6810 ms |  561.25 KB |
+| IncrementalRerunAfterUnrelatedEditPerFileLayout | AspNetCore | Candidate |  6.404 ms | 0.4085 ms | 1.1916 ms |  679.61 KB |
 
 For comparison, the same incremental rows with the previous benchmark (the tracking driver for the timed runs, same generator, same session, same machine state): `Runtime` 16.4 ms / 678 KB (unrelated edit) and 13.0 ms / 714 KB (shift), `AspNetCore` 6.6 ms / 696 KB and 13.2 ms / 732 KB. Tracking the steps costs about 30 % of the allocation and, on this machine, a multiple of the time.
 
@@ -629,16 +664,17 @@ An assembly that requests three integrations (`EntityFramework`, `SystemTextJson
 
 - `ColdRun`: first run on a fresh driver, so every step is computed.
 - `IncrementalRerunAfterUnrelatedEdit`: incremental run after an edit in a file without requests. The requests are read from the compilation again on every edit, so this is the cost per keystroke of an assembly that uses IDs of another assembly.
-- `IncrementalRerunAfterRequestShift`: incremental run after a comment line was inserted above the requests. Only the position of the requests changes, so the foreign models stay cached. Not measured yet, so the table below has no row for it.
+- `IncrementalRerunAfterRequestShift`: incremental run after a comment line was inserted above the requests. Only the position of the requests changes, so the foreign models stay cached.
 
-| Method                             | Generator | Mean     | Error     | StdDev    | Allocated |
-|----------------------------------- |---------- |---------:|----------:|----------:|----------:|
-| ColdRun                            | Candidate | 4.833 ms | 0.0816 ms | 0.0838 ms |   2.09 MB |
-| IncrementalRerunAfterUnrelatedEdit | Candidate | 3.760 ms | 0.0523 ms | 0.0489 ms |   1.29 MB |
+| Method                             | Generator | Mean      | Error     | StdDev   | Allocated |
+|----------------------------------- |---------- |----------:|----------:|---------:|----------:|
+| ColdRun                            | Candidate | 13.497 ms | 0.4884 ms | 1.393 ms |    2.5 MB |
+| IncrementalRerunAfterUnrelatedEdit | Candidate | 10.502 ms | 0.4971 ms | 1.434 ms |   1.33 MB |
+| IncrementalRerunAfterRequestShift  | Candidate |  6.158 ms | 0.6593 ms | 1.944 ms |   1.38 MB |
 
 ## Build cost (BuildCostBenchmarks)
 
-Measured with the full default job (candidate only), BenchmarkDotNet v0.15.8, in-process, .NET 11.0.0 (11.0.0-rc.2.26504.105), Intel Core i7-7567U (4 logical cores), on 2026-12-08, at commit `7b08939` (base `c2c720c`). Load average at the start: 0.87.
+Measured with the full default job (candidate only), BenchmarkDotNet v0.15.8, in-process, .NET 11.0.1 (11.0.1, 11.0.126.57004), SDK 11.0.101, Intel Core Ultra 7 155H (22 logical cores), Windows 11, on 2026-12-21, at commit `66d7d91`.
 `BuildCostBenchmarks` generates 50 synthetic IDs (`int`, `long`, `System.Guid`, `string` in turn) in several named configurations. The `Emit*` methods parse the generated source text again, as the compiler does in a build, and emit single-threaded (`concurrentBuild: false`), so the time adds up on a loaded machine. `Ratio` is against `EmitCoreOnly` and `GeneratorRunCoreOnly` respectively.
 
 - `GeneratorRunCoreOnly`: first generator run on a fresh driver with `[assembly: IdAutoGeneration(false)]`, the core only.
@@ -650,16 +686,17 @@ Measured with the full default job (candidate only), BenchmarkDotNet v0.15.8, in
 
 Only integrations whose library the benchmark process references can be generated, so the other integrations have no row.
 
-| Method               | Mean       | Error     | StdDev    | Ratio | Allocated   | Alloc Ratio |
-|--------------------- |-----------:|----------:|----------:|------:|------------:|------------:|
-| EmitNone             |   1.441 ms | 0.0255 ms | 0.0239 ms | 0.007 |   694.84 KB |        0.02 |
-| EmitCoreOnly         | 220.660 ms | 4.2818 ms | 4.9309 ms | 1.000 | 29259.46 KB |        1.00 |
-| EmitEntityFramework  | 296.399 ms | 4.8905 ms | 4.3353 ms | 1.344 | 39153.85 KB |        1.34 |
-| EmitSystemTextJson   | 332.560 ms | 5.2209 ms | 4.6282 ms | 1.508 |  47735.6 KB |        1.63 |
-| EmitTypeConverter    | 287.753 ms | 4.8041 ms | 4.2587 ms | 1.305 | 37302.56 KB |        1.27 |
-| EmitAuto             | 421.937 ms | 8.2963 ms | 8.5197 ms | 1.913 | 59056.98 KB |        2.02 |
-| GeneratorRunCoreOnly |   3.420 ms | 0.0675 ms | 0.0631 ms |  1.00 |  2390.46 KB |        1.00 |
-| GeneratorRunAuto     |   4.141 ms | 0.0450 ms | 0.0399 ms |  1.21 |  4264.09 KB |        1.78 |
+| Method               | Mean         | Error      | StdDev      | Ratio | Allocated   | Alloc Ratio |
+|--------------------- |-------------:|-----------:|------------:|------:|------------:|------------:|
+| EmitNone             |     3.822 ms |  0.0979 ms |   0.2839 ms | 0.004 |   729.09 KB |        0.02 |
+| EmitCoreOnly         |   938.180 ms | 61.4032 ms | 181.0488 ms | 1.040 | 43513.12 KB |        1.00 |
+| EmitEntityFramework  |   894.095 ms | 19.9154 ms |  58.4085 ms | 0.991 | 54816.43 KB |        1.26 |
+| EmitSystemTextJson   | 1,083.372 ms | 68.0160 ms | 192.9501 ms | 1.201 | 57889.64 KB |        1.33 |
+| EmitTypeConverter    | 1,085.824 ms | 64.3000 ms | 189.5900 ms | 1.204 | 52253.89 KB |        1.20 |
+| EmitAuto             | 1,106.180 ms | 58.7860 ms | 172.4091 ms | 1.226 | 70359.14 KB |        1.62 |
+|                      |              |            |             |       |             |             |
+| GeneratorRunCoreOnly |     9.498 ms |  0.5453 ms |   1.5821 ms |  1.03 |  3551.98 KB |        1.00 |
+| GeneratorRunAuto     |    13.387 ms |  0.4247 ms |   1.2523 ms |  1.45 |  6071.08 KB |        1.71 |
 
 The standard deviation is at most 2.2 % of the mean. The integrations add 27-63 % allocation and 30-51 % time to the emit of the core, the default configuration 102 % and 91 %.
 
@@ -698,7 +735,7 @@ IDS_INTEGRATION_LIBRARIES=tests/NetEvolve.Ids.Tests.Integration/bin/Release/net1
 
 The `GetRawType` lookup of the generated OpenAPI extensions, with 10 and 1000 IDs, as a hit on the ID that sorts last and as a miss.
 The benchmark runs the generator on synthetic IDs and compiles the lookup of the generated source, so it measures what the generator emits.
-Run on .NET 11.0.0 (11.0.0-rc.2), in-process, on the shared machine. Before: one `if` block per ID; after: one static `Dictionary<Type, Type>`.
+Run on a .NET 11 pre-release build (before the released 11.0.1), in-process, on the shared Linux machine of the original runs; not measured again, because the before column needs the earlier generator. Before: one `if` block per ID; after: one static `Dictionary<Type, Type>`.
 
 | Count | Lookup | Before | After |
 |------:|--------|-------:|------:|
@@ -719,7 +756,7 @@ dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -
 
 The cost of the generated `Destructure{Assembly}Ids` registration for one log call to a no-op sink, with 1, 10 and 50 registered IDs: `{@Plain}` for an object without any ID, `PlainUnregistered` for the same object through a logger without the registration, and `{@Order}` for an object with two ID properties.
 The benchmark runs the generator on synthetic IDs and compiles the registration of the generated source, so it measures what the generator emits.
-Run on .NET 11.0.0 (11.0.0-rc.2), in-process, on a shared machine whose load changed between runs (standard deviations up to 30 %), so read the ratio inside one run, not across runs. Before: one `ByTransforming<TId>` per ID (`71beeb5`); after: one policy with a static `Dictionary<Type, Func<object, object?>>` (`4de2add`). Allocated is unchanged: 616 B for `Plain`, 760 B for `Order`.
+Run on a .NET 11 pre-release build (before the released 11.0.1), in-process, on a shared machine whose load changed between runs (standard deviations up to 30 %), so read the ratio inside one run, not across runs. Before: one `ByTransforming<TId>` per ID (`71beeb5`); after: one policy with a static `Dictionary<Type, Func<object, object?>>` (`4de2add`). Allocated is unchanged: 616 B for `Plain`, 760 B for `Order`.
 
 | Count | Method            | Before   | After (run 1) | After (run 2) |
 |------:|-------------------|---------:|--------------:|--------------:|

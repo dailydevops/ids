@@ -195,12 +195,12 @@ converter itself delegates straight to the framework converter of the backing ty
 ## Dictionary keys (string)
 
 A `Dictionary<StringId, T>` looks up a key in about twice the time of a `Dictionary<string, T>` with the default
-comparer (about 1.7 times as long, 1000 keys of 28 characters, .NET 11; the figures are in
+comparer (about 2.0 times as long, 1000 keys of 28 characters, .NET 11; the figures are in
 [docs/benchmarks.md](docs/benchmarks.md)), and allocates nothing on either side.
 The cause is not the ID: a `Dictionary<string, T>` with the default comparer uses a non-randomized string comparer that
 is private to the framework, while a `Dictionary<StringId, T>` goes through `GetHashCode()` of the struct, which
 computes the randomized Marvin hash of the string on every lookup. A direct hash of one value takes as long through
-the ID as for the raw string (about 18 ns on .NET 11, see `HashCodeBenchmarks`), and calling `GetHashCode()` without the
+the ID as for the raw string (about 14 ns on .NET 11, see `HashCodeBenchmarks`), and calling `GetHashCode()` without the
 comparison argument makes no difference. There is no public API that reaches the framework comparer from generated
 code, so the difference cannot be removed and is accepted. The ratio shrinks for longer keys, where the comparison
 dominates. Other backing types are not affected: `Dictionary<UlidId, T>` and the integer and `Guid` IDs match the raw
@@ -208,7 +208,7 @@ key. It is covered by `DictionaryLookupBenchmarks`.
 
 If a dictionary is hot, key it by `id.Value` (a `Dictionary<string, T>`) instead of by the ID: the lookup then takes the
 framework comparer path of the raw string. The `StringIdByValue` row of `DictionaryLookupBenchmarks` measures exactly
-that (`_string[new StringId(key).Value]`): it matches the raw key (ratio 1.00) while `Dictionary<StringId, T>` takes about 1.7
+that (`_string[new StringId(key).Value]`): it matches the raw key (ratio 1.00) while `Dictionary<StringId, T>` takes about 2.0
 times as long, see `DictionaryLookupBenchmarks` in [docs/benchmarks.md](docs/benchmarks.md). The generated `Equals`, `GetHashCode` and constructor of a string ID are plain
 `==`, `_value.GetHashCode()` and a null check, so they inline without dynamic PGO as well (for example NativeAOT).
 
