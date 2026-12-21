@@ -191,6 +191,53 @@ public class IdPipelineTests
     }
 
     [Test]
+    [Arguments("", false, false)]
+    [Arguments("[System.CodeDom.Compiler.GeneratedCode(\"x\", \"1\")]", true, false)]
+    [Arguments("[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]", false, true)]
+    [Arguments("[A.GeneratedCodeAttribute(\"x\", \"1\"), ExcludeFromCodeCoverage]", true, true)]
+    public async Task Pipeline_UserAttributes_AreRecordedAndCachedAcrossUnrelatedEdits(
+        string attributes,
+        bool generatedCode,
+        bool coverage,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source =
+            "using NetEvolve.Ids;\nusing A = System.CodeDom.Compiler;\nusing System.Diagnostics.CodeAnalysis;\n"
+            + attributes
+            + "\n[Id<int>] partial struct OrderId;";
+        var compilation = GeneratorHarness
+            .CreateCompilation("Synthetic", source, cancellationToken: cancellationToken)
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+        var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
+        var model =
+            driver
+                .GetRunResult()
+                .Results.Single()
+                .TrackedSteps[TrackingNames.Declarations]
+                .Single()
+                .Outputs.Single()
+                .Value as IdDeclaration;
+        _ = await Assert.That(model!.HasGeneratedCodeAttribute).IsEqualTo(generatedCode);
+        _ = await Assert.That(model.HasExcludeFromCodeCoverageAttribute).IsEqualTo(coverage);
+
+        var edited = compilation.ReplaceSyntaxTree(
+            compilation.SyntaxTrees.Last(),
+            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+        );
+        var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
+        var reasons = result
+            .TrackedSteps[TrackingNames.Declarations]
+            .Concat(result.TrackedOutputSteps.SelectMany(step => step.Value))
+            .SelectMany(step => step.Outputs)
+            .Select(output => output.Reason);
+        _ = await Assert
+            .That(reasons.Where(r => r is not (IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged)))
+            .IsEmpty();
+    }
+
+    [Test]
     public async Task Pipeline_EditShiftingDeclaration_KeepsGenerationModelUnchanged(
         CancellationToken cancellationToken
     )

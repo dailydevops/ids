@@ -137,6 +137,15 @@ public partial struct OrderId
 - A `[JsonConverter]`, `[TypeConverter]` or `[MessagePackFormatter]` attribute you apply replaces the generated attribute.
 - Code emitted outside the struct, such as the registration extensions, is not replaced.
 
+### Generated code marking
+
+The generated part of the struct carries `[GeneratedCode("NetEvolve.Ids", "<version>")]` and `[ExcludeFromCodeCoverage]`
+once, on the type declaration. Types the generator emits completely itself (converters, registrations) carry both as well.
+Because the ID is one partial type, attributes on a part apply to the whole struct: **the members you write in the same
+struct count as generated code too**, so analyzers that skip generated code and code coverage tools may ignore them. Keep
+logic that must stay analyzed and covered in a separate type. An attribute you already apply to the ID yourself is not
+repeated; the other one is still added.
+
 ### Supported backing types
 
 `string`, `byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `System.Guid` and `ByteAether.Ulid.Ulid`.
