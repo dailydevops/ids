@@ -75,6 +75,8 @@ public class GeneratedCodeAttributeTests
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(userGeneratedCode);
+        ArgumentNullException.ThrowIfNull(userCoverage);
         var source = $$"""
             using System.Diagnostics.CodeAnalysis;
             using CodeDom = System.CodeDom.Compiler;
@@ -101,17 +103,17 @@ public class GeneratedCodeAttributeTests
         _ = await Assert
             .That(
                 id.GetAttributes()
-                    .Where(a => a.AttributeClass?.ToDisplayString() == GeneratedCode)
-                    .All(a => (a.ApplicationSyntaxReference?.SyntaxTree == userTree) == (userGeneratedCode.Length > 0))
+                    .Single(a => a.AttributeClass?.ToDisplayString() == GeneratedCode)
+                    .ApplicationSyntaxReference?.SyntaxTree == userTree
             )
-            .IsTrue();
+            .IsEqualTo(userGeneratedCode.Length > 0);
         _ = await Assert
             .That(
                 id.GetAttributes()
-                    .Where(a => a.AttributeClass?.ToDisplayString() == ExcludeFromCodeCoverage)
-                    .All(a => (a.ApplicationSyntaxReference?.SyntaxTree == userTree) == (userCoverage.Length > 0))
+                    .Single(a => a.AttributeClass?.ToDisplayString() == ExcludeFromCodeCoverage)
+                    .ApplicationSyntaxReference?.SyntaxTree == userTree
             )
-            .IsTrue();
+            .IsEqualTo(userCoverage.Length > 0);
     }
 
     [Test]
