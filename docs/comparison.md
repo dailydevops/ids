@@ -115,15 +115,15 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 
 | Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
 |---|---:|---:|---:|---:|
-| Equals, `int` | 1.11 | 1.09 | 2.06 | 1.42 |
-| Equals, `Guid` | 1.00 | 0.91 | 1.87 | 0.91 |
-| Equals, `string` | 1.00 | 1.11 | 1.20 | 1.05 |
-| GetHashCode, `int` | 1.00 | 1.00 | 1.39 | 1.00 |
-| GetHashCode, `Guid` | 0.99 | 2.08 | 2.45 | 1.96 |
-| GetHashCode, `string` | 1.00 | 1.01 | 1.01 | 1.00 |
-| Dictionary lookup, `int` | 1.10 | 1.07 | 1.14 | 1.42 † |
-| Dictionary lookup, `Guid` | 0.97 | 1.00 | 1.34 | 0.99 |
-| Dictionary lookup, `string` | 1.34 | 1.37 | 1.45 | 1.47 |
+| Equals, `int` | 1.00 | 1.00 | 2.08 | 1.39 |
+| Equals, `Guid` | 1.00 | 1.00 | 1.69 | 1.01 |
+| Equals, `string` | 0.94 | 0.96 | 1.03 | 0.94 |
+| GetHashCode, `int` | 1.00 | 1.00 | 1.01 | 1.01 |
+| GetHashCode, `Guid` | 1.00 | 2.13 | 2.16 | 2.07 |
+| GetHashCode, `string` | 1.00 | 1.00 | 1.01 | 1.00 |
+| Dictionary lookup, `int` | 1.03 | 1.03 | 1.26 | 1.03 |
+| Dictionary lookup, `Guid` | 1.00 | 1.01 | 1.31 | 1.00 |
+| Dictionary lookup, `string` | 1.66 | 1.63 | 1.70 | 1.67 |
 
 <!-- benchmarks:ratio-equality:end -->
 
@@ -133,12 +133,12 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 
 | Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
 |---|---:|---:|---:|---:|
-| TryFormat to UTF-8, `int` | 1.00 | 1.00 | 0.97 | 0.89 |
-| TryFormat to UTF-8, `Guid` | 0.59 | 0.66 | 0.92 | 0.67 |
-| TryFormat to chars, `int` | 1.00 | 1.00 | 1.01 | 1.02 |
-| TryFormat to chars, `Guid` | 1.00 | 1.00 | 1.12 | 1.07 |
-| Parse, `int` | 1.01 | 1.01 | 1.02 | 1.00 |
-| Parse, `Guid` | 1.21 | 1.21 | 1.36 | 1.21 |
+| TryFormat to UTF-8, `int` | 0.97 | 0.96 | 1.08 | 1.03 |
+| TryFormat to UTF-8, `Guid` | 1.00 | 1.65 | 1.49 | 1.24 |
+| TryFormat to chars, `int` | 0.96 | 1.00 | 1.01 | 0.96 |
+| TryFormat to chars, `Guid` | 0.99 | 1.22 | 1.34 | 1.17 |
+| Parse, `int` | 1.01 | 1.00 | 1.02 | 1.02 |
+| Parse, `Guid` | 1.09 | 1.09 | 1.33 | 1.10 |
 
 <!-- benchmarks:ratio-format-parse:end -->
 
@@ -148,14 +148,15 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 
 | Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |
 |---|---:|---:|---:|---:|
-| JSON read, `int` | 1.06 | 1.05 | 2.89 | 2.89 |
-| JSON write, `int` | 1.03 | 0.94 | 2.02 | 1.99 |
-| JSON read, `Guid` | 1.05 | 0.99 | 1.04 | 0.99 |
-| JSON write, `Guid` | 0.99 | 0.99 | 0.99 | 0.99 |
-| JSON read, `string` | 1.08 | 1.05 | 1.03 | 1.05 |
-| JSON write, `string` | 1.02 | 0.96 | 0.98 | 0.99 |
-| EF Core query, `int` | 1.01 | 1.32 † | 1.19 † | 1.03 |
-| EF Core query, `string` | 0.98 | 0.99 | 0.98 | 0.99 |
+| JSON read, `int` | 1.04 | 1.02 | 2.89 | 2.87 |
+| JSON write, `int` | 1.03 | 1.02 | 1.87 | 1.84 |
+| JSON read, `Guid` | 1.07 | 1.03 | 1.09 | 1.03 |
+| JSON write, `Guid` | 1.03 | 1.00 | 1.13 | 1.00 |
+| JSON read, `string` | 1.02 | 1.03 | 1.04 | 1.05 |
+| JSON write, `string` | 1.01 | 0.97 | 1.00 | 0.98 |
+| EF Core query, `int` | 1.01 | 1.01 | 1.01 | 1.01 |
+| EF Core query, `Guid` | 1.03 | 1.05 | 1.04 | 1.05 |
+| EF Core query, `string` | 1.00 | 0.99 | 1.00 | 1.00 |
 
 <!-- benchmarks:ratio-json-efcore:end -->
 
@@ -169,12 +170,12 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 
 | | NetEvolve.Ids | StronglyTypedId | Vogen | No generator |
 |---|---:|---:|---:|---:|
-| Generator run, ms | 5.055 | 3.259 | 530.102 | |
-| Generator run, MB allocated | 4.55 | 4.32 | 117.70 | |
-| Emit, ms | 375.131 | 265.023 | 749.603 | 1.294 |
-| Emit, MB allocated | 39.55 | 30.09 | 84.55 | 0.67 |
-| Generated files | 153 | 53 | 51 | |
-| Generated characters | 499,163 | 518,735 | 1,435,881 | |
+| Generator run, ms | 4.565 | 2.136 | 418.474 | |
+| Generator run, MB allocated | 5.52 | 4.32 | 117.74 | |
+| Emit, ms | 300.155 | 232.255 | 600.805 | 1.060 |
+| Emit, MB allocated | 40.07 | 30.24 | 84.80 | 0.66 |
+| Generated files | 53 | 53 | 51 | |
+| Generated characters | 494,742 | 518,735 | 1,435,881 | |
 
 <!-- benchmarks:build-cost:end -->
 
@@ -186,15 +187,15 @@ The tables and the environment block below currently come from one manual run on
 
 | | |
 |---|---|
-| Date | 2026-12-08 |
-| Benchmark sources | commit `f7d7644` (branch `docs/246-comparison`, base `073ca01`) |
-| Command | `dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*Comparison*"`, the full default job, in-process, one process, nothing else benchmarking at the same time |
+| Date | 2026-12-21 |
+| Benchmark sources | commit `90c88eb` |
+| Command | `dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*Comparison*"`, the full default job, in-process |
 | BenchmarkDotNet | 0.15.8, `InProcessEmitToolchain` |
-| Runtime | .NET 11.0.0 (11.0.0-rc.2.26504.105, 11.0.26.50505), X64 RyuJIT x86-64-v3; SDK 11.0.100-rc.2.26504.105 |
-| Machine | Intel Core i7-7567U (Kaby Lake), 1 CPU, 4 logical and 2 physical cores, Linux Debian GNU/Linux 13 (trixie) |
-| Load average (1, 5, 15 minutes) | 1.05 1.07 1.18 at the start, 0.99 0.87 0.74 at the end |
-| Packages | NetEvolve.Ids from commit `f7d7644`, StronglyTypedId 1.0.0-beta08, StronglyTypedId.Templates 1.0.0-beta08, Vogen 8.0.7, Microsoft.EntityFrameworkCore.Sqlite 11.0.0 |
-| Not measured | .NET 10 (one runtime was measured; the full job takes about 53 minutes per runtime), the generators in an IDE or with the other analyzers of the packages |
+| Runtime | .NET 11.0.1 (11.0.1, 11.0.126.57004), X64 RyuJIT; SDK 11.0.101 |
+| Machine | INTEL XEON PLATINUM 8573C, 1 CPU, 4 logical and 2 physical cores, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon) |
+| Load average (1, 5, 15 minutes) | 0.42 0.21 0.09 at the start, 1.02 1.09 1.06 at the end |
+| Packages | NetEvolve.Ids from commit `90c88eb`, StronglyTypedId 1.0.0-beta08, StronglyTypedId.Templates 1.0.0-beta08, Vogen 8.0.7, Microsoft.EntityFrameworkCore.Sqlite 11.0.1 |
+| Not measured | .NET 10 (one runtime is measured), the generators in an IDE or with the other analyzers of the packages |
 
 <!-- benchmarks:environment:end -->
 
@@ -209,21 +210,21 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
-| GuidRaw | 1.00 | 0.8269 ns | 0 B |
-| GuidIds | 1.00 | 0.8234 ns | 0 B |
-| GuidStronglyTyped | 0.91 | 0.7485 ns | 0 B |
-| GuidVogen | 1.87 | 1.5471 ns | 0 B |
-| GuidVogenNoValidation | 0.91 | 0.7560 ns | 0 B |
-| IntRaw | 1.00 | 0.5404 ns | 0 B |
-| IntIds | 1.11 | 0.5976 ns | 0 B |
-| IntStronglyTyped | 1.09 | 0.5882 ns | 0 B |
-| IntVogen | 2.06 | 1.1151 ns | 0 B |
-| IntVogenNoValidation | 1.42 | 0.7662 ns | 0 B |
-| StringRaw | 1.00 | 4.9418 ns | 0 B |
-| StringIds | 1.00 | 4.9575 ns | 0 B |
-| StringStronglyTyped | 1.11 | 5.4926 ns | 0 B |
-| StringVogen | 1.20 | 5.9210 ns | 0 B |
-| StringVogenNoValidation | 1.05 | 5.1702 ns | 0 B |
+| GuidRaw | 1.00 | 0.6855 ns | 0 B |
+| GuidIds | 1.00 | 0.6871 ns | 0 B |
+| GuidStronglyTyped | 1.00 | 0.6855 ns | 0 B |
+| GuidVogen | 1.69 | 1.1585 ns | 0 B |
+| GuidVogenNoValidation | 1.01 | 0.6894 ns | 0 B |
+| IntRaw | 1.00 | 0.4944 ns | 0 B |
+| IntIds | 1.00 | 0.4947 ns | 0 B |
+| IntStronglyTyped | 1.00 | 0.4953 ns | 0 B |
+| IntVogen | 2.08 | 1.0290 ns | 0 B |
+| IntVogenNoValidation | 1.39 | 0.6859 ns | 0 B |
+| StringRaw | 1.00 | 3.7385 ns | 0 B |
+| StringIds | 0.94 | 3.5099 ns | 0 B |
+| StringStronglyTyped | 0.96 | 3.5965 ns | 0 B |
+| StringVogen | 1.03 | 3.8540 ns | 0 B |
+| StringVogenNoValidation | 0.94 | 3.5102 ns | 0 B |
 
 <!-- benchmarks:raw-comparison-equality:end -->
 
@@ -233,21 +234,21 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
-| GuidRaw | 1.00 | 0.5410 ns | 0 B |
-| GuidIds | 0.99 | 0.5371 ns | 0 B |
-| GuidStronglyTyped | 2.08 | 1.1236 ns | 0 B |
-| GuidVogen | 2.45 | 1.3236 ns | 0 B |
-| GuidVogenNoValidation | 1.96 | 1.0599 ns | 0 B |
-| IntRaw | 1.00 | 0.3154 ns | 0 B |
-| IntIds | 1.00 | 0.3154 ns | 0 B |
-| IntStronglyTyped | 1.00 | 0.3157 ns | 0 B |
-| IntVogen | 1.39 | 0.4400 ns | 0 B |
-| IntVogenNoValidation | 1.00 | 0.3166 ns | 0 B |
-| StringRaw | 1.00 | 20.5135 ns | 0 B |
-| StringIds | 1.00 | 20.5073 ns | 0 B |
-| StringStronglyTyped | 1.01 | 20.6805 ns | 0 B |
-| StringVogen | 1.01 | 20.7541 ns | 0 B |
-| StringVogenNoValidation | 1.00 | 20.4738 ns | 0 B |
+| GuidRaw | 1.00 | 0.5042 ns | 0 B |
+| GuidIds | 1.00 | 0.5059 ns | 0 B |
+| GuidStronglyTyped | 2.13 | 1.0732 ns | 0 B |
+| GuidVogen | 2.16 | 1.0897 ns | 0 B |
+| GuidVogenNoValidation | 2.07 | 1.0435 ns | 0 B |
+| IntRaw | 1.00 | 0.3536 ns | 0 B |
+| IntIds | 1.00 | 0.3526 ns | 0 B |
+| IntStronglyTyped | 1.00 | 0.3526 ns | 0 B |
+| IntVogen | 1.01 | 0.3586 ns | 0 B |
+| IntVogenNoValidation | 1.01 | 0.3567 ns | 0 B |
+| StringRaw | 1.00 | 20.5110 ns | 0 B |
+| StringIds | 1.00 | 20.4602 ns | 0 B |
+| StringStronglyTyped | 1.00 | 20.4245 ns | 0 B |
+| StringVogen | 1.01 | 20.6820 ns | 0 B |
+| StringVogenNoValidation | 1.00 | 20.4297 ns | 0 B |
 
 <!-- benchmarks:raw-comparison-hash-code:end -->
 
@@ -257,21 +258,21 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
-| GuidRaw | 1.00 | 4.374 ns | 0 B |
-| GuidIds | 0.97 | 4.243 ns | 0 B |
-| GuidStronglyTyped | 1.00 | 4.355 ns | 0 B |
-| GuidVogen | 1.34 | 5.880 ns | 0 B |
-| GuidVogenNoValidation | 0.99 | 4.315 ns | 0 B |
-| IntRaw | 1.00 | 3.218 ns | 0 B |
-| IntIds | 1.10 | 3.551 ns | 0 B |
-| IntStronglyTyped | 1.07 | 3.434 ns | 0 B |
-| IntVogen | 1.14 | 3.659 ns | 0 B |
-| IntVogenNoValidation † | 1.42 | 4.558 ns | 0 B |
-| StringRaw | 1.00 | 27.895 ns | 0 B |
-| StringIds | 1.34 | 37.467 ns | 0 B |
-| StringStronglyTyped | 1.37 | 38.195 ns | 0 B |
-| StringVogen | 1.45 | 40.354 ns | 0 B |
-| StringVogenNoValidation | 1.47 | 41.097 ns | 0 B |
+| GuidRaw | 1.00 | 3.497 ns | 0 B |
+| GuidIds | 1.00 | 3.503 ns | 0 B |
+| GuidStronglyTyped | 1.01 | 3.540 ns | 0 B |
+| GuidVogen | 1.31 | 4.578 ns | 0 B |
+| GuidVogenNoValidation | 1.00 | 3.499 ns | 0 B |
+| IntRaw | 1.00 | 2.213 ns | 0 B |
+| IntIds | 1.03 | 2.285 ns | 0 B |
+| IntStronglyTyped | 1.03 | 2.289 ns | 0 B |
+| IntVogen | 1.26 | 2.787 ns | 0 B |
+| IntVogenNoValidation | 1.03 | 2.284 ns | 0 B |
+| StringRaw | 1.00 | 23.784 ns | 0 B |
+| StringIds | 1.66 | 39.457 ns | 0 B |
+| StringStronglyTyped | 1.63 | 38.816 ns | 0 B |
+| StringVogen | 1.70 | 40.408 ns | 0 B |
+| StringVogenNoValidation | 1.67 | 39.678 ns | 0 B |
 
 <!-- benchmarks:raw-comparison-dictionary-lookup:end -->
 
@@ -281,26 +282,26 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
-| GuidRawBytes | 1.00 | 4.135 ns | 0 B |
-| GuidIdsBytes | 0.59 | 2.434 ns | 0 B |
-| GuidStronglyTypedBytes | 0.66 | 2.748 ns | 0 B |
-| GuidVogenBytes | 0.92 | 3.806 ns | 0 B |
-| GuidVogenNoValidationBytes | 0.67 | 2.780 ns | 0 B |
-| GuidRawChars | 1.00 | 4.065 ns | 0 B |
-| GuidIdsChars | 1.00 | 4.065 ns | 0 B |
-| GuidStronglyTypedChars | 1.00 | 4.077 ns | 0 B |
-| GuidVogenChars | 1.12 | 4.567 ns | 0 B |
-| GuidVogenNoValidationChars | 1.07 | 4.348 ns | 0 B |
-| IntRawBytes | 1.00 | 10.953 ns | 0 B |
-| IntIdsBytes | 1.00 | 10.947 ns | 0 B |
-| IntStronglyTypedBytes | 1.00 | 10.941 ns | 0 B |
-| IntVogenBytes | 0.97 | 10.658 ns | 0 B |
-| IntVogenNoValidationBytes | 0.89 | 9.709 ns | 0 B |
-| IntRawChars | 1.00 | 9.368 ns | 0 B |
-| IntIdsChars | 1.00 | 9.322 ns | 0 B |
-| IntStronglyTypedChars | 1.00 | 9.334 ns | 0 B |
-| IntVogenChars | 1.01 | 9.483 ns | 0 B |
-| IntVogenNoValidationChars | 1.02 | 9.553 ns | 0 B |
+| GuidRawBytes | 1.00 | 2.260 ns | 0 B |
+| GuidIdsBytes | 1.00 | 2.261 ns | 0 B |
+| GuidStronglyTypedBytes | 1.65 | 3.727 ns | 0 B |
+| GuidVogenBytes | 1.49 | 3.374 ns | 0 B |
+| GuidVogenNoValidationBytes | 1.24 | 2.793 ns | 0 B |
+| GuidRawChars | 1.00 | 2.763 ns | 0 B |
+| GuidIdsChars | 0.99 | 2.743 ns | 0 B |
+| GuidStronglyTypedChars | 1.22 | 3.373 ns | 0 B |
+| GuidVogenChars | 1.34 | 3.711 ns | 0 B |
+| GuidVogenNoValidationChars | 1.17 | 3.230 ns | 0 B |
+| IntRawBytes | 1.00 | 8.322 ns | 0 B |
+| IntIdsBytes | 0.97 | 8.110 ns | 0 B |
+| IntStronglyTypedBytes | 0.96 | 8.020 ns | 0 B |
+| IntVogenBytes | 1.08 | 9.025 ns | 0 B |
+| IntVogenNoValidationBytes | 1.03 | 8.534 ns | 0 B |
+| IntRawChars | 1.00 | 9.621 ns | 0 B |
+| IntIdsChars | 0.96 | 9.194 ns | 0 B |
+| IntStronglyTypedChars | 1.00 | 9.664 ns | 0 B |
+| IntVogenChars | 1.01 | 9.675 ns | 0 B |
+| IntVogenNoValidationChars | 0.96 | 9.239 ns | 0 B |
 
 <!-- benchmarks:raw-comparison-span-format:end -->
 
@@ -310,16 +311,16 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
-| GuidRaw | 1.00 | 35.87 ns | 0 B |
-| GuidIds | 1.21 | 43.56 ns | 0 B |
-| GuidStronglyTyped | 1.21 | 43.45 ns | 0 B |
-| GuidVogen | 1.36 | 48.75 ns | 0 B |
-| GuidVogenNoValidation | 1.21 | 43.23 ns | 0 B |
-| IntRaw | 1.00 | 20.70 ns | 0 B |
-| IntIds | 1.01 | 20.81 ns | 0 B |
-| IntStronglyTyped | 1.01 | 20.81 ns | 0 B |
-| IntVogen | 1.02 | 21.16 ns | 0 B |
-| IntVogenNoValidation | 1.00 | 20.74 ns | 0 B |
+| GuidRaw | 1.00 | 35.75 ns | 0 B |
+| GuidIds | 1.09 | 39.11 ns | 0 B |
+| GuidStronglyTyped | 1.09 | 39.11 ns | 0 B |
+| GuidVogen | 1.33 | 47.51 ns | 0 B |
+| GuidVogenNoValidation | 1.10 | 39.23 ns | 0 B |
+| IntRaw | 1.00 | 13.20 ns | 0 B |
+| IntIds | 1.01 | 13.29 ns | 0 B |
+| IntStronglyTyped | 1.00 | 13.27 ns | 0 B |
+| IntVogen | 1.02 | 13.52 ns | 0 B |
+| IntVogenNoValidation | 1.02 | 13.51 ns | 0 B |
 
 <!-- benchmarks:raw-comparison-parse:end -->
 
@@ -329,36 +330,36 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
-| GuidRaw | 1.00 | 83.27 ns | 0 B |
-| GuidIds | 1.05 | 87.20 ns | 0 B |
-| GuidStronglyTyped | 0.99 | 82.14 ns | 0 B |
-| GuidVogen | 1.04 | 86.47 ns | 0 B |
-| GuidVogenNoValidation | 0.99 | 82.75 ns | 0 B |
-| GuidRawWrite | 1.00 | 31.56 ns | 0 B |
-| GuidIdsWrite | 0.99 | 31.33 ns | 0 B |
-| GuidStronglyTypedWrite | 0.99 | 31.26 ns | 0 B |
-| GuidVogenWrite | 0.99 | 31.23 ns | 0 B |
-| GuidVogenNoValidationWrite | 0.99 | 31.09 ns | 0 B |
-| IntRaw | 1.00 | 69.48 ns | 0 B |
-| IntIds | 1.06 | 73.54 ns | 0 B |
-| IntStronglyTyped | 1.05 | 73.07 ns | 0 B |
-| IntVogen | 2.89 | 200.92 ns | 0 B |
-| IntVogenNoValidation | 2.89 | 200.95 ns | 0 B |
-| IntRawWrite | 1.00 | 39.17 ns | 0 B |
-| IntIdsWrite | 1.03 | 40.41 ns | 0 B |
-| IntStronglyTypedWrite | 0.94 | 36.64 ns | 0 B |
-| IntVogenWrite | 2.02 | 79.26 ns | 0 B |
-| IntVogenNoValidationWrite | 1.99 | 78.01 ns | 0 B |
-| StringRaw | 1.00 | 81.08 ns | 80 B |
-| StringIds | 1.08 | 87.49 ns | 80 B |
-| StringStronglyTyped | 1.05 | 84.92 ns | 80 B |
-| StringVogen | 1.03 | 83.19 ns | 80 B |
-| StringVogenNoValidation | 1.05 | 84.84 ns | 80 B |
-| StringRawWrite | 1.00 | 44.92 ns | 0 B |
-| StringIdsWrite | 1.02 | 46.03 ns | 0 B |
-| StringStronglyTypedWrite | 0.96 | 43.17 ns | 0 B |
-| StringVogenWrite | 0.98 | 44.03 ns | 0 B |
-| StringVogenNoValidationWrite | 0.99 | 44.60 ns | 0 B |
+| GuidRaw | 1.00 | 70.68 ns | 0 B |
+| GuidIds | 1.07 | 75.38 ns | 0 B |
+| GuidStronglyTyped | 1.03 | 72.49 ns | 0 B |
+| GuidVogen | 1.09 | 76.95 ns | 0 B |
+| GuidVogenNoValidation | 1.03 | 72.45 ns | 0 B |
+| GuidRawWrite | 1.00 | 21.68 ns | 0 B |
+| GuidIdsWrite | 1.03 | 22.33 ns | 0 B |
+| GuidStronglyTypedWrite | 1.00 | 21.75 ns | 0 B |
+| GuidVogenWrite | 1.13 | 24.43 ns | 0 B |
+| GuidVogenNoValidationWrite | 1.00 | 21.73 ns | 0 B |
+| IntRaw | 1.00 | 60.99 ns | 0 B |
+| IntIds | 1.04 | 63.26 ns | 0 B |
+| IntStronglyTyped | 1.02 | 62.42 ns | 0 B |
+| IntVogen | 2.89 | 176.09 ns | 0 B |
+| IntVogenNoValidation | 2.87 | 174.84 ns | 0 B |
+| IntRawWrite | 1.00 | 32.24 ns | 0 B |
+| IntIdsWrite | 1.03 | 33.08 ns | 0 B |
+| IntStronglyTypedWrite | 1.02 | 32.95 ns | 0 B |
+| IntVogenWrite | 1.87 | 60.31 ns | 0 B |
+| IntVogenNoValidationWrite | 1.84 | 59.40 ns | 0 B |
+| StringRaw | 1.00 | 71.94 ns | 80 B |
+| StringIds | 1.02 | 73.32 ns | 80 B |
+| StringStronglyTyped | 1.03 | 73.96 ns | 80 B |
+| StringVogen | 1.04 | 74.91 ns | 80 B |
+| StringVogenNoValidation | 1.05 | 75.76 ns | 80 B |
+| StringRawWrite | 1.00 | 31.35 ns | 0 B |
+| StringIdsWrite | 1.01 | 31.52 ns | 0 B |
+| StringStronglyTypedWrite | 0.97 | 30.45 ns | 0 B |
+| StringVogenWrite | 1.00 | 31.38 ns | 0 B |
+| StringVogenNoValidationWrite | 0.98 | 30.71 ns | 0 B |
 
 <!-- benchmarks:raw-comparison-json:end -->
 
@@ -368,21 +369,21 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
-| GuidRaw † | 1.10 | 48.11 us | 8.03 KB |
-| GuidIds | 0.77 | 33.59 us | 8.06 KB |
-| GuidStronglyTyped † | 1.14 | 49.87 us | 8.1 KB |
-| GuidVogen | 0.79 | 34.37 us | 8.08 KB |
-| GuidVogenNoValidation | 0.77 | 33.49 us | 8.13 KB |
-| IntRaw | 1.00 | 31.51 us | 7.61 KB |
-| IntIds | 1.01 | 31.95 us | 7.76 KB |
-| IntStronglyTyped † | 1.32 | 41.46 us | 7.8 KB |
-| IntVogen † | 1.19 | 37.43 us | 7.76 KB |
-| IntVogenNoValidation | 1.03 | 32.36 us | 8.12 KB |
-| StringRaw | 1.00 | 33.95 us | 7.92 KB |
-| StringIds | 0.98 | 33.36 us | 7.89 KB |
-| StringStronglyTyped | 0.99 | 33.57 us | 7.95 KB |
-| StringVogen | 0.98 | 33.44 us | 7.93 KB |
-| StringVogenNoValidation | 0.99 | 33.53 us | 7.97 KB |
+| GuidRaw | 1.00 | 17.07 μs | 8.03 KB |
+| GuidIds | 1.03 | 17.57 μs | 8.06 KB |
+| GuidStronglyTyped | 1.05 | 17.98 μs | 8.38 KB |
+| GuidVogen | 1.04 | 17.72 μs | 8.08 KB |
+| GuidVogenNoValidation | 1.05 | 17.88 μs | 8.13 KB |
+| IntRaw | 1.00 | 16.56 μs | 7.61 KB |
+| IntIds | 1.01 | 16.77 μs | 7.76 KB |
+| IntStronglyTyped | 1.01 | 16.76 μs | 7.8 KB |
+| IntVogen | 1.01 | 16.79 μs | 7.76 KB |
+| IntVogenNoValidation | 1.01 | 16.71 μs | 7.82 KB |
+| StringRaw | 1.00 | 17.44 μs | 7.91 KB |
+| StringIds | 1.00 | 17.37 μs | 7.89 KB |
+| StringStronglyTyped | 0.99 | 17.33 μs | 7.95 KB |
+| StringVogen | 1.00 | 17.36 μs | 7.93 KB |
+| StringVogenNoValidation | 1.00 | 17.49 μs | 7.97 KB |
 
 <!-- benchmarks:raw-comparison-ef-core:end -->
 
@@ -392,13 +393,13 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 
 | Method | Ratio | Mean | Allocated |
 |--------|------:|-----:|----------:|
-| EmitNone | 1.00 | 1.294 ms | 681.03 KB |
-| EmitIds | 290.50 | 375.131 ms | 40500.31 KB |
-| EmitStronglyTyped | 205.23 | 265.023 ms | 30807.96 KB |
-| EmitVogen | 580.48 | 749.603 ms | 86583.08 KB |
-| GeneratorRunIds | 1.00 | 5.055 ms | 4655.67 KB |
-| GeneratorRunStronglyTyped | 0.64 | 3.259 ms | 4421.54 KB |
-| GeneratorRunVogen | 104.90 | 530.102 ms | 120524.36 KB |
+| EmitNone | 1.00 | 1.060 ms | 680.74 KB |
+| EmitIds | 283.10 | 300.155 ms | 41032.53 KB |
+| EmitStronglyTyped | 219.06 | 232.255 ms | 30967.09 KB |
+| EmitVogen | 566.66 | 600.805 ms | 86834.72 KB |
+| GeneratorRunIds | 1.00 | 4.565 ms | 5656.9 KB |
+| GeneratorRunStronglyTyped | 0.47 | 2.136 ms | 4421.1 KB |
+| GeneratorRunVogen | 91.66 | 418.474 ms | 120569.66 KB |
 
 <!-- benchmarks:raw-comparison-build-cost:end -->
 
