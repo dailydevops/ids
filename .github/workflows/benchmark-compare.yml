@@ -1,0 +1,150 @@
+# Benchmarks two commits against each other on one hosted runner, on demand. Belongs to this repository only; it is not
+# part of the files that template-sync.yml distributes. It reads, builds and reports; it never pushes and needs no secret.
+#
+# mode "generator": both generators run in one process (IDS_BASELINE_GENERATOR), twice with the roles swapped, so the
+#   order in the process cancels out. The benchmark sources are those of head. For classes with a Generator column:
+#   GeneratorBenchmarks, ForeignGeneratorBenchmarks, BuildCostBenchmarks.
+# mode "runtime": the generated code is compiled into the benchmark assembly, so each side builds its own benchmarks and
+#   the processes alternate (base, head, base, head) on the same runner. A class that base does not have is measured
+#   on head only.
+#
+# filter is a JSON array; every entry is its own job, so split long runs by class. A comparison never spans two jobs.
+name: Compare benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base ref (branch, tag or commit)
+        required: true
+        default: main
+      head:
+        description: Head ref (branch, tag or commit)
+        required: true
+      mode:
+        description: What differs between the two
+        type: choice
+        options:
+          - generator
+          - runtime
+        default: generator
+      filter:
+        description: JSON array of BenchmarkDotNet filters, one job each
+        required: true
+        default: '["*.GeneratorBenchmarks.*", "*.ForeignGeneratorBenchmarks.*", "*.BuildCostBenchmarks.*"]'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: ${{ matrix.filter }}
+    runs-on: ubuntu-latest
+    # Four passes over one filter; the hosted runner stops a job after 360 minutes.
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        filter: ${{ fromJSON(inputs.filter) }}
+    steps:
+      - name: Checkout head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.head }}
+          path: head
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.base }}
+          path: base
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ vars.NE_DOTNET_TARGETFRAMEWORKS }}
+          global-json-file: ./head/global.json
+
+      - name: Run the benchmarks
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+          FILTER: ${{ matrix.filter }}
+        run: |
+          set -euo pipefail
+          project=benchmarks/NetEvolve.Ids.Benchmarks
+          results="$RUNNER_TEMP/results"
+
+          build() { (cd "$1" && dotnet build -c Release "$project" -f net11.0); }
+          bench() {
+            (cd "$1" && dotnet run -c Release --no-build --project "$project" -f net11.0 \
+              -- --filter "$FILTER" --exporters json --artifacts "$results/$2")
+          }
+
+          if [ "$MODE" = runtime ]; then
+            build base
+            build head
+            bench base 1-base
+            bench head 2-head
+            bench base 3-base
+            bench head 4-head
+          else
+            build head
+            generator=src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj
+            (cd base && dotnet build -c Release "$generator")
+            base_dll=$(cd base && dotnet msbuild "$generator" -p:Configuration=Release -getProperty:TargetPath)
+            candidate_dll="head/$project/bin/Release/net11.0/NetEvolve.Ids.dll"
+            mkdir -p "$RUNNER_TEMP/head-generator"
+            cp "$candidate_dll" "$RUNNER_TEMP/head-generator/"
+
+            IDS_BASELINE_GENERATOR="$base_dll" bench head 1-candidate-head-baseline-base
+            # Swapped: the base build takes the place of the referenced generator.
+            cp "$base_dll" "$candidate_dll"
+            IDS_BASELINE_GENERATOR="$RUNNER_TEMP/head-generator/NetEvolve.Ids.dll" bench head 2-candidate-base-baseline-head
+          fi
+
+      - name: Write the job summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          BASE_REF: ${{ inputs.base }}
+          HEAD_REF: ${{ inputs.head }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          {
+            printf 'Mode `%s`, base `%s` (%s), head `%s` (%s)\n' "$MODE" \
+              "$BASE_REF" "$(git -C base rev-parse --short HEAD)" "$HEAD_REF" "$(git -C head rev-parse --short HEAD)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          shopt -s nullglob
+          reports=("$RUNNER_TEMP"/results/*/results/*-report-github.md)
+          for report in "${reports[@]}"; do
+            run=${report#"$RUNNER_TEMP/results/"}
+            printf '\n### %s: %s\n\n' "${run%%/*}" "$(basename "$report" -report-github.md)" >> "$GITHUB_STEP_SUMMARY"
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ ${#reports[@]} -eq 0 ]; then
+            echo "::error::The filter produced no report."
+            exit 1
+          fi
+          # BenchmarkDotNet exits with 0 when a benchmark fails; its row only says NA.
+          if grep -q "Benchmarks with issues" "$RUNNER_TEMP"/results/*/*.log; then
+            echo "::error::A benchmark failed, see the logs in the artifact."
+            exit 1
+          fi
+
+      - name: Upload the reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: benchmark-comparison-${{ strategy.job-index }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/results/**/results
+            ${{ runner.temp }}/results/**/*.log
