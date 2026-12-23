@@ -7,9 +7,10 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using NetEvolve.Ids.Analyzers;
 using NetEvolve.Ids.Declarations;
 
-/// <summary>Removes a duplicate ID attribute (NEID0005) or a redundant integration attribute (NEID0008).</summary>
+/// <summary>Removes a duplicate ID attribute (NEID0005) a redundant integration attribute (NEID0008) or a second instance of a name (NEID0016).</summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(RemoveAttributeCodeFixProvider))]
 [Shared]
 internal sealed class RemoveAttributeCodeFixProvider : IdCodeFixProvider
@@ -19,6 +20,7 @@ internal sealed class RemoveAttributeCodeFixProvider : IdCodeFixProvider
         ImmutableArray.Create(
             DeclarationDiagnostics.DuplicateAttribute.Id,
             DeclarationDiagnostics.RedundantIntegrationAttribute.Id,
+            DeclarationDiagnostics.InvalidInstanceName.Id,
             HelperId
         );
 
@@ -29,7 +31,7 @@ internal sealed class RemoveAttributeCodeFixProvider : IdCodeFixProvider
             static async (context, document, diagnostics) =>
                 await RemoveAsync(
                         document,
-                        diagnostics.Where(d => RuleOf(d) == context.CodeActionEquivalenceKey),
+                        diagnostics.Where(d => RuleOf(d) == context.CodeActionEquivalenceKey && !IsReplaced(d)),
                         context.CancellationToken
                     )
                     .ConfigureAwait(false)
@@ -43,6 +45,12 @@ internal sealed class RemoveAttributeCodeFixProvider : IdCodeFixProvider
         if (
             rule == DeclarationDiagnostics.DuplicateAttribute.Id
             || rule == DeclarationDiagnostics.RedundantIntegrationAttribute.Id
+            // Only the hidden helper in the source marks a duplicate name; the generator diagnostic does not say why.
+            || (
+                diagnostic.Id == HelperId
+                && rule == DeclarationDiagnostics.InvalidInstanceName.Id
+                && !IsReplaced(diagnostic)
+            )
         )
         {
             context.RegisterCodeFix(
@@ -57,6 +65,10 @@ internal sealed class RemoveAttributeCodeFixProvider : IdCodeFixProvider
 
         return Task.CompletedTask;
     }
+
+    // IdInstanceCodeFixProvider changes these.
+    private static bool IsReplaced(Diagnostic diagnostic) =>
+        diagnostic.Properties.ContainsKey(DeclarationAnalyzer.ReplacementProperty);
 
     private static async Task<Document> RemoveAsync(
         Document document,

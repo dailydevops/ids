@@ -224,6 +224,38 @@ public partial struct CustomerId
   signature is ignored ([NEID0013](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0013.md)).
 - The IDE offers "Add Validate method" on the declaration of an ID.
 
+### Pre-set instances
+
+`[IdInstance("Name", value)]` declares a well-known value of an ID, as often as needed. It becomes a static property that
+creates the value, like `Empty`: no static field and no type initializer.
+
+```csharp
+using System;
+using NetEvolve.Ids;
+
+Console.WriteLine(CustomerId.Unspecified); // -1
+Console.WriteLine(TenantId.System); // 01234567-89ab-cdef-8123-456789abcdef
+
+[Id<int>]
+[IdInstance("Unspecified", -1)]
+[IdInstance("System", 1, Description = "The system itself.")]
+public partial struct CustomerId;
+
+[Id<Guid>]
+[IdInstance("System", "01234567-89ab-cdef-8123-456789abcdef")]
+public partial struct TenantId;
+```
+
+- The value is a constant. Integers use a literal or a constant of any integer type that fits, a `Guid` and a `Ulid` use
+  their text. The text is converted while compiling; nothing is parsed at run time.
+- The instance does not call `NormalizeInput`, so declare the value in its normalized form.
+- `Description` becomes the XML documentation of the property.
+- A value that does not fit the backing type is
+  [NEID0015](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0015.md), a name that cannot be used is
+  [NEID0016](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0016.md). The rest of the ID is still
+  generated.
+- The IDE turns `public static readonly CustomerId System = new(1);` inside the ID into the attribute.
+
 ### Generated code marking
 
 The generated part of the struct carries `[GeneratedCode("NetEvolve.Ids", "<version>")]` and `[ExcludeFromCodeCoverage]`
@@ -250,7 +282,8 @@ public partial struct PriceId;
 
 ### Analyzer rules
 
-Declaration mistakes are reported at compile time. NEID0001, NEID0002, NEID0004, NEID0005, NEID0006, NEID0008 and NEID0013 have
+Declaration mistakes are reported at compile time. NEID0001, NEID0002, NEID0004, NEID0005, NEID0006, NEID0008, NEID0013, NEID0015 and
+NEID0016 have
 a code fix for the IDE; `dotnet format analyzers` applies the ones of NEID0006, NEID0008 and NEID0013
 (`--severity warn` is enough):
 
@@ -268,6 +301,8 @@ a code fix for the IDE; `dotnet format analyzers` applies the ones of NEID0006, 
 - [NEID0012](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0012.md) - Type is not an ID of a referenced assembly
 - [NEID0013](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0013.md) - Hook method has the wrong signature
 - [NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md) - Own constructor bypasses the hook
+- [NEID0015](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0015.md) - Value of an instance does not fit the backing type
+- [NEID0016](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0016.md) - Name of an instance cannot be used
 
 ### Integrations
 

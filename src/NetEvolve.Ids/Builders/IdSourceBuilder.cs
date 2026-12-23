@@ -190,6 +190,7 @@ internal static class IdSourceBuilder
         );
         _ = Add("N:Empty", $"public static {name} Empty => default;");
         _ = Add("N:IsEmpty", $"public bool IsEmpty => {isEmpty};");
+        AddInstances(declaration, members);
         if (type == "global::System.Guid")
         {
             // Guid.CreateVersion7 exists from .NET 9; .NET 8 falls back to a random Guid.
@@ -464,6 +465,50 @@ internal static class IdSourceBuilder
             {
             """;
         return members;
+    }
+
+    // A property per valid [IdInstance]; it skips the hooks, so it uses the unchecked constructor where there is one.
+    private static void AddInstances(IdDeclaration declaration, List<string> members)
+    {
+        var name = declaration.Name;
+        foreach (var instance in declaration.Instances.AsImmutableArray())
+        {
+            if (instance.IsValid)
+            {
+                members.Add(
+                    $"{Summary(instance.Description)}public static {name} {IdDeclarationFactory.Escape(instance.Name)} => {UncheckedConstruction.Create(declaration, name, instance.Value!)};"
+                );
+            }
+        }
+    }
+
+    // The description as XML documentation: every kind of line break starts a new comment line, characters that XML
+    // cannot hold are dropped.
+    private static string Summary(string? description)
+    {
+        if (string.IsNullOrEmpty(description))
+        {
+            return string.Empty;
+        }
+
+        var text = new StringBuilder("/// <summary>\n/// ");
+        for (var i = 0; i < description!.Length; i++)
+        {
+            var c = description[i];
+            _ = c switch
+            {
+                '\r' when i + 1 < description.Length && description[i + 1] == '\n' => text,
+                '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' => text.Append("\n/// "),
+                '&' => text.Append("&amp;"),
+                '<' => text.Append("&lt;"),
+                '>' => text.Append("&gt;"),
+                _ when char.IsSurrogatePair(description, i) => text.Append(c).Append(description[++i]),
+                _ when char.IsSurrogate(c) || (c < ' ' && c != '\t') || c >= '\uFFFE' => text,
+                _ => text.Append(c),
+            };
+        }
+
+        return text.Append("\n/// </summary>\n").ToString();
     }
 
     // Only for an ID with a hook: the constructor that skips it, TryCreate, and what Validate needs.

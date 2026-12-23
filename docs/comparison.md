@@ -29,7 +29,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 | Custom backing types | ❌ | ✅ template | ✅ |
 | Validation | ✅ `Validate` method | 🟡 `string` rejects `null` | ✅ `Validate` method |
 | Normalization | ✅ `NormalizeInput` method | ❌ | ✅ |
-| Pre-set instances | ❌ | ❌ | ✅ |
+| Pre-set instances | ✅ `[IdInstance]` | ❌ | ✅ |
 | Custom code generation | ❌ | ✅ templates | 🟡 options only |
 | User-defined members | ✅ | ✅ | ✅ |
 | Replace a generated member with your own | ✅ skips declared members | 🟡 via custom template | 🟡 `ToString`, `GetHashCode`, some `Equals` |
@@ -77,7 +77,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 
 | Feature | NetEvolve.Ids | StronglyTypedId | Vogen |
 |---|---|---|---|
-| Analyzer rules | 14 | 4 | 35 |
+| Analyzer rules | 16 | 4 | 35 |
 | Code fixes | ✅ | ✅ | ✅ |
 | Consuming project | .NET 8+, C# 11+ | any target | any target, C# 6+ |
 | Minimum SDK | .NET SDK 8, full feature support with .NET 10 | .NET SDK 7 | not verified |

@@ -1,0 +1,310 @@
+namespace NetEvolve.Ids.Tests.Unit.Generator;
+
+using System.Globalization;
+using System.Reflection;
+using System.Xml.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+/// <summary><c>[IdInstance]</c> declares a pre-set value, generated as a static property that creates it.</summary>
+public class IdInstanceTests
+{
+    private const string Ulid = "ByteAether.Ulid.Ulid";
+
+    [Test]
+    [Arguments("string", "\"a\\\"b\\\\c\\nd\"", "a\"b\\c\nd")]
+    [Arguments("string", "\"\"", "")]
+    [Arguments("byte", "0", "0")]
+    [Arguments("byte", "255", "255")]
+    [Arguments("sbyte", "-128", "-128")]
+    [Arguments("sbyte", "127", "127")]
+    [Arguments("short", "-32768", "-32768")]
+    [Arguments("short", "32767", "32767")]
+    [Arguments("ushort", "65535", "65535")]
+    [Arguments("int", "int.MinValue", "-2147483648")]
+    [Arguments("int", "2147483647", "2147483647")]
+    [Arguments("uint", "4294967295", "4294967295")]
+    [Arguments("long", "long.MinValue", "-9223372036854775808")]
+    [Arguments("long", "9223372036854775807", "9223372036854775807")]
+    [Arguments("long", "(byte)1", "1")]
+    [Arguments("ulong", "18446744073709551615", "18446744073709551615")]
+    [Arguments("ulong", "9223372036854775808", "9223372036854775808")]
+    [Arguments("System.Guid", "\"00000000-0000-0000-0000-000000000000\"", "00000000-0000-0000-0000-000000000000")]
+    [Arguments("System.Guid", "\"FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF\"", "ffffffff-ffff-ffff-ffff-ffffffffffff")]
+    [Arguments("System.Guid", "\"{01234567-89AB-CDEF-8123-456789ABCDEF}\"", "01234567-89ab-cdef-8123-456789abcdef")]
+    [Arguments("System.Guid", "\"0123456789abcdef8123456789abcdef\"", "01234567-89ab-cdef-8123-456789abcdef")]
+    public async Task Instance_HasTheDeclaredValue(
+        string backing,
+        string value,
+        string expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var actual = Read(backing, value, cancellationToken);
+
+        _ = await Assert.That(actual).IsEqualTo(expected);
+    }
+
+    // The generator parses the text itself; the library is the reference.
+    [Test]
+    [Arguments("00000000000000000000000000")]
+    [Arguments("7ZZZZZZZZZZZZZZZZZZZZZZZZZ")]
+    [Arguments("01ARZ3NDEKTSV4RRFFQ69G5FAV")]
+    [Arguments("01bx5zzkbkactav9wevgemmvry")]
+    [Arguments("0123456789ABCDEFGHJKMNPQRS")]
+    [Arguments("0TVWXYZ0123456789ABCDEFGHJ")]
+    public async Task UlidInstance_IsTheValueOfTheLibrary(string text, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var actual = Read(Ulid, $"\"{text}\"", cancellationToken);
+
+        _ = await Assert
+            .That(actual)
+            .IsEqualTo(ByteAether.Ulid.Ulid.Parse(text, CultureInfo.InvariantCulture).ToString());
+    }
+
+    [Test]
+    public async Task Instances_KeywordNamesNestedIdAndConstants_Work(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            """
+            using NetEvolve.Ids;
+            namespace Shop
+            {
+                public partial class Outer
+                {
+                    [Id<int>]
+                    [IdInstance("class", 1)]
+                    [IdInstance("New", 2)]
+                    [IdInstance(value: OrderId.System, name: "record")]
+                    public partial struct OrderId
+                    {
+                        public const int System = 3;
+                    }
+                }
+            }
+            public static class Probe
+            {
+                public static int[] Run() => new[]
+                {
+                    Shop.Outer.OrderId.@class.Value,
+                    Shop.Outer.OrderId.New.Value,
+                    Shop.Outer.OrderId.record.Value,
+                };
+            }
+            """,
+            cancellationToken
+        );
+
+        var values = (int[])assembly.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)!;
+
+        _ = await Assert.That(values).IsEquivalentTo([1, 2, 3]);
+    }
+
+    [Test]
+    public async Task Instance_SkipsNormalizeInput(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            """
+            using System;
+            using NetEvolve.Ids;
+            [Id<string>]
+            [IdInstance("None", "raw")]
+            public partial struct Code
+            {
+                private static string NormalizeInput(string input) => throw new InvalidOperationException("called");
+            }
+            public static class Probe
+            {
+                public static string Run() => Code.None.Value;
+            }
+            """,
+            cancellationToken
+        );
+
+        var value = (string)assembly.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)!;
+
+        _ = await Assert.That(value).IsEqualTo("raw");
+    }
+
+    [Test]
+    [Arguments("int", "-1")]
+    [Arguments("long", "1")]
+    [Arguments("System.Guid", "\"01234567-89ab-cdef-8123-456789abcdef\"")]
+    [Arguments(Ulid, "\"01ARZ3NDEKTSV4RRFFQ69G5FAV\"")]
+    [Arguments("string", "\"system\"")]
+    public async Task ReadingAnInstance_AllocatesNothingAndKeepsTheSize(
+        string backing,
+        string value,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using System;
+            using System.Runtime.CompilerServices;
+            using NetEvolve.Ids;
+            [Id<{{backing}}>]
+            [IdInstance("System", {{value}})]
+            public partial struct OrderId { }
+            [Id<{{backing}}>]
+            public partial struct PlainId { }
+            public static class Probe
+            {
+                public static int[] Sizes() => new[] { Unsafe.SizeOf<OrderId>(), Unsafe.SizeOf<PlainId>() };
+
+                public static long Allocations()
+                {
+                    var id = OrderId.System;
+                    var equal = OrderId.System == id;
+                    var before = GC.GetAllocatedBytesForCurrentThread();
+                    for (var i = 0; i < 100; i++) { equal &= OrderId.System == id; }
+                    var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                    return equal ? allocated : -1;
+                }
+            }
+            """,
+            cancellationToken
+        );
+        var probe = assembly.GetType("Probe")!;
+
+        var sizes = (int[])probe.GetMethod("Sizes")!.Invoke(null, null)!;
+        var allocated = (long)probe.GetMethod("Allocations")!.Invoke(null, null)!;
+
+        _ = await Assert.That(sizes[0]).IsEqualTo(sizes[1]);
+        _ = await Assert.That(allocated).IsEqualTo(0L);
+    }
+
+    [Test]
+    public async Task Instance_HasNoFieldAndNoTypeInitializer(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            "using NetEvolve.Ids;\n[Id<System.Guid>]\n[IdInstance(\"A\", \"01234567-89ab-cdef-8123-456789abcdef\")]\npublic partial struct OrderId { }",
+            cancellationToken
+        );
+
+        var type = assembly.GetType("OrderId")!;
+
+        _ = await Assert.That(type.TypeInitializer).IsNull();
+        _ = await Assert
+            .That(type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+            .IsEmpty();
+        _ = await Assert.That(type.GetProperty("A", BindingFlags.Static | BindingFlags.Public)).IsNotNull();
+    }
+
+    [Test]
+    [Arguments("A & <b> \"c\"", "A & <b> \"c\"")]
+    [Arguments("first\nsecond\r\nthird\u2028fourth\u0085fifth", "first\nsecond\nthird\nfourth\nfifth")]
+    [Arguments("</summary>\u0001\uD800x", "</summary>x")]
+    public async Task Description_BecomesTheDocumentation(
+        string description,
+        string expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var options = new CSharpParseOptions(documentationMode: DocumentationMode.Diagnose);
+        var literal = SymbolDisplay.FormatLiteral(description, quote: true);
+        var source = $$"""
+            using NetEvolve.Ids;
+            /// <summary>x</summary>
+            [Id<int>]
+            [IdInstance("A", 1, Description = {{literal}})]
+            public partial struct OrderId { }
+            """;
+        var compilation = GeneratorHarness.CreateCompilation("Docs", source, cancellationToken: cancellationToken);
+        compilation = compilation
+            .RemoveAllSyntaxTrees()
+            .AddSyntaxTrees(TestSyntaxTree.ParseText(source, options, cancellationToken));
+
+        var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken, options);
+
+        var generated = driver
+            .GetRunResult()
+            .GeneratedTrees.Single(t => t.FilePath.EndsWith("OrderId.Id.g.cs", StringComparison.Ordinal));
+        var tree = CSharpSyntaxTree.ParseText(generated.ToString(), options, cancellationToken: cancellationToken);
+        _ = await Assert.That(tree.GetDiagnostics(cancellationToken)).IsEmpty();
+        var xml = updated
+            .GetTypeByMetadataName("OrderId")!
+            .GetMembers("A")
+            .Single()
+            .GetDocumentationCommentXml(cancellationToken: cancellationToken)!;
+        var summary = XElement.Parse(xml).Element("summary")!.Value.ReplaceLineEndings("\n");
+        _ = await Assert.That(string.Join("\n", summary.Trim().Split('\n').Select(l => l.Trim()))).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task Instances_CompileWithCSharp11(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var options = new CSharpParseOptions(LanguageVersion.CSharp11);
+        var source = $$"""
+            using NetEvolve.Ids;
+            [Id<System.Guid>]
+            [IdInstance("A", "01234567-89ab-cdef-8123-456789abcdef")]
+            public partial struct A { }
+            [Id<{{Ulid}}>]
+            [IdInstance("B", "01ARZ3NDEKTSV4RRFFQ69G5FAV")]
+            public partial struct B { }
+            [Id<string>]
+            [IdInstance("C", "c")]
+            public partial struct C
+            {
+                private static string NormalizeInput(string value) => value;
+            }
+            """;
+        var compilation = GeneratorHarness
+            .CreateCompilation("CSharp11", source, UlidReference(), cancellationToken)
+            .RemoveAllSyntaxTrees()
+            .AddSyntaxTrees(TestSyntaxTree.ParseText(source, options, cancellationToken));
+
+        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken, options);
+
+        _ = await Assert
+            .That(updated.GetDiagnostics(cancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error))
+            .IsEmpty();
+    }
+
+    private static string Read(string backing, string value, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using NetEvolve.Ids;
+            [Id<{{backing}}>]
+            [IdInstance("Instance", {{value}})]
+            public partial struct OrderId { }
+            public static class Probe
+            {
+                public static string Run() => OrderId.Instance.ToString();
+            }
+            """,
+            cancellationToken
+        );
+
+        return (string)assembly.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)!;
+    }
+
+    private static Assembly Load(string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Consumer" + Guid.NewGuid().ToString("N"),
+            source,
+            UlidReference(),
+            cancellationToken
+        );
+        var (updated, _) = GeneratorHarness.Run(compilation, cancellationToken);
+        return GeneratorHarness.Load(updated);
+    }
+
+    private static MetadataReference[] UlidReference() =>
+        [GeneratorHarness.CreateFileReference(typeof(ByteAether.Ulid.Ulid).Assembly.Location)];
+}
