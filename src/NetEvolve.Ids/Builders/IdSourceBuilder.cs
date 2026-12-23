@@ -146,10 +146,10 @@ internal static class IdSourceBuilder
         var validates = declaration.HasValidate && !declared.Contains(Key(".ctor", type));
         // Every value that is parsed goes through this; with Validate it has to fail with a FormatException.
         var parsed = validates ? "FromParsed" : $"new {name}";
-        // What TryParse does with the parsed value; built once, as most IDs need it several times.
+        // What TryParse does with the parsed value, in pieces that need no string of their own for an ID without Validate.
         var accept = validates
-            ? "return TryCreate(value, out result, out _);"
-            : $"result = new {name}(value);\n        return true;";
+            ? (Before: "return TryCreate(", Name: string.Empty, After: "value, out result, out _);")
+            : (Before: "result = new ", Name: name, After: "(value);\n        return true;");
 
         _ = Add("N:_value", $"private readonly {type} _value;");
         _ = Add(
@@ -409,7 +409,7 @@ internal static class IdSourceBuilder
                             && global::System.Guid.TryParse(chars.Slice(0, written), provider, out var value)
                         )
                         {
-                            {{accept}}
+                            {{accept.Before}}{{accept.Name}}{{accept.After}}
                         }
 
                         result = default;
@@ -566,7 +566,13 @@ internal static class IdSourceBuilder
     // Matches the signature keys of IdDeclarationFactory: "@self" stands for the declaring type.
     private static string Key(string name, params string[] parameters) => $"M:{name}({string.Join(",", parameters)})";
 
-    private static string TryParse(string name, string callee, string input, string argument, string accept) => $$"""
+    private static string TryParse(
+        string name,
+        string callee,
+        string input,
+        string argument,
+        (string Before, string Name, string After) accept
+    ) => $$"""
         public static bool TryParse(
             {{input}},
             IFormatProvider? provider,
@@ -575,7 +581,7 @@ internal static class IdSourceBuilder
         {
             if ({{callee}}({{argument}}, provider, out var value))
             {
-                {{accept}}
+                {{accept.Before}}{{accept.Name}}{{accept.After}}
             }
 
             result = default;
