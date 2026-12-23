@@ -787,6 +787,14 @@ An ID with a `NormalizeInput` method next to the same ID without one, whose gene
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*HookBenchmarks*"
 ```
 
+### InstanceBenchmarks
+
+Reading a pre-set instance of an `int` and a `Guid` ID next to `Empty` and to a static field that holds the same value. Each method compares the value it reads with a field of the benchmark.
+
+```shell
+dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*InstanceBenchmarks*"
+```
+
 ## Comparison with StronglyTypedId and Vogen
 
 The benchmark classes with the prefix `Comparison` measure NetEvolve.Ids side by side with [StronglyTypedId](https://github.com/andrewlock/StronglyTypedId) and [Vogen](https://github.com/SteveDunn/Vogen) against the raw value. The figures, the versions and the way every library is declared are in [comparison.md](comparison.md). One filter runs exactly these classes:
