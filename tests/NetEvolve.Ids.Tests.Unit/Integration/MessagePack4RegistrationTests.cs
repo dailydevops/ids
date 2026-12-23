@@ -23,8 +23,8 @@ public class MessagePack4RegistrationTests
         """;
 
     [Test]
-    [Arguments(LanguageVersion.CSharp13, "ref")]
-    [Arguments(LanguageVersion.CSharp12, "downlevel")]
+    [Arguments((LanguageVersion)1300, "ref")]
+    [Arguments(TestSyntaxTree.CSharp12, "downlevel")]
     public async Task Snapshot_ReachableIds(LanguageVersion language, string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -49,7 +49,7 @@ public class MessagePack4RegistrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var text = RegistrationText(Ids, LanguageVersion.CSharp13, cancellationToken);
+        var text = RegistrationText(Ids, (LanguageVersion)1300, cancellationToken);
 
         _ = await Assert
             .That(text)
@@ -64,7 +64,7 @@ public class MessagePack4RegistrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var text = RegistrationText(Ids, LanguageVersion.CSharp12, cancellationToken);
+        var text = RegistrationText(Ids, TestSyntaxTree.CSharp12, cancellationToken);
 
         _ = await Assert
             .That(text)
@@ -98,7 +98,7 @@ public class MessagePack4RegistrationTests
 
     [Test]
     [Arguments(LanguageVersion.Default)]
-    [Arguments(LanguageVersion.CSharp12)]
+    [Arguments(TestSyntaxTree.CSharp12)]
     public async Task RealMessagePack4_Factory_Compiles(LanguageVersion language, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -118,7 +118,7 @@ public class MessagePack4RegistrationTests
     // The foreign ID has no attribute, so the factory is the only way to register it. Its formatter is emitted next to it.
     [Test]
     [Arguments(LanguageVersion.Default)]
-    [Arguments(LanguageVersion.CSharp12)]
+    [Arguments(TestSyntaxTree.CSharp12)]
     public async Task RealMessagePack4_ForeignId_IsServedByTheFactoryAndCompiles(
         LanguageVersion language,
         CancellationToken cancellationToken
@@ -133,7 +133,7 @@ public class MessagePack4RegistrationTests
         var compilation = CSharpCompilation.Create(
             "Infra",
             [
-                CSharpSyntaxTree.ParseText(
+                TestSyntaxTree.ParseText(
                     "using NetEvolve.Ids;\n[assembly: IdSupportMessagePack<Domain.OrderId>]",
                     new CSharpParseOptions(language),
                     cancellationToken: cancellationToken

@@ -5,6 +5,7 @@ using System.Reflection;
 public class SizeAndAllocationTests
 {
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("byte", "1", "2")]
     [Arguments("sbyte", "1", "2")]
     [Arguments("short", "1", "2")]
@@ -36,6 +37,7 @@ public class SizeAndAllocationTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("byte", "1", "2")]
     [Arguments("sbyte", "1", "2")]
     [Arguments("short", "1", "2")]

@@ -8,8 +8,13 @@ public class GeneratorTests
     [Test]
     public async Task Generator_IsBuiltAgainstRoslynVariant_OfTargetFramework()
     {
-        // net10.0 runs the tests against the Roslyn 5.0 variant, net11.0 against the Roslyn 5.6 variant.
-        var expected = Environment.Version.Major == 10 ? "5.0" : "5.6";
+        // net10.0 runs the tests against the Roslyn 5.0 variant, net11.0 against the Roslyn 5.6 variant, unless the build
+        // names another one with the RoslynTestVariant property.
+        var requested = typeof(GeneratorTests)
+            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .SingleOrDefault(attribute => attribute.Key == "RoslynTestVariant")
+            ?.Value;
+        var expected = requested?.Replace('_', '.') ?? (Environment.Version.Major == 10 ? "5.0" : "5.6");
         var reference = Assembly
             .Load("NetEvolve.Ids")
             .GetReferencedAssemblies()

@@ -23,7 +23,7 @@ public class ForeignIdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+            TestSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
         );
 
         var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
@@ -65,7 +65,7 @@ public class ForeignIdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.First(),
-            CSharpSyntaxTree.ParseText("// shifts every span below\n" + Request, cancellationToken: cancellationToken)
+            TestSyntaxTree.ParseText("// shifts every span below\n" + Request, cancellationToken: cancellationToken)
         );
 
         var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
@@ -126,7 +126,7 @@ public class ForeignIdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "[NetEvolve.Ids.Id<int>] public partial struct LocalId;",
                 cancellationToken: cancellationToken
             )
@@ -149,7 +149,7 @@ public class ForeignIdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.First(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 Request + "\n[assembly: IdSupportSystemTextJson<Domain.OrderId>]",
                 cancellationToken: cancellationToken
             )
@@ -215,7 +215,7 @@ public class ForeignIdPipelineTests
                 [.. GeneratorHarness.EfCoreReferences(), MetadataReference.CreateFromImage(domain)],
                 cancellationToken
             )
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+            .AddSyntaxTrees(TestSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
         return (GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken), compilation);
     }
 }

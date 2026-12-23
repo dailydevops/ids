@@ -99,6 +99,7 @@ public class TypeConverterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("int", "42", "42")]
     [Arguments("long", "42L", "42")]
     [Arguments(
@@ -139,6 +140,7 @@ public class TypeConverterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     public async Task Converter_UsesTheGivenCulture(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

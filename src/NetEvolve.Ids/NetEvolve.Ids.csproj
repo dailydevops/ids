@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <!-- Pure packing project: no source of its own, it only orchestrates and packs the Roslyn-version
-         builds below (NetEvolve.Ids.Roslyn5_0/5_6.csproj). -->
+         builds below (NetEvolve.Ids.Roslyn*.csproj siblings). -->
     <TargetFramework>netstandard2.0</TargetFramework>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
@@ -30,6 +30,11 @@
   <ItemGroup Label="Roslyn-version builds packed into this package">
     <!-- ReferenceOutputAssembly=false: this project has no code of its own, it only needs each of these
          to build, so that their output exists for _PackGenerator below. -->
+    <ProjectReference Include="NetEvolve.Ids.Roslyn4_4.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="NetEvolve.Ids.Roslyn4_6.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="NetEvolve.Ids.Roslyn4_8.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="NetEvolve.Ids.Roslyn4_11.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="NetEvolve.Ids.Roslyn4_12.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="NetEvolve.Ids.Roslyn5_0.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="NetEvolve.Ids.Roslyn5_6.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
@@ -38,6 +43,11 @@
        treat it as mutually exclusive with the versioned folders, so an SDK would load both at once. -->
   <Target Name="_PackGenerator">
     <ItemGroup>
+      <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn4_4\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn4.4/cs/%(Filename)%(Extension)" />
+      <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn4_6\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn4.6/cs/%(Filename)%(Extension)" />
+      <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn4_8\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn4.8/cs/%(Filename)%(Extension)" />
+      <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn4_11\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn4.11/cs/%(Filename)%(Extension)" />
+      <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn4_12\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn4.12/cs/%(Filename)%(Extension)" />
       <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn5_0\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn5.0/cs/%(Filename)%(Extension)" />
       <TfmSpecificPackageFile Include="bin\NetEvolve.Ids.Roslyn5_6\$(Configuration)\netstandard2.0\$(AssemblyName).dll" PackagePath="analyzers/dotnet/roslyn5.6/cs/%(Filename)%(Extension)" />
     </ItemGroup>

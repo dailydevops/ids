@@ -1,7 +1,6 @@
 <Project>
   <PropertyGroup>
-    <!-- Oldest supported Roslyn API version: 5.0 ships with the first .NET 10 SDK, the oldest SDK that
-         builds a consumer. -->
+    <!-- Roslyn 5.0 ships with the first .NET 10 SDK. -->
     <RoslynApiVersion>5.0.0</RoslynApiVersion>
   </PropertyGroup>
 

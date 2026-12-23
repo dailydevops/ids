@@ -24,7 +24,8 @@ internal sealed class DefaultIdAnalyzer : DiagnosticAnalyzer
     );
 
     /// <inheritdoc />
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [DefaultId];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
+        ImmutableArray.Create(DefaultId);
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)

@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis;
 public class DefaultIdAnalyzerTests
 {
     private const string Id = "NEID0006";
-    private const string Header = "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;\n";
+    private const string Header = "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId { }\n";
 
     [Test]
     [Arguments("class C { OrderId F() => default(OrderId); }", "default(OrderId)")]
@@ -81,7 +81,7 @@ public class DefaultIdAnalyzerTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(expectedLocationText);
-        var source = "using NetEvolve.Ids;\n[Id<string>] partial struct OrderId;\n" + code;
+        var source = "using NetEvolve.Ids;\n[Id<string>] partial struct OrderId { }\n" + code;
 
         var diagnostics = await AnalyzerHarness.RunAsync(source, cancellationToken);
 
@@ -99,7 +99,7 @@ public class DefaultIdAnalyzerTests
         cancellationToken.ThrowIfCancellationRequested();
 
         var diagnostics = await AnalyzerHarness.RunAsync(
-            "using NetEvolve.Ids;\n[Id<string>] partial struct OrderId;\n" + code,
+            "using NetEvolve.Ids;\n[Id<string>] partial struct OrderId { }\n" + code,
             cancellationToken
         );
 

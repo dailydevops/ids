@@ -43,7 +43,7 @@ public partial class ReadmeForeignIdTests
         cancellationToken.ThrowIfCancellationRequested();
         var compilation = CSharpCompilation.Create(
             "MyShop",
-            [CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
+            [TestSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
             [
                 .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
                     .Split(Path.PathSeparator)

@@ -28,7 +28,8 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
     );
 
     /// <inheritdoc />
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [IdCreatedInQuery];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
+        ImmutableArray.Create(IdCreatedInQuery);
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)

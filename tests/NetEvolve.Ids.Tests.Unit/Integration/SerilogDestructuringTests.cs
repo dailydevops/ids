@@ -190,7 +190,7 @@ public class SerilogDestructuringTests
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;\nclass Unrelated { int Changed; }",
                 cancellationToken: cancellationToken
             )

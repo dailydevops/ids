@@ -7,6 +7,7 @@ using NetEvolve.Ids.Tests.Unit.Generator;
 public class EfCoreQueryOverheadTests
 {
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("int", "50")]
     [Arguments("long", "50")]
     [Arguments("System.Guid", "new System.Guid(50, 0, 0, new byte[] { 0, 0, 0, 0, 0, 0, 0, 1 })")]
@@ -26,6 +27,7 @@ public class EfCoreQueryOverheadTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("int", "50")]
     [Arguments("long", "50")]
     [Arguments("System.Guid", "new System.Guid(50, 0, 0, new byte[] { 0, 0, 0, 0, 0, 0, 0, 1 })")]

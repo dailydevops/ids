@@ -11,7 +11,7 @@ public class EfCoreQueryIdCreationAnalyzerTests
         using System.Linq;
         using Microsoft.EntityFrameworkCore;
         using NetEvolve.Ids;
-        [Id<int>] partial struct OrderId;
+        [Id<int>] partial struct OrderId { }
         class Order { public OrderId Id { get; set; } }
         class Ctx : DbContext { public DbSet<Order> Orders => Set<Order>(); }
 
@@ -79,7 +79,7 @@ public class EfCoreQueryIdCreationAnalyzerTests
         const string source = """
             using System.Linq;
             using NetEvolve.Ids;
-            [Id<int>] partial struct OrderId;
+            [Id<int>] partial struct OrderId { }
             class Order { public OrderId Id { get; set; } }
             class Q { void F(int v) { var r = new[] { new Order() }.AsQueryable().Where(o => o.Id == new OrderId(v)); } }
             """;
@@ -101,7 +101,7 @@ public class EfCoreQueryIdCreationAnalyzerTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         var source =
-            Header.Replace("[Id<int>] partial struct OrderId;", string.Empty, StringComparison.Ordinal)
+            Header.Replace("[Id<int>] partial struct OrderId { }", string.Empty, StringComparison.Ordinal)
             + $"class Q {{ void F(Ctx c, int v) {{ var r = {query}; }} }}";
 
         var diagnostics = await AnalyzerHarness.RunAsync(

@@ -70,6 +70,7 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("int", "42")]
     [Arguments("long", "42L")]
     [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
@@ -95,6 +96,7 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("int", "42")]
     [Arguments("long", "42L")]
     [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
@@ -109,6 +111,7 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("int", "42", 0L)]
     [Arguments("long", "42L", 0L)]
     [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")", 0L)]
@@ -134,6 +137,7 @@ public class SystemTextJsonConverterTests
 
     // .NET caches the strings of 0..299 only, so the values reach beyond that range (wrapped into the backing type).
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("byte")]
     [Arguments("sbyte")]
     [Arguments("short")]
@@ -217,6 +221,7 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("byte")]
     [Arguments("sbyte")]
     [Arguments("short")]
@@ -343,6 +348,7 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("byte")]
     [Arguments("sbyte")]
     [Arguments("short")]
@@ -468,6 +474,7 @@ public class SystemTextJsonConverterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments("int", "42")]
     [Arguments("System.Guid", "new System.Guid(\"7f9619ff-8b86-d011-b42d-00c04fc964ff\")")]
     [Arguments("string", "\"abc\"")]

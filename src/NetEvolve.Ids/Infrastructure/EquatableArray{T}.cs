@@ -13,7 +13,7 @@ internal readonly struct EquatableArray<T> : IEquatable<EquatableArray<T>>
 
     public EquatableArray(ImmutableArray<T> array) => _array = array;
 
-    public ImmutableArray<T> AsImmutableArray() => _array.IsDefault ? [] : _array;
+    public ImmutableArray<T> AsImmutableArray() => _array.IsDefault ? ImmutableArray<T>.Empty : _array;
 
     public bool Equals(EquatableArray<T> other)
     {

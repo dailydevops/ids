@@ -84,7 +84,7 @@ internal static class GeneratorHarness
     ) =>
         CSharpCompilation.Create(
             assemblyName,
-            [CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
+            [TestSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
             [.. _references, .. additionalReferences ?? []],
             CreateOptions(OutputKind.DynamicallyLinkedLibrary)
         );

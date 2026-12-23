@@ -17,22 +17,27 @@ public class MessagePack4FormatterTests
     private const string Section = "[MessagePackFormatter(";
 
     [Test]
+    [SkipOnRoslyn44("the snapshot is the output for a C# 13 consumer (allows ref struct)")]
     public Task Snapshot_Int(CancellationToken cancellationToken) =>
         Snapshot("namespace Shop { [Id<int>] public partial struct OrderId; }", cancellationToken);
 
     [Test]
+    [SkipOnRoslyn44("the snapshot is the output for a C# 13 consumer (allows ref struct)")]
     public Task Snapshot_String(CancellationToken cancellationToken) =>
         Snapshot("namespace Shop { [Id<string>] public partial struct OrderId; }", cancellationToken);
 
     [Test]
+    [SkipOnRoslyn44("the snapshot is the output for a C# 13 consumer (allows ref struct)")]
     public Task Snapshot_Guid(CancellationToken cancellationToken) =>
         Snapshot("namespace Shop { [Id<System.Guid>] internal partial struct OrderId; }", cancellationToken);
 
     [Test]
+    [SkipOnRoslyn44("the snapshot is the output for a C# 13 consumer (allows ref struct)")]
     public Task Snapshot_Ulid(CancellationToken cancellationToken) =>
         Snapshot("namespace Shop { [Id<ByteAether.Ulid.Ulid>] public partial struct OrderId; }", cancellationToken);
 
     [Test]
+    [SkipOnRoslyn44("the snapshot is the output for a C# 13 consumer (allows ref struct)")]
     public Task Snapshot_Nested(CancellationToken cancellationToken) =>
         Snapshot(
             "namespace Shop { public partial class Outer { [Id<long>] internal partial struct OrderId; } }",
@@ -80,13 +85,14 @@ public class MessagePack4FormatterTests
     }
 
     [Test]
+    [SkipOnRoslyn44("allows ref struct needs C# 13")]
     public async Task Formatter_LanguageVersionWithAllowsRefStruct_ConstrainsTheBuffersLikeTheLibrary(
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var text = FormatterText("[Id<int>] partial struct OrderId;", LanguageVersion.CSharp13, cancellationToken);
+        var text = FormatterText("[Id<int>] partial struct OrderId;", (LanguageVersion)1300, cancellationToken);
 
         _ = await Assert.That(text).Contains("where TWriteBuffer : struct, IWriteBuffer, allows ref struct");
         _ = await Assert.That(text).Contains("where TReadBuffer : struct, IReadBuffer, allows ref struct");
@@ -100,7 +106,7 @@ public class MessagePack4FormatterTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var text = FormatterText("[Id<int>] partial struct OrderId;", LanguageVersion.CSharp12, cancellationToken);
+        var text = FormatterText("[Id<int>] partial struct OrderId;", TestSyntaxTree.CSharp12, cancellationToken);
 
         _ = await Assert.That(text).Contains("where TWriteBuffer : struct, IWriteBuffer\n");
         _ = await Assert.That(text).Contains("where TReadBuffer : struct, IReadBuffer\n");
@@ -192,7 +198,7 @@ public class MessagePack4FormatterTests
     }
 
     private static LanguageVersion Version(string name) =>
-        name == "LanguageVersion.CSharp12" ? LanguageVersion.CSharp12 : LanguageVersion.Default;
+        name == "LanguageVersion.CSharp12" ? TestSyntaxTree.CSharp12 : LanguageVersion.Default;
 
     private static List<Diagnostic> Errors(Compilation compilation) =>
         [.. compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)];
@@ -234,7 +240,7 @@ public class MessagePack4FormatterTests
         var compilation = CSharpCompilation.Create(
             "Consumer",
             [
-                CSharpSyntaxTree.ParseText(
+                TestSyntaxTree.ParseText(
                     "using NetEvolve.Ids;\n" + source,
                     new CSharpParseOptions(language),
                     cancellationToken: cancellationToken

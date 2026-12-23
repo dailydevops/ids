@@ -208,11 +208,11 @@ public class IntegrationDetectionTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         var compilation = Create("", [Reference(EntityFrameworkReference)], cancellationToken)
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+            .AddSyntaxTrees(TestSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+            TestSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
         );
 
         var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();

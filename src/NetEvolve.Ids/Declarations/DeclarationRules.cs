@@ -26,15 +26,15 @@ internal static class DeclarationRules
 
     /// <summary>Every descriptor <see cref="Check"/> can report.</summary>
     internal static ImmutableArray<DiagnosticDescriptor> Descriptors { get; } =
-    [
-        DeclarationDiagnostics.NotPartial,
-        DeclarationDiagnostics.NotPlainStruct,
-        DeclarationDiagnostics.GenericType,
-        DeclarationDiagnostics.ContainingTypeNotPartial,
-        DeclarationDiagnostics.DuplicateAttribute,
-        DeclarationDiagnostics.NotPublicOrInternal,
-        DeclarationDiagnostics.UnsupportedBackingType,
-    ];
+        ImmutableArray.Create(
+            DeclarationDiagnostics.NotPartial,
+            DeclarationDiagnostics.NotPlainStruct,
+            DeclarationDiagnostics.GenericType,
+            DeclarationDiagnostics.ContainingTypeNotPartial,
+            DeclarationDiagnostics.DuplicateAttribute,
+            DeclarationDiagnostics.NotPublicOrInternal,
+            DeclarationDiagnostics.UnsupportedBackingType
+        );
 
     /// <summary>Whether the declaration breaks no rule, so source is generated for it.</summary>
     internal static bool IsValid(IdDeclaration declaration) => Check(declaration).IsEmpty;
@@ -100,7 +100,7 @@ internal static class DeclarationRules
             Add(DeclarationDiagnostics.DuplicateAttribute, Site.Duplicate, index, declaration.Name);
         }
 
-        return violations is null ? [] : [.. violations];
+        return violations is null ? ImmutableArray<Violation>.Empty : violations.ToImmutableArray();
     }
 
     /// <summary>The narrowest accessibility along the declaration and its containing types.</summary>

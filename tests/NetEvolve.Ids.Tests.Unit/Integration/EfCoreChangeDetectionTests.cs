@@ -8,6 +8,7 @@ public class EfCoreChangeDetectionTests
     // EF Core reads every property of a value type as a boxed object during DetectChanges, with or without a converter.
     // An ID is a struct, so it costs what a raw int costs, 48 bytes per entity more than a string property. That is accepted.
     [Test]
+    [SkipOnRoslyn44("the consumer code of the test uses C# 12 collection expressions")]
     [Arguments(1)]
     [Arguments(3)]
     public async Task DetectChanges_Id_AllocatesAsMuchAsTheRawValueType(int index, CancellationToken cancellationToken)

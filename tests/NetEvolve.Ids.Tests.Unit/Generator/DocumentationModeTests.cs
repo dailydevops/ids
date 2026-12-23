@@ -20,7 +20,7 @@ public class DocumentationModeTests
         var compilation = CSharpCompilation.Create(
             "Consumer",
             [
-                CSharpSyntaxTree.ParseText(
+                TestSyntaxTree.ParseText(
                     $"using NetEvolve.Ids;\n/// <summary>Order.</summary>\n[Id<{backing}>] public partial struct OrderId {{ }}",
                     options,
                     cancellationToken: cancellationToken

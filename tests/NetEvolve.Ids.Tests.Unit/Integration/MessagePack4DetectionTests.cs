@@ -10,6 +10,7 @@ using NetEvolve.Ids.Tests.Unit.Generator;
 public class MessagePack4DetectionTests
 {
     [Test]
+    [SkipOnRoslyn44("allows ref struct needs C# 13")]
     public async Task Detection_MessagePack4_EnablesTheIntegration(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -26,7 +27,7 @@ public class MessagePack4DetectionTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var settings = Detect(MessagePackReferences.V4, LanguageVersion.CSharp12, cancellationToken);
+        var settings = Detect(MessagePackReferences.V4, TestSyntaxTree.CSharp12, cancellationToken);
 
         _ = await Assert.That(settings.MessagePackShape).IsEqualTo(MessagePackShape.V4);
     }
@@ -57,13 +58,14 @@ public class MessagePack4DetectionTests
     }
 
     [Test]
+    [SkipOnRoslyn44("allows ref struct needs C# 13")]
     public async Task Detection_RealMessagePack4_IsDetected(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         var compilation = CSharpCompilation.Create(
             "Consumer",
-            [CSharpSyntaxTree.ParseText("", cancellationToken: cancellationToken)],
+            [TestSyntaxTree.ParseText("", cancellationToken: cancellationToken)],
             [
                 .. GeneratorHarness.CreateCompilation("probe", "", cancellationToken: cancellationToken).References,
                 .. MessagePackReferences.RealV4(),
@@ -83,7 +85,7 @@ public class MessagePack4DetectionTests
 
         var compilation = CSharpCompilation.Create(
             "Consumer",
-            [CSharpSyntaxTree.ParseText("", cancellationToken: cancellationToken)],
+            [TestSyntaxTree.ParseText("", cancellationToken: cancellationToken)],
             [
                 .. GeneratorHarness.CreateCompilation("probe", "", cancellationToken: cancellationToken).References,
                 .. MessagePackReferences.RealV3(),
@@ -105,7 +107,7 @@ public class MessagePack4DetectionTests
         cancellationToken.ThrowIfCancellationRequested();
         var compilation = CSharpCompilation.Create(
             "Consumer",
-            [CSharpSyntaxTree.ParseText("", new CSharpParseOptions(language), cancellationToken: cancellationToken)],
+            [TestSyntaxTree.ParseText("", new CSharpParseOptions(language), cancellationToken: cancellationToken)],
             [
                 .. GeneratorHarness.CreateCompilation("probe", "", cancellationToken: cancellationToken).References,
                 GeneratorHarness.CreateReference(reference, cancellationToken),

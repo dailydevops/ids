@@ -48,13 +48,13 @@ public class ReferenceAssemblyCompileTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         var options = new CSharpParseOptions(
-            LanguageVersion.CSharp12,
+            TestSyntaxTree.CSharp12,
             preprocessorSymbols: framework == "Net9" ? [.. _net8Symbols, "NET9_0", "NET9_0_OR_GREATER"] : _net8Symbols
         );
         var compilation = CSharpCompilation.Create(
             "Consumer",
             [
-                CSharpSyntaxTree.ParseText(
+                TestSyntaxTree.ParseText(
                     $"using NetEvolve.Ids;\n[Id<{backing}>] public partial struct OrderId {{ }}",
                     options,
                     cancellationToken: cancellationToken

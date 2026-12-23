@@ -72,3 +72,59 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
           path: "**/TestResults/**/*.trx"
+
+  roslyn-variant-tests:
+    # The shared workflow runs the unit tests against the Roslyn 5 builds of the generator; this runs them against
+    # the oldest and the newest Roslyn 4 build.
+    name: Unit tests (Roslyn ${{ matrix.roslyn }})
+    if: github.run_id != 1
+    strategy:
+      fail-fast: false
+      matrix:
+        roslyn: ["4_4", "4_12"]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ vars.NE_DOTNET_TARGETFRAMEWORKS }}
+          global-json-file: ./global.json
+
+      - name: Test against the Roslyn ${{ matrix.roslyn }} build
+        run: >
+          dotnet test --project tests/NetEvolve.Ids.Tests.Unit -f net10.0 -c Release
+          -p:RoslynTestVariant=${{ matrix.roslyn }}
+
+  package-check:
+    name: Package check (.NET SDK 8 and 9)
+    if: github.run_id != 1
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            ${{ vars.NE_DOTNET_TARGETFRAMEWORKS }}
+          global-json-file: ./global.json
+
+      - name: Pack
+        run: dotnet pack src/NetEvolve.Ids/NetEvolve.Ids.csproj -c Release -o "$RUNNER_TEMP/package"
+
+      - name: Install the package with SDK 8 and SDK 9, build and run
+        run: tests/PackageCheck/check.sh "$RUNNER_TEMP/package"

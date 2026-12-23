@@ -171,7 +171,7 @@ public class IdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+            TestSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
         );
 
         var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
@@ -209,7 +209,7 @@ public class IdPipelineTests
             + "\n[Id<int>] partial struct OrderId;";
         var compilation = GeneratorHarness
             .CreateCompilation("Synthetic", source, cancellationToken: cancellationToken)
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+            .AddSyntaxTrees(TestSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var model =
             driver
@@ -224,7 +224,7 @@ public class IdPipelineTests
 
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+            TestSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
         );
         var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
         var reasons = result
@@ -246,7 +246,7 @@ public class IdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.First(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "using NetEvolve.Ids;\n// shifts every span below\n[Id<int>] partial struct OrderId;",
                 cancellationToken: cancellationToken
             )
@@ -278,7 +278,7 @@ public class IdPipelineTests
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.First(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "using NetEvolve.Ids;\n// shifts every span below\n[Id<int>] partial struct OrderId;",
                 cancellationToken: cancellationToken
             )
@@ -323,7 +323,7 @@ public class IdPipelineTests
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.First(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "using NetEvolve.Ids;\n// shifts every span below\n" + declaration,
                 cancellationToken: cancellationToken
             )
@@ -346,7 +346,7 @@ public class IdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.First(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "using NetEvolve.Ids;\n[Id<long>] partial struct OrderId;",
                 cancellationToken: cancellationToken
             )
@@ -407,11 +407,11 @@ public class IdPipelineTests
                 "using NetEvolve.Ids;\n[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;",
                 cancellationToken: cancellationToken
             )
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+            .AddSyntaxTrees(TestSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+            TestSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
         );
 
         var result = driver.RunGenerators(edited, cancellationToken).GetRunResult().Results.Single();
@@ -456,11 +456,11 @@ public class IdPipelineTests
                 [.. GeneratorHarness.EfCoreReferences(), MetadataReference.CreateFromImage(domain)],
                 cancellationToken
             )
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText(Requests, cancellationToken: cancellationToken));
+            .AddSyntaxTrees(TestSyntaxTree.ParseText(Requests, cancellationToken: cancellationToken));
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("// shifts every span below\n" + Requests, cancellationToken: cancellationToken)
+            TestSyntaxTree.ParseText("// shifts every span below\n" + Requests, cancellationToken: cancellationToken)
         );
 
         var first = RequestDiagnostics(driver.GetRunResult());
@@ -520,7 +520,7 @@ public class IdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "[assembly: NetEvolve.Ids.IdSupportTypeConverter]\nclass Unrelated { }",
                 cancellationToken: cancellationToken
             )
@@ -546,7 +546,7 @@ public class IdPipelineTests
         var (driver, compilation) = Start(cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.First(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "using NetEvolve.Ids;\n// shifts every span below\n[Id<int>] partial struct OrderId;",
                 cancellationToken: cancellationToken
             )
@@ -570,11 +570,11 @@ public class IdPipelineTests
                 [GeneratorHarness.CreateFileReference(typeof(System.Text.Json.JsonSerializer).Assembly.Location)],
                 cancellationToken
             )
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+            .AddSyntaxTrees(TestSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText(
+            TestSyntaxTree.ParseText(
                 "[assembly: NetEvolve.Ids.IdAutoGeneration(false)]\nclass Unrelated { }",
                 cancellationToken: cancellationToken
             )
@@ -625,7 +625,7 @@ public class IdPipelineTests
                 "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
                 cancellationToken: cancellationToken
             )
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+            .AddSyntaxTrees(TestSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         return (driver, compilation);
     }
