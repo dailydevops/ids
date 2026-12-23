@@ -49,10 +49,7 @@ public class TypeLookupBenchmarks
 
         var generator = (IIncrementalGenerator)
             Activator.CreateInstance(
-                Assembly
-                    .Load("NetEvolve.Ids")
-                    .GetTypes()
-                    .Single(type => typeof(IIncrementalGenerator).IsAssignableFrom(type)),
+                Assembly.Load("NetEvolve.Ids").GetType(GeneratorLoader.TypeName, throwOnError: true)!,
                 nonPublic: true
             )!;
         _ = CSharpGeneratorDriver

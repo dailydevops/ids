@@ -9,6 +9,64 @@ public class DeclarationAnalyzerTests
 {
     private const string Using = "using NetEvolve.Ids;\n";
 
+    // The rules stay generator diagnostics: the compiler drops all analyzer diagnostics of a command line build with a
+    // declaration error, which an invalid ID easily causes. The analyzer only adds a hidden diagnostic for the fix.
+    [Test]
+    [Arguments("NEID0001", "[Id<int>] struct OrderId { }")]
+    [Arguments("NEID0002", "[Id<int>] partial class OrderId { }")]
+    [Arguments("NEID0002", "[Id<int>] partial record struct OrderId { }")]
+    [Arguments("NEID0004", "class Outer { [Id<int>] internal partial struct OrderId { } }")]
+    [Arguments("NEID0005", "[Id<int>] [Id<long>] partial struct OrderId { }")]
+    public async Task FixableRule_AddsOneHiddenDiagnosticAtTheSameLocation(
+        string id,
+        string declaration,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (generator, analyzer) = await Run([Using + declaration], cancellationToken);
+
+        _ = await Assert.That(generator.Select(d => d.Id)).IsEquivalentTo([id]);
+        var helper = analyzer.Single();
+        _ = await Assert.That(helper.Id).IsEqualTo("NEIDFIX");
+        _ = await Assert.That(helper.Severity).IsEqualTo(DiagnosticSeverity.Hidden);
+        _ = await Assert.That(helper.Descriptor.CustomTags).Contains(WellKnownDiagnosticTags.NotConfigurable);
+        _ = await Assert.That(helper.Properties["Rule"]).IsEqualTo(id);
+        _ = await Assert.That(helper.Location.IsInSource).IsTrue();
+        _ = await Assert.That(helper.Location.SourceSpan).IsEqualTo(generator[0].Location.SourceSpan);
+    }
+
+    [Test]
+    [Arguments("[Id<int>] partial struct OrderId<T> { }")]
+    [Arguments("partial class Outer { [Id<int>] private partial struct OrderId { } }")]
+    [Arguments("[Id<decimal>] partial struct OrderId { }")]
+    [Arguments("[Id<int>] partial struct OrderId { }")]
+    public async Task RuleWithoutFix_OrValidId_AddsNothing(string declaration, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (_, analyzer) = await Run([Using + declaration], cancellationToken);
+
+        _ = await Assert.That(analyzer).IsEmpty();
+    }
+
+    [Test]
+    public async Task FixableRule_TypeSplitOverFiles_IsAddedOnce(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (generator, analyzer) = await Run(
+            ["partial class OrderId { }", Using + "class Other { }\n[Id<int>] partial class OrderId { }"],
+            cancellationToken
+        );
+
+        _ = await Assert.That(analyzer.Select(d => d.Id)).IsEquivalentTo(["NEIDFIX"]);
+        _ = await Assert
+            .That(analyzer[0].Location.GetLineSpan().StartLinePosition.Line)
+            .IsEqualTo(generator.Single().Location.GetLineSpan().StartLinePosition.Line);
+    }
+
     [Test]
     public async Task RedundantIntegration_OfTypeAndAssembly_IsReportedByTheAnalyzerOnly(
         CancellationToken cancellationToken

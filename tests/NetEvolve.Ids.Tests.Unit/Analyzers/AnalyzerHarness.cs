@@ -58,7 +58,12 @@ internal static class AnalyzerHarness
             : await compilation
                 // The shared compilation escalates warnings to errors; the analyzer severity must stay visible.
                 .WithOptions(compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default))
+#if ROSLYN4_4
+                .WithAnalyzers(analyzers, options: null, cancellationToken)
+#else
+                // Obsolete with a token in newer versions.
                 .WithAnalyzers(analyzers)
+#endif
                 .GetAnalyzerDiagnosticsAsync(cancellationToken);
     }
 }

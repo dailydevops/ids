@@ -8,13 +8,35 @@ using Microsoft.CodeAnalysis.Diagnostics;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Integration;
 
-/// <summary>Reports <c>[IdSupport…]</c> attributes that are redundant (NEID0008).</summary>
+/// <summary>
+/// Reports redundant integration attributes and marks the declarations a code fix exists for.
+/// </summary>
+/// <remarks>
+/// The declaration rules themselves stay generator diagnostics: a command line build drops every analyzer diagnostic
+/// when the compilation has a declaration error, and an invalid ID easily causes one (CS0315 for a missing interface,
+/// CS0592, CS0579). Because a code fix needs a diagnostic inside the source, <see cref="CodeFixAvailable"/> marks the
+/// place; it is hidden, so it is not a second message.
+/// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
 {
+    /// <summary>The property of <see cref="CodeFixAvailable"/> that names the broken rule.</summary>
+    internal const string RuleProperty = "Rule";
+
+    internal static readonly DiagnosticDescriptor CodeFixAvailable = new(
+        "NEIDFIX",
+        "A code fix is available for this ID declaration",
+        "A code fix is available for {0}",
+        "Usage",
+        DiagnosticSeverity.Hidden,
+        isEnabledByDefault: true,
+        // A bulk severity setting of the consumer must not turn it into a second message.
+        customTags: WellKnownDiagnosticTags.NotConfigurable
+    );
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        ImmutableArray.Create(DeclarationDiagnostics.RedundantIntegrationAttribute);
+        ImmutableArray.Create(DeclarationDiagnostics.RedundantIntegrationAttribute, CodeFixAvailable);
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -71,8 +93,30 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
         }
 
         var declaration = IdDeclarationFactory.Build(symbol, attributes, cancellationToken);
-        if (!DeclarationRules.IsValid(declaration))
+        var violations = DeclarationRules.Check(declaration);
+        if (!violations.IsEmpty)
         {
+            foreach (var violation in violations)
+            {
+                if (!HasCodeFix(violation.Descriptor))
+                {
+                    continue;
+                }
+
+                var location =
+                    violation.Site == DeclarationRules.Site.Duplicate
+                        ? attributes.Duplicates![violation.Index].GetSyntax(cancellationToken).GetLocation()
+                        : type.Identifier.GetLocation();
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        CodeFixAvailable,
+                        location,
+                        ImmutableDictionary<string, string?>.Empty.Add(RuleProperty, violation.Descriptor.Id),
+                        violation.Descriptor.Id
+                    )
+                );
+            }
+
             return;
         }
 
@@ -136,4 +180,10 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
             );
         }
     }
+
+    private static bool HasCodeFix(DiagnosticDescriptor rule) =>
+        rule == DeclarationDiagnostics.NotPartial
+        || rule == DeclarationDiagnostics.NotPlainStruct
+        || rule == DeclarationDiagnostics.ContainingTypeNotPartial
+        || rule == DeclarationDiagnostics.DuplicateAttribute;
 }

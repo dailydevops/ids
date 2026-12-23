@@ -14,6 +14,7 @@ internal static class GeneratorLoader
     private const string BaselineVariable = "IDS_BASELINE_GENERATOR";
     internal const string Candidate = nameof(Candidate);
     internal const string Baseline = nameof(Baseline);
+    internal const string TypeName = "NetEvolve.Ids.Generator.IdGenerator";
 
     /// <summary>The generators to measure: the candidate, and the baseline when the environment names one.</summary>
     internal static string[] Names =>
@@ -29,10 +30,8 @@ internal static class GeneratorLoader
                     Path.GetFullPath(Environment.GetEnvironmentVariable(BaselineVariable)!)
                 )
                 : Assembly.Load("NetEvolve.Ids");
+        // By name: the code fix providers of the assembly need Roslyn workspaces, so not every type of it loads.
         return (IIncrementalGenerator)
-            Activator.CreateInstance(
-                assembly.GetTypes().Single(type => typeof(IIncrementalGenerator).IsAssignableFrom(type)),
-                nonPublic: true
-            )!;
+            Activator.CreateInstance(assembly.GetType(TypeName, throwOnError: true)!, nonPublic: true)!;
     }
 }

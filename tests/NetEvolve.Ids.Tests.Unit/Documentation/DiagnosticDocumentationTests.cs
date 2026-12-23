@@ -3,10 +3,13 @@ namespace NetEvolve.Ids.Tests.Unit.Documentation;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Tests.Unit.CodeFixes;
 
 public class DiagnosticDocumentationTests
 {
     private const string HelpLinkBase = "https://github.com/dailydevops/ids/blob/main/docs/rules/";
+
+    private const string CodeFixHelperId = "NEIDFIX";
 
     [Test]
     public async Task Descriptors_CoverAllRuleIds()
@@ -41,6 +44,29 @@ public class DiagnosticDocumentationTests
         }
     }
 
+    [Test]
+    public async Task EveryDocumentationPage_StatesWhetherACodeFixIsRegistered(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var root = FindRepositoryRoot();
+        var fixable = CodeFixHarness.Providers.SelectMany(p => p.FixableDiagnosticIds).ToHashSet();
+        _ = fixable.Remove(CodeFixHelperId);
+
+        _ = await Assert
+            .That(fixable)
+            .IsEquivalentTo(["NEID0001", "NEID0002", "NEID0004", "NEID0005", "NEID0006", "NEID0008"]);
+
+        foreach (var descriptor in GetDescriptors())
+        {
+            var page = Path.Combine(root, "docs", "rules", "usage", $"{Slug(descriptor)}.md");
+            var expected = fixable.Contains(descriptor.Id) ? "Yes" : "No";
+
+            _ = await Assert
+                .That(await File.ReadAllTextAsync(page, cancellationToken))
+                .Contains($"| Code fix | {expected} |");
+        }
+    }
+
     private static string Slug(DiagnosticDescriptor descriptor) =>
         descriptor.Id.Replace("NEID", "neid", StringComparison.Ordinal);
 
@@ -50,7 +76,9 @@ public class DiagnosticDocumentationTests
                 .Assembly.GetTypes()
                 .SelectMany(t => t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
                 .Where(f => f.FieldType == typeof(DiagnosticDescriptor))
-                .Select(f => (DiagnosticDescriptor)f.GetValue(null)!),
+                .Select(f => (DiagnosticDescriptor)f.GetValue(null)!)
+                // Not a rule: the hidden diagnostic that only carries the location of a code fix.
+                .Where(d => d.Id != CodeFixHelperId),
         ];
 
     private static string FindRepositoryRoot()
