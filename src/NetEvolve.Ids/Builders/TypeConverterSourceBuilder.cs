@@ -28,7 +28,7 @@ internal static class TypeConverterSourceBuilder
             {
             """;
 
-        var create = declaration.HasValidate ? "FromRaw" : $"new {name}";
+        var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
         var validated = declaration.HasValidate
             ? $"\n\n            {GeneratedSource.ValidatedCreation(declaration, name, "global::System.FormatException", "            ")}"
             : string.Empty;

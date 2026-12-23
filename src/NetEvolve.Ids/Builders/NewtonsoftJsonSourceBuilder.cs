@@ -32,7 +32,7 @@ internal static class NewtonsoftJsonSourceBuilder
         var read = declaration.BackingIsUlid
             ? $"{type}.Parse(serializer.Deserialize<string>(reader)!, CultureInfo.InvariantCulture)"
             : $"serializer.Deserialize<{type}>(reader)!";
-        var create = declaration.HasValidate ? "FromRaw" : $"new {name}";
+        var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
         var validated = declaration.HasValidate
             ? $"\n\n            {GeneratedSource.ValidatedCreation(declaration, name, $"{json}JsonSerializationException", "            ")}"
             : string.Empty;

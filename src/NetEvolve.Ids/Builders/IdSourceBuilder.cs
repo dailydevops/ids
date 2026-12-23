@@ -145,7 +145,7 @@ internal static class IdSourceBuilder
         // A constructor of the user replaces the generated one, so no hook runs anywhere (NEID0014).
         var validates = declaration.HasValidate && !declared.Contains(Key(".ctor", type));
         // Every value that is parsed goes through this; with Validate it has to fail with a FormatException.
-        var parsed = validates ? "FromParsed" : $"new {name}";
+        var parsed = validates ? "__FromParsed" : $"new {name}";
         // What TryParse does with the parsed value, in pieces that need no string of their own for an ID without Validate.
         var accept = validates
             ? (Before: "return TryCreate(", Name: string.Empty, After: "value, out result, out _);")
@@ -161,9 +161,9 @@ internal static class IdSourceBuilder
                         {{(
                         isString ? "ArgumentNullException.ThrowIfNull(value);\n    " : string.Empty
                     )}}_value = {{stored}};
-                        if (ValidationError(_value) is { } error)
+                        if (__ValidationError(_value) is { } error)
                         {
-                            ThrowInvalidValue(error);
+                            __ThrowInvalidValue(error);
                         }
                     }
                     """
@@ -496,7 +496,7 @@ internal static class IdSourceBuilder
         var normalize = declaration.HasNormalizeInput ? "    value = NormalizeInput(value);\n" : string.Empty;
         var create = validates
             ? $$"""
-                {{normalize}}    error = ValidationError(value);
+                {{normalize}}    error = __ValidationError(value);
                     if (error is null)
                     {
                         id = {{UncheckedConstruction.Create(declaration, name, "value")}};
@@ -533,14 +533,14 @@ internal static class IdSourceBuilder
             string.Empty,
             $"""
             // The one place that judges a value: every checked entry point comes here.
-            private static string? ValidationError({type} value) => Validate(value);
+            private static string? __ValidationError({type} value) => Validate(value);
             """
         );
         _ = add(
             string.Empty,
             $"""
             {NoInlining}
-            private static void ThrowInvalidValue(string error) =>
+            private static void __ThrowInvalidValue(string error) =>
                 throw new ArgumentException(error, "value");
             """
         );
@@ -548,9 +548,9 @@ internal static class IdSourceBuilder
         _ = add(
             string.Empty,
             $$"""
-            private static {{name}} FromParsed({{type}} value)
+            private static {{name}} __FromParsed({{type}} value)
             {
-            {{nullCheck}}    return TryCreate(value, out var id, out var error) ? id : ThrowInvalidText(error);
+            {{nullCheck}}    return TryCreate(value, out var id, out var error) ? id : __ThrowInvalidText(error);
             }
             """
         );
@@ -558,7 +558,7 @@ internal static class IdSourceBuilder
             string.Empty,
             $"""
             {NoInlining}
-            private static {name} ThrowInvalidText(string? error) => throw new FormatException(error);
+            private static {name} __ThrowInvalidText(string? error) => throw new FormatException(error);
             """
         );
     }

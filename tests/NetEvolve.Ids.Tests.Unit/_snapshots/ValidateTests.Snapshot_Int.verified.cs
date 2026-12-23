@@ -22,9 +22,9 @@ namespace Shop
         public OrderId(int value)
         {
             _value = value;
-            if (ValidationError(_value) is { } error)
+            if (__ValidationError(_value) is { } error)
             {
-                ThrowInvalidValue(error);
+                __ThrowInvalidValue(error);
             }
         }
 
@@ -33,7 +33,7 @@ namespace Shop
         [GeneratedCode("NetEvolve.Ids", "{version}")]
         public static bool TryCreate(int value, out OrderId id, [NotNullWhen(false)] out string? error)
         {
-            error = ValidationError(value);
+            error = __ValidationError(value);
             if (error is null)
             {
                 id = new OrderId(value, default(global::System.ValueTuple));
@@ -45,19 +45,19 @@ namespace Shop
         }
 
         // The one place that judges a value: every checked entry point comes here.
-        private static string? ValidationError(int value) => Validate(value);
+        private static string? __ValidationError(int value) => Validate(value);
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void ThrowInvalidValue(string error) =>
+        private static void __ThrowInvalidValue(string error) =>
             throw new ArgumentException(error, "value");
 
-        private static OrderId FromParsed(int value)
+        private static OrderId __FromParsed(int value)
         {
-            return TryCreate(value, out var id, out var error) ? id : ThrowInvalidText(error);
+            return TryCreate(value, out var id, out var error) ? id : __ThrowInvalidText(error);
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static OrderId ThrowInvalidText(string? error) => throw new FormatException(error);
+        private static OrderId __ThrowInvalidText(string? error) => throw new FormatException(error);
 
         public int Value => _value;
 
@@ -98,13 +98,13 @@ namespace Shop
         ) => _value.TryFormat(utf8Destination, out bytesWritten, format, provider);
 
         public static OrderId Parse(string s, IFormatProvider? provider) =>
-            FromParsed(int.Parse(s, provider));
+            __FromParsed(int.Parse(s, provider));
 
         public static OrderId Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>
-            FromParsed(int.Parse(s, provider));
+            __FromParsed(int.Parse(s, provider));
 
         public static OrderId Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
-            FromParsed(int.Parse(utf8Text, provider));
+            __FromParsed(int.Parse(utf8Text, provider));
 
         public static bool TryParse(
             [NotNullWhen(true)] string? s,

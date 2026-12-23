@@ -26,9 +26,9 @@ namespace Shop
         {
             ArgumentNullException.ThrowIfNull(value);
             _value = NormalizeInput(value);
-            if (ValidationError(_value) is { } error)
+            if (__ValidationError(_value) is { } error)
             {
-                ThrowInvalidValue(error);
+                __ThrowInvalidValue(error);
             }
         }
 
@@ -45,7 +45,7 @@ namespace Shop
             }
 
             value = NormalizeInput(value);
-            error = ValidationError(value);
+            error = __ValidationError(value);
             if (error is null)
             {
                 id = new Code(value, default(global::System.ValueTuple));
@@ -57,20 +57,20 @@ namespace Shop
         }
 
         // The one place that judges a value: every checked entry point comes here.
-        private static string? ValidationError(string value) => Validate(value);
+        private static string? __ValidationError(string value) => Validate(value);
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void ThrowInvalidValue(string error) =>
+        private static void __ThrowInvalidValue(string error) =>
             throw new ArgumentException(error, "value");
 
-        private static Code FromParsed(string value)
+        private static Code __FromParsed(string value)
         {
             ArgumentNullException.ThrowIfNull(value);
-            return TryCreate(value, out var id, out var error) ? id : ThrowInvalidText(error);
+            return TryCreate(value, out var id, out var error) ? id : __ThrowInvalidText(error);
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static Code ThrowInvalidText(string? error) => throw new FormatException(error);
+        private static Code __ThrowInvalidText(string? error) => throw new FormatException(error);
 
         /// <summary>The raw value; <see langword="null"/> only for <c>default</c> (see <c>Empty</c>).</summary>
         public string Value => _value;
@@ -136,14 +136,14 @@ namespace Shop
             return false;
         }
 
-        public static Code Parse(string s, IFormatProvider? provider) => FromParsed(s);
+        public static Code Parse(string s, IFormatProvider? provider) => __FromParsed(s);
 
         public static Code Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>
-            FromParsed(s.ToString());
+            __FromParsed(s.ToString());
 
         public static Code Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
             Utf8.IsValid(utf8Text)
-                ? FromParsed(Encoding.UTF8.GetString(utf8Text))
+                ? __FromParsed(Encoding.UTF8.GetString(utf8Text))
                 : throw new FormatException("The value is not valid UTF-8.");
 
         public static bool TryParse(

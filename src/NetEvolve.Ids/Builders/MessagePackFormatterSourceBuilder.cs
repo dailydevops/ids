@@ -149,7 +149,7 @@ internal static class MessagePackFormatterSourceBuilder
             return $"{header}\n}}";
         }
 
-        var create = declaration.HasValidate ? "FromRaw" : $"new {name}";
+        var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
         var validated = declaration.HasValidate
             ? $"\n\n{GeneratedSource.ValidatedCreation(declaration, name, "MessagePackSerializationException", string.Empty)}"
             : string.Empty;
@@ -231,7 +231,7 @@ internal static class MessagePackFormatterSourceBuilder
             {
             """;
 
-        var create = declaration.HasValidate ? "FromRaw" : $"new {name}";
+        var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
         var validated = declaration.HasValidate
             ? $"\n\n            {GeneratedSource.ValidatedCreation(declaration, name, "MessagePackSerializationException", "            ")}"
             : string.Empty;

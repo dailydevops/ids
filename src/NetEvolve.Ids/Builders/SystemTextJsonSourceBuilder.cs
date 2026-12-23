@@ -79,7 +79,7 @@ internal static class SystemTextJsonSourceBuilder
                             return raw.Item2;
                         }
                 """;
-        var create = declaration.HasValidate ? "FromRaw" : $"new {name}";
+        var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
         var validated = declaration.HasValidate
             ? $"\n\n            {GeneratedSource.ValidatedCreation(declaration, name, $"{json}JsonException", "            ")}"
             : string.Empty;

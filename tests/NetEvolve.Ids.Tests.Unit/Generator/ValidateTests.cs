@@ -163,6 +163,34 @@ public class ValidateTests
             .IsEqualTo("False The value must not be null. False TrueTrue");
     }
 
+    // The names a user is likely to give the message or a helper of their own rule.
+    [Test]
+    [Arguments("private const string ValidationError = \"no\";")]
+    [Arguments("private static string ValidationError(int value) => \"mine\";")]
+    [Arguments("private const string ThrowInvalidValue = \"no\";")]
+    [Arguments("private static int FromParsed(int value) => value;")]
+    [Arguments("private const string ThrowInvalidText = \"no\";")]
+    public async Task UserMember_WithAnObviousName_DoesNotCollide(string member, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var probe = Load(
+            $$"""
+            using NetEvolve.Ids;
+            [Id<int>]
+            public partial struct OrderId
+            {
+                {{member}}
+                private static string? Validate(int value) => value > 0 ? null : "no";
+            }
+            public static class Probe { public static bool Run() => OrderId.TryParse("1", null, out _); }
+            """,
+            cancellationToken,
+            warningsAsErrors: false
+        );
+
+        _ = await Assert.That(probe.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)).IsEqualTo(true);
+    }
+
     [Test]
     [Arguments("static bool Validate(int value) => false;")]
     [Arguments("string? Validate(int value) => \"no\";")]
