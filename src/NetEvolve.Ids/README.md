@@ -12,6 +12,7 @@ component only and adds no runtime dependency to the consuming project.
 
 - Generated members - constructor, `Value`, `Empty`, `IsEmpty`, equality, comparison, formatting, parsing and conversions
 - Time-ordered IDs - `New()` for `Guid` and `Ulid` IDs
+- Normalization and validation - a `NormalizeInput` and a `Validate` method in the ID, run where a value enters
 - Entity Framework Core - value converters registered for every ID with one call
 - System.Text.Json - IDs are written and read as their raw value
 - MessagePack - IDs are written and read as their raw value, as property, collection element and dictionary key
@@ -170,12 +171,58 @@ public partial struct TenantCode
 - Entity Framework Core and Dapper **do not** call the method: stored values are read as they are, through a private
   constructor that the generator adds to such an ID.
 - `default` and `Empty` are not normalized.
-- `TryCreate(T value, out TId id, out string? error)` is generated for an ID with the method. It also tells a project
+- `TryCreate(T value, out TId id, out string? error)` is generated for an ID with the method or with `Validate`. It also tells a project
   that requests integrations for the ID of a referenced project how to read it from a database.
 - If you declare the constructor for the backing type yourself, the method does not run there
   ([NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md)). A method with another
   signature is ignored ([NEID0013](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0013.md)).
 - The IDE offers "Add NormalizeInput method" on the declaration of an ID.
+
+### Validation
+
+A method `static string? Validate(T value)` in the ID, where `T` is the backing type, rejects values: `null` means
+valid, any other text is the error message. It runs after `NormalizeInput` and sees the normalized value. An ID can have
+one of the two methods or both.
+
+```csharp
+using System;
+using NetEvolve.Ids;
+
+var id = new CustomerId(42);
+
+if (!CustomerId.TryCreate(0, out var other, out var error))
+{
+    Console.WriteLine(error); // A customer ID must be greater than 0.
+}
+
+[Id<int>]
+public partial struct CustomerId
+{
+    private static string? Validate(int value) =>
+        value > 0 ? null : "A customer ID must be greater than 0.";
+}
+```
+
+| Entry point | Invalid value |
+|---|---|
+| constructor, explicit conversion from the raw value | `ArgumentException` with the message |
+| `Parse` | `FormatException` with the message |
+| `TryParse`, `TryCreate` | `false`, without an exception; `TryCreate` also returns the message |
+| System.Text.Json | `JsonException` with the message, so ASP.NET Core answers 400 |
+| Newtonsoft.Json | `JsonSerializationException` with the message |
+| MessagePack | `MessagePackSerializationException`; the message is in the inner exception |
+| TypeConverter | `FormatException` with the message |
+| Orleans | the `ArgumentException` of the constructor |
+| Entity Framework Core, Dapper | not checked |
+
+- Database reads are not checked: stored values are read as they are. Entity Framework Core also creates temporary
+  negative keys for database-generated integer IDs, which a rule such as the one above rejects.
+- `default` and `Empty` are not checked.
+- A valid value costs the call of your method and allocates nothing beyond what the method allocates.
+- If you declare the constructor for the backing type yourself, the method does not run
+  ([NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md)). A method with another
+  signature is ignored ([NEID0013](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0013.md)).
+- The IDE offers "Add Validate method" on the declaration of an ID.
 
 ### Generated code marking
 

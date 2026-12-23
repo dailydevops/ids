@@ -567,7 +567,8 @@ internal static class IdSourceBuilder
     // Matches the signature keys of IdDeclarationFactory: "@self" stands for the declaring type.
     private static string Key(string name, params string[] parameters) => $"M:{name}({string.Join(",", parameters)})";
 
-    private static string TryParse(string name, string callee, string input, string argument, bool validates) => $$"""
+    private static string TryParse(string name, string callee, string input, string argument, bool validates) =>
+        $$"""
         public static bool TryParse(
             {{input}},
             IFormatProvider? provider,
