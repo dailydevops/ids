@@ -13,13 +13,25 @@ public partial class EfCoreCompiledModelTests
         using Microsoft.EntityFrameworkCore;
         using NetEvolve.Ids;
 
+        [assembly: IdSupportEntityFramework<Domain.NumberId>]
+
         [Id<int>] public partial struct OrderId;
         [Id<Guid>] public partial struct CustomerId;
+
+        // With a hook, the converter reads through the private constructor.
+        // An int: EF Core 10 cannot scaffold the sentinel of a string ID, with or without a hook.
+        [Id<int>]
+        public partial struct CodeId
+        {
+            private static int NormalizeInput(int value) => value == 1 ? 2 : value;
+        }
 
         public sealed class Order
         {
             public OrderId Id { get; set; }
             public CustomerId Customer { get; set; }
+            public CodeId Code { get; set; }
+            public Domain.NumberId Number { get; set; }
         }
 
         public sealed class Account
@@ -55,7 +67,7 @@ public partial class EfCoreCompiledModelTests
                 using var context = new ShopContext(new DbContextOptionsBuilder<ShopContext>().UseSqlite(connection).Options);
                 var compiled = context.Model.GetType().Name == "ShopContextModel";
 
-                _ = context.Database.ExecuteSqlRaw("CREATE TABLE Orders (Id INTEGER PRIMARY KEY, Customer TEXT NOT NULL)");
+                _ = context.Database.ExecuteSqlRaw("CREATE TABLE Orders (Id INTEGER PRIMARY KEY, Customer TEXT NOT NULL, Code INTEGER NOT NULL, Number INTEGER NOT NULL)");
                 _ = context.Database.ExecuteSqlRaw("CREATE TABLE Accounts (Id TEXT PRIMARY KEY)");
                 var first = new Account();
                 var second = new Account();
@@ -65,13 +77,30 @@ public partial class EfCoreCompiledModelTests
 
                 var customer = new CustomerId(Guid.Parse("7f9619ff-8b86-d011-b42d-00c04fc964ff"));
                 var id = new OrderId(5);
-                _ = context.Orders.Add(new Order { Id = id, Customer = customer });
+                _ = context.Orders.Add(new Order { Id = id, Customer = customer, Code = new CodeId(3), Number = new Domain.NumberId(3) });
                 _ = context.SaveChanges();
                 var found = context.Orders.Where(o => o.Id == id && o.Customer == customer).Single();
 
+                // Stored values are read as they are: neither hook runs.
+                _ = context.Database.ExecuteSqlRaw("UPDATE Orders SET Code = 1, Number = 1");
+                context.ChangeTracker.Clear();
+                var stored = context.Orders.Single();
+                var asStored = stored.Code.Value == 1 && stored.Number.Value == 1;
+
                 Console.WriteLine(context.Model.GetType().FullName);
-                return compiled && generated && found.Id == id && found.Customer == customer ? 0 : 1;
+                return compiled && asStored && generated && found.Id == id && found.Customer == customer ? 0 : 1;
             }
+        }
+        """;
+
+    // A referenced project without EF Core, so the consumer emits the converter of its ID.
+    private const string Domain = """
+        namespace Domain;
+
+        [NetEvolve.Ids.Id<int>]
+        public partial struct NumberId
+        {
+            private static int NormalizeInput(int value) => value == 1 ? 2 : value;
         }
         """;
 
@@ -90,6 +119,24 @@ public partial class EfCoreCompiledModelTests
             var efVersion = typeof(DbContext)
                 .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
                 .InformationalVersion.Split('+')[0];
+            var domain = Path.Combine(root, "domain");
+            _ = Directory.CreateDirectory(domain);
+            await File.WriteAllTextAsync(
+                Path.Combine(domain, "Domain.csproj"),
+                $"""
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net{Environment.Version.Major}.0</TargetFramework>
+                    <IsTrimmable>true</IsTrimmable>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssembly")}" />
+                  </ItemGroup>
+                </Project>
+                """,
+                cancellationToken
+            );
+            await File.WriteAllTextAsync(Path.Combine(domain, "NumberId.cs"), Domain, cancellationToken);
             var consumer = Path.Combine(root, "consumer");
             _ = Directory.CreateDirectory(consumer);
             await File.WriteAllTextAsync(
@@ -105,6 +152,7 @@ public partial class EfCoreCompiledModelTests
                   </PropertyGroup>
                   <ItemGroup>
                     <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssembly")}" />
+                    <ProjectReference Include="../domain/Domain.csproj" />
                     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="{efVersion}" />
                     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="{efVersion}" PrivateAssets="all" />
                   </ItemGroup>

@@ -15,7 +15,8 @@ using NetEvolve.Ids.Integration;
 /// A type counts as generated ID when it is a plain, non-generic struct of a referenced assembly that carries the
 /// <c>NetEvolve.Ids.IdAttribute&lt;T&gt;</c> of its own assembly (the attribute is internal in every project and persists
 /// in the metadata) and has the public shape the generated code relies on: the constructor and the <c>Value</c> of the
-/// backing type and the explicit conversions to and from it.
+/// backing type and the explicit conversions to and from it. An ID with a hook additionally has the generated
+/// <c>TryCreate</c>.
 /// </remarks>
 internal static class ForeignIdFactory
 {
@@ -234,9 +235,32 @@ internal static class ForeignIdFactory
             hasOrleansSerializer,
             false,
             true,
-            reused
+            reused,
+            HasNormalizeInput: HasGeneratedTryCreate(type, backing)
         );
     }
+
+    // The TryCreate the generator adds to an ID with a hook, the public sign of its private constructor. A TryCreate of the
+    // user carries no such attribute on the method.
+    private static bool HasGeneratedTryCreate(INamedTypeSymbol type, ITypeSymbol backing) =>
+        type.GetMembers("TryCreate")
+            .OfType<IMethodSymbol>()
+            .Any(m =>
+                m is { IsStatic: true, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 3 }
+                && SymbolEqualityComparer.Default.Equals(m.Parameters[0].Type, backing)
+                && SymbolEqualityComparer.Default.Equals(m.Parameters[1].Type, type)
+                && m.GetAttributes()
+                    .Any(a =>
+                        a.AttributeClass is { } attributeClass
+                        && IdDeclarationFactory.IsNamed(
+                            attributeClass,
+                            "System.CodeDom.Compiler",
+                            "GeneratedCodeAttribute"
+                        )
+                        && a.ConstructorArguments.Length > 0
+                        && a.ConstructorArguments[0].Value is "NetEvolve.Ids"
+                    )
+            );
 
     // The public members the generated code uses: the constructor and Value, and the explicit conversions the EF Core converter casts with.
     private static bool HasShape(INamedTypeSymbol type, ITypeSymbol backing) =>

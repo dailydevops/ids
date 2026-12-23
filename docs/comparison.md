@@ -28,7 +28,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 | Backing types | ✅ 11 types | 🟡 4 built in, more by template | ✅ any type |
 | Custom backing types | ❌ | ✅ template | ✅ |
 | Validation | 🟡 `string` rejects `null` | 🟡 `string` rejects `null` | ✅ `Validate` method |
-| Normalization | ❌ | ❌ | ✅ |
+| Normalization | ✅ `NormalizeInput` method | ❌ | ✅ |
 | Pre-set instances | ❌ | ❌ | ✅ |
 | Custom code generation | ❌ | ✅ templates | 🟡 options only |
 | User-defined members | ✅ | ✅ | ✅ |
@@ -43,6 +43,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 |---|---|---|---|
 | `Value`, equality, comparison, operators | ✅ | ✅ | ✅ |
 | `Empty` | ✅ | ✅ | ❌ |
+| Creation that reports instead of throwing | 🟡 `TryCreate`, with `NormalizeInput` | ❌ | ✅ `TryFrom` |
 | `IsEmpty` | ✅ | ❌ | ❌ |
 | `IFormattable`, `ISpanFormattable`, `IUtf8SpanFormattable` | ✅ | ✅ | ✅ |
 | `IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanParsable<T>` | ✅ | ✅ | ✅ |
@@ -76,7 +77,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 
 | Feature | NetEvolve.Ids | StronglyTypedId | Vogen |
 |---|---|---|---|
-| Analyzer rules | 12 | 4 | 35 |
+| Analyzer rules | 14 | 4 | 35 |
 | Code fixes | ✅ | ✅ | ✅ |
 | Consuming project | .NET 8+, C# 11+ | any target | any target, C# 6+ |
 | Minimum SDK | .NET SDK 8, full feature support with .NET 10 | .NET SDK 7 | not verified |

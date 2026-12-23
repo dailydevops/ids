@@ -5,11 +5,12 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using NetEvolve.Ids.Builders;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Integration;
 
 /// <summary>
-/// Reports redundant integration attributes and marks the declarations a code fix exists for.
+/// Reports redundant integration attributes and problems with hook methods, and marks the declarations a code fix exists for.
 /// </summary>
 /// <remarks>
 /// The declaration rules themselves stay generator diagnostics: a command line build drops every analyzer diagnostic
@@ -22,6 +23,12 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
 {
     /// <summary>The property of <see cref="CodeFixAvailable"/> that names the broken rule.</summary>
     internal const string RuleProperty = "Rule";
+
+    /// <summary>The property of NEID0013 that holds the type of the parameter of the hook.</summary>
+    internal const string ParameterTypeProperty = "ParameterType";
+
+    /// <summary>The property of NEID0013 that holds the return type of the hook.</summary>
+    internal const string ReturnTypeProperty = "ReturnType";
 
     internal static readonly DiagnosticDescriptor CodeFixAvailable = new(
         "NEIDFIX",
@@ -36,7 +43,12 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
 
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        ImmutableArray.Create(DeclarationDiagnostics.RedundantIntegrationAttribute, CodeFixAvailable);
+        ImmutableArray.Create(
+            DeclarationDiagnostics.RedundantIntegrationAttribute,
+            DeclarationDiagnostics.WrongHookSignature,
+            DeclarationDiagnostics.HookBypassed,
+            CodeFixAvailable
+        );
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -120,7 +132,9 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        // Only otherwise valid IDs get follow-up diagnostics about their IdSupport attributes.
+        // Only otherwise valid IDs get follow-up diagnostics about their hooks and IdSupport attributes.
+        AnalyzeHooks(context, declaration, symbol, attributes.First);
+
         if (attributes.ExplicitIntegrations is not { } requests)
         {
             return;
@@ -139,6 +153,82 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
                     $"type '{declaration.Name}'"
                 );
             }
+        }
+    }
+
+    private static void AnalyzeHooks(
+        SymbolAnalysisContext context,
+        IdDeclaration declaration,
+        INamedTypeSymbol symbol,
+        AttributeData attribute
+    )
+    {
+        var backing = attribute.AttributeClass!.TypeArguments[0];
+        foreach (var (name, returns) in Hooks.All)
+        {
+            var methods = symbol.GetMembers(name).OfType<IMethodSymbol>().ToArray();
+            if (methods.Length == 0)
+            {
+                continue;
+            }
+
+            if (!methods.Any(method => Hooks.Matches(method, backing, returns)))
+            {
+                ReportWrongSignature(context, methods, attribute, name, returns);
+                continue;
+            }
+
+            // The symbol carries the generated constructor too: only one outside the generated file is the user's.
+            var generated = GeneratedSource.GetHintName(declaration, "Id");
+            var constructor = symbol.InstanceConstructors.FirstOrDefault(c =>
+                !c.IsImplicitlyDeclared
+                && c.Parameters.Length == 1
+                && SymbolEqualityComparer.Default.Equals(c.Parameters[0].Type, backing)
+                && c.Locations[0].SourceTree?.FilePath.EndsWith(generated, StringComparison.Ordinal) == false
+            );
+            if (constructor is not null)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(DeclarationDiagnostics.HookBypassed, constructor.Locations[0], symbol.Name, name)
+                );
+            }
+        }
+    }
+
+    private static void ReportWrongSignature(
+        SymbolAnalysisContext context,
+        IMethodSymbol[] methods,
+        AttributeData attribute,
+        string name,
+        string? returns
+    )
+    {
+        // The type argument as the user wrote it, for the message and the code fix.
+        var backing = attribute
+            .AttributeClass!.TypeArguments[0]
+            .ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+        var written =
+            attribute.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken) is AttributeSyntax syntax
+            && syntax.Name.DescendantNodesAndSelf().OfType<GenericNameSyntax>().LastOrDefault()
+                is { TypeArgumentList.Arguments.Count: 1 } generic
+                ? generic.TypeArgumentList.Arguments[0].ToString()
+                : backing;
+        var properties = ImmutableDictionary<string, string?>
+            .Empty.Add(ParameterTypeProperty, written)
+            .Add(ReturnTypeProperty, returns ?? written);
+
+        foreach (var method in methods)
+        {
+            context.ReportDiagnostic(
+                Diagnostic.Create(
+                    DeclarationDiagnostics.WrongHookSignature,
+                    method.Locations[0],
+                    properties,
+                    name,
+                    returns ?? backing,
+                    backing
+                )
+            );
         }
     }
 

@@ -6,6 +6,7 @@ using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CodeRefactorings;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using NetEvolve.Ids.Tests.Unit.Analyzers;
@@ -25,6 +26,34 @@ internal static class CodeFixHarness
                 .Where(type => typeof(CodeFixProvider).IsAssignableFrom(type) && !type.IsAbstract)
                 .Select(type => (CodeFixProvider)Activator.CreateInstance(type, nonPublic: true)!)
         );
+
+    /// <summary>The refactorings offered with the cursor on the first occurrence of <paramref name="text"/>.</summary>
+    public static async Task<List<CodeAction>> GetRefactoringsAsync(
+        Solution solution,
+        string text,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var document = solution.Projects.Single().Documents.First();
+        var source = await document.GetTextAsync(cancellationToken);
+        var span = new TextSpan(source.ToString().IndexOf(text, StringComparison.Ordinal), 0);
+        var actions = new List<CodeAction>();
+        foreach (
+            var type in Assembly
+                .Load("NetEvolve.Ids")
+                .GetTypes()
+                .Where(type => typeof(CodeRefactoringProvider).IsAssignableFrom(type) && !type.IsAbstract)
+        )
+        {
+            var provider = (CodeRefactoringProvider)Activator.CreateInstance(type, nonPublic: true)!;
+            await provider.ComputeRefactoringsAsync(
+                new CodeRefactoringContext(document, span, actions.Add, cancellationToken)
+            );
+        }
+
+        return actions;
+    }
 
     public static Solution CreateSolution(IEnumerable<MetadataReference>? references, params string[] sources)
     {
@@ -154,7 +183,7 @@ internal static class CodeFixHarness
             .ThenBy(d => d.Location.SourceSpan.Start)
             .First();
 
-    private static async Task<Solution> ApplyAsync(CodeAction action, CancellationToken cancellationToken) =>
+    public static async Task<Solution> ApplyAsync(CodeAction action, CancellationToken cancellationToken) =>
         (await action.GetOperationsAsync(cancellationToken)).OfType<ApplyChangesOperation>().Single().ChangedSolution;
 
     private sealed class Provider(ImmutableArray<Diagnostic> diagnostics) : FixAllContext.DiagnosticProvider

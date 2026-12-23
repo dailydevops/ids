@@ -240,7 +240,10 @@ internal static class IdDeclarationFactory
             attributes.HasOrleansSerializer,
             attributes.HasNewtonsoftJsonConverter,
             HasGeneratedCodeAttribute: attributes.HasGeneratedCode,
-            HasExcludeFromCodeCoverageAttribute: attributes.HasExcludeFromCodeCoverage
+            HasExcludeFromCodeCoverageAttribute: attributes.HasExcludeFromCodeCoverage,
+            HasNormalizeInput: declaresMembers
+                && Hooks.HasNormalizeInput(symbol, backingType)
+                && !HasPrimaryConstructor(symbol, cancellationToken)
         );
     }
 
@@ -426,6 +429,18 @@ internal static class IdDeclarationFactory
         }
 
         return (isPartial, declaresMembers);
+    }
+
+    // A primary constructor is the constructor of the user, and every other one has to call it: no private constructor,
+    // so database reads keep using the public one.
+    private static bool HasPrimaryConstructor(INamedTypeSymbol symbol, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return symbol.InstanceConstructors.Any(constructor =>
+            constructor.DeclaringSyntaxReferences.Any(reference =>
+                reference.GetSyntax(cancellationToken) is TypeDeclarationSyntax
+            )
+        );
     }
 
     // Accessors and compiler-generated members are skipped. Methods (including constructors and operators) are keyed
