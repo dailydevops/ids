@@ -88,4 +88,29 @@ public class EfCoreQueryIdCreationAnalyzerTests
 
         _ = await Assert.That(diagnostics.Where(d => d.Id == Id)).IsEmpty();
     }
+
+    [Test]
+    [Arguments("c.Orders.Where(o => o.Id == new OrderId(v))", true)]
+    [Arguments("c.Orders.Where(o => o.Id == (OrderId)v)", true)]
+    [Arguments("c.Orders.Where(o => o.Id == (OrderId)v)", false)]
+    public async Task ReferencedIdCreatedInPredicate_ReportsInfo(
+        string query,
+        bool runGenerator,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source =
+            Header.Replace("[Id<int>] partial struct OrderId;", string.Empty, StringComparison.Ordinal)
+            + $"class Q {{ void F(Ctx c, int v) {{ var r = {query}; }} }}";
+
+        var diagnostics = await AnalyzerHarness.RunAsync(
+            source,
+            cancellationToken,
+            [.. GeneratorHarness.EfCoreReferences(), AnalyzerHarness.EmitDomainReference(cancellationToken)],
+            runGenerator
+        );
+
+        _ = await Assert.That(diagnostics.Count(d => d.Id == Id)).IsEqualTo(1);
+    }
 }

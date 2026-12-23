@@ -8,18 +8,32 @@ using NetEvolve.Ids.Tests.Unit.Generator;
 
 internal static class AnalyzerHarness
 {
+    /// <summary>A domain project that declares <c>OrderId</c>, referenced as a build does: as a compiled image.</summary>
+    public static PortableExecutableReference EmitDomainReference(CancellationToken cancellationToken) =>
+        MetadataReference.CreateFromImage(
+            GeneratorHarness.EmitDomain(
+                "Domain",
+                "using NetEvolve.Ids;\n[Id<int>] public partial struct OrderId;\npublic struct Plain { }",
+                cancellationToken: cancellationToken
+            )
+        );
+
     /// <summary>Runs the generator, then every analyzer of the generator assembly on the resulting compilation.</summary>
     public static async Task<ImmutableArray<Diagnostic>> RunAsync(
         string source,
         CancellationToken cancellationToken,
-        IEnumerable<MetadataReference>? additionalReferences = null
+        IEnumerable<MetadataReference>? additionalReferences = null,
+        bool runGenerator = true
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var (updated, _) = GeneratorHarness.Run(
-            GeneratorHarness.CreateCompilation("AnalyzerTests", source, additionalReferences, cancellationToken),
+        var compilation = GeneratorHarness.CreateCompilation(
+            "AnalyzerTests",
+            source,
+            additionalReferences,
             cancellationToken
         );
+        var updated = runGenerator ? GeneratorHarness.Run(compilation, cancellationToken).Compilation : compilation;
 
         var analyzers = ImmutableArray.CreateRange(
             Assembly

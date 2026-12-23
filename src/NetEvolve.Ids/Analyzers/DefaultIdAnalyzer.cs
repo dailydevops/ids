@@ -13,8 +13,6 @@ using NetEvolve.Ids.Declarations;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 internal sealed class DefaultIdAnalyzer : DiagnosticAnalyzer
 {
-    private const string IdAttributeMetadataName = "NetEvolve.Ids.IdAttribute`1";
-
     internal static readonly DiagnosticDescriptor DefaultId = new(
         "NEID0006",
         "ID must not be created without a value",
@@ -33,32 +31,23 @@ internal sealed class DefaultIdAnalyzer : DiagnosticAnalyzer
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
-        context.RegisterCompilationStartAction(static start =>
-        {
-            var attribute = start.Compilation.GetTypeByMetadataName(IdAttributeMetadataName);
-            if (attribute is null)
-            {
-                return;
-            }
-
-            start.RegisterOperationAction(
-                operation => Analyze(operation, attribute, isCreation: false),
-                OperationKind.DefaultValue
-            );
-            start.RegisterOperationAction(
-                operation => Analyze(operation, attribute, isCreation: true),
-                OperationKind.ObjectCreation
-            );
-        });
+        context.RegisterOperationAction(
+            static operation => Analyze(operation, isCreation: false),
+            OperationKind.DefaultValue
+        );
+        context.RegisterOperationAction(
+            static operation => Analyze(operation, isCreation: true),
+            OperationKind.ObjectCreation
+        );
     }
 
-    private static void Analyze(OperationAnalysisContext context, INamedTypeSymbol attribute, bool isCreation)
+    private static void Analyze(OperationAnalysisContext context, bool isCreation)
     {
         if (
             context.Operation.Type is not INamedTypeSymbol { TypeKind: TypeKind.Struct } type
             || (isCreation && !IsParameterless((IObjectCreationOperation)context.Operation))
             || IsComparisonOperand(context.Operation)
-            || !HasIdAttribute(type, attribute)
+            || !HasIdAttribute(type)
         )
         {
             return;
@@ -101,11 +90,14 @@ internal sealed class DefaultIdAnalyzer : DiagnosticAnalyzer
     private static bool IsParameterless(IObjectCreationOperation creation) =>
         creation.Arguments.IsEmpty && (creation.Constructor is null || creation.Constructor.Parameters.IsEmpty);
 
-    internal static bool HasIdAttribute(INamedTypeSymbol type, INamedTypeSymbol attribute)
+    internal static bool HasIdAttribute(INamedTypeSymbol type)
     {
         foreach (var data in type.GetAttributes())
         {
-            if (SymbolEqualityComparer.Default.Equals(data.AttributeClass?.OriginalDefinition, attribute))
+            if (
+                data.AttributeClass is { } attributeClass
+                && IdDeclarationFactory.IsIdAttribute(attributeClass, type.ContainingAssembly)
+            )
             {
                 return true;
             }

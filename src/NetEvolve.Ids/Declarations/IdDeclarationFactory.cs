@@ -211,6 +211,13 @@ internal static class IdDeclarationFactory
     internal static bool IsNamed(INamedTypeSymbol type, string @namespace, string name) =>
         type.Name == name && type.ContainingNamespace?.ToDisplayString() == @namespace;
 
+    // Every project gets its own internal IdAttribute<T>, so an ID of a referenced assembly carries another symbol than
+    // the current compilation. The attribute is matched by name and has to come from the assembly of the ID type.
+    internal static bool IsIdAttribute(INamedTypeSymbol attributeClass, IAssemblySymbol assembly) =>
+        attributeClass.Arity == 1
+        && IsNamed(attributeClass, "NetEvolve.Ids", "IdAttribute")
+        && SymbolEqualityComparer.Default.Equals(attributeClass.ContainingAssembly, assembly);
+
     // The non-generic attributes request an integration for every ID of the assembly or for the type they sit on. The generic ones
     // (arity 1) name one ID of a referenced assembly, see ForeignIdFactory.
     internal static bool TryGetIntegration(INamedTypeSymbol type, int arity, out Integrations integration)

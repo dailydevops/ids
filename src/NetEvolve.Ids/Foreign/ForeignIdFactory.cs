@@ -165,12 +165,7 @@ internal static class ForeignIdFactory
                 continue;
             }
 
-            if (
-                backing is null
-                && attributeClass.Arity == 1
-                && IdDeclarationFactory.IsNamed(attributeClass, "NetEvolve.Ids", "IdAttribute")
-                && SymbolEqualityComparer.Default.Equals(attributeClass.ContainingAssembly, assembly)
-            )
+            if (backing is null && IdDeclarationFactory.IsIdAttribute(attributeClass, assembly))
             {
                 backing = attributeClass.TypeArguments[0];
             }

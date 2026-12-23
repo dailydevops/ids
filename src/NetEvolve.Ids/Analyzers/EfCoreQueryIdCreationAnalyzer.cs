@@ -14,7 +14,6 @@ using NetEvolve.Ids.Declarations;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
 {
-    private const string IdAttributeMetadataName = "NetEvolve.Ids.IdAttribute`1";
     private const string DbSetMetadataName = "Microsoft.EntityFrameworkCore.DbSet`1";
     private const string ExpressionMetadataName = "System.Linq.Expressions.Expression`1";
 
@@ -38,27 +37,18 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(static start =>
         {
-            var attribute = start.Compilation.GetTypeByMetadataName(IdAttributeMetadataName);
             var dbSet = start.Compilation.GetTypeByMetadataName(DbSetMetadataName);
             var expression = start.Compilation.GetTypeByMetadataName(ExpressionMetadataName);
-            if (attribute is null || dbSet is null || expression is null)
+            if (dbSet is null || expression is null)
             {
                 return;
             }
 
-            start.RegisterOperationAction(
-                operation => Analyze(operation, attribute, dbSet, expression),
-                OperationKind.Invocation
-            );
+            start.RegisterOperationAction(operation => Analyze(operation, dbSet, expression), OperationKind.Invocation);
         });
     }
 
-    private static void Analyze(
-        OperationAnalysisContext context,
-        INamedTypeSymbol attribute,
-        INamedTypeSymbol dbSet,
-        INamedTypeSymbol expression
-    )
+    private static void Analyze(OperationAnalysisContext context, INamedTypeSymbol dbSet, INamedTypeSymbol expression)
     {
         var invocation = (IInvocationOperation)context.Operation;
         if (!IsDbSetQuery(invocation, dbSet))
@@ -80,7 +70,7 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
 
             foreach (var operation in argument.Value.Descendants())
             {
-                if (GetCreatedId(operation, attribute) is { } type)
+                if (GetCreatedId(operation) is { } type)
                 {
                     context.ReportDiagnostic(
                         Diagnostic.Create(IdCreatedInQuery, operation.Syntax.GetLocation(), type.Name)
@@ -124,13 +114,13 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
         return operation;
     }
 
-    private static INamedTypeSymbol? GetCreatedId(IOperation operation, INamedTypeSymbol attribute) =>
+    private static INamedTypeSymbol? GetCreatedId(IOperation operation) =>
         operation switch
         {
             IObjectCreationOperation { Arguments.IsEmpty: false, Type: INamedTypeSymbol type }
-                when DefaultIdAnalyzer.HasIdAttribute(type, attribute) => type,
+                when DefaultIdAnalyzer.HasIdAttribute(type) => type,
             IConversionOperation { OperatorMethod: not null, Type: INamedTypeSymbol type }
-                when DefaultIdAnalyzer.HasIdAttribute(type, attribute) => type,
+                when DefaultIdAnalyzer.HasIdAttribute(type) => type,
             _ => null,
         };
 }
