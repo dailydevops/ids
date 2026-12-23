@@ -217,7 +217,7 @@ public partial struct CustomerId
 
 - Database reads are not checked: stored values are read as they are. Entity Framework Core also creates temporary
   negative keys for database-generated integer IDs, which a rule such as the one above rejects.
-- `default` and `Empty` are not checked.
+- `default` and `Empty` are not checked. The values of pre-set instances (below) are accepted.
 - A valid value costs the call of your method and allocates nothing beyond what the method allocates.
 - If you declare the constructor for the backing type yourself, the method does not run
   ([NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md)). A method with another
@@ -248,7 +248,11 @@ public partial struct TenantId;
 
 - The value is a constant. Integers use a literal or a constant of any integer type that fits, a `Guid` and a `Ulid` use
   their text. The text is converted while compiling; nothing is parsed at run time.
-- The instance does not call `NormalizeInput`, so declare the value in its normalized form.
+- The instance calls neither `NormalizeInput` nor `Validate`.
+- A value is valid if `Validate` accepts it **or** it equals a pre-set instance, so an instance that `Validate` rejects
+  survives parsing and serialization, and `new CustomerId(-1)` succeeds as well. The comparison only runs after
+  `Validate` has rejected a value.
+- Declare the value in its normalized form: input is compared after `NormalizeInput`, so another form is not read back.
 - `Description` becomes the XML documentation of the property.
 - A value that does not fit the backing type is
   [NEID0015](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0015.md), a name that cannot be used is

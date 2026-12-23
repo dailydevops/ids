@@ -574,13 +574,7 @@ internal static class IdSourceBuilder
 
         const string NoInlining =
             "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
-        _ = add(
-            string.Empty,
-            $"""
-            // The one place that judges a value: every checked entry point comes here.
-            private static string? __ValidationError({type} value) => Validate(value);
-            """
-        );
+        AddValidationError(declaration, NoInlining, add);
         _ = add(
             string.Empty,
             $"""
@@ -606,6 +600,42 @@ internal static class IdSourceBuilder
             private static {name} __ThrowInvalidText(string? error) => throw new FormatException(error);
             """
         );
+    }
+
+    // The one place that judges a value: every checked entry point comes here. A pre-set value is valid too, but it is only
+    // compared once Validate has rejected, so a valid value costs no comparison.
+    private static void AddValidationError(IdDeclaration declaration, string noInlining, Func<string, string, bool> add)
+    {
+        var type = declaration.BackingType;
+        var presets = string.Join(
+            " || ",
+            declaration
+                .Instances.AsImmutableArray()
+                .Where(static instance => instance.IsValid)
+                .Select(static instance => $"value.Equals({instance.Value})")
+                .Distinct()
+        );
+        var judge =
+            presets.Length == 0
+                ? "Validate(value)"
+                : "Validate(value) is { } error ? __UnlessPreset(value, error) : null";
+        _ = add(
+            string.Empty,
+            $"""
+            // The one place that judges a value: every checked entry point comes here.
+            private static string? __ValidationError({type} value) => {judge};
+            """
+        );
+        if (presets.Length > 0)
+        {
+            _ = add(
+                string.Empty,
+                $"""
+                {noInlining}
+                private static string? __UnlessPreset({type} value, string error) => {presets} ? null : error;
+                """
+            );
+        }
     }
 
     // Matches the signature keys of IdDeclarationFactory: "@self" stands for the declaring type.

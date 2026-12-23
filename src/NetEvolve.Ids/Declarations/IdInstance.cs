@@ -79,6 +79,16 @@ internal sealed record IdInstance(
         "OrleansCopier",
     };
 
+    // What an ID with Validate declares in addition.
+    private static readonly HashSet<string> _validationMembers = new(StringComparer.Ordinal)
+    {
+        "__ValidationError",
+        "__UnlessPreset",
+        "__ThrowInvalidValue",
+        "__FromParsed",
+        "__ThrowInvalidText",
+    };
+
     /// <summary>The instances in the order of their attributes.</summary>
     internal static EquatableArray<IdInstance> Create(
         INamedTypeSymbol type,
@@ -156,6 +166,7 @@ internal sealed record IdInstance(
             || _reserved.Contains(name)
             || (name == "New" && (declaration.BackingIsUlid || declaration.BackingType == "global::System.Guid"))
             || (name == "TryCreate" && declaration.HasHook)
+            || (declaration.HasValidate && _validationMembers.Contains(name))
         )
         {
             return true;

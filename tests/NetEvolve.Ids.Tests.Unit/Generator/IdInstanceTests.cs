@@ -389,6 +389,39 @@ public class IdInstanceTests
         _ = await Assert.That(values).IsEquivalentTo(["NONE", "NONE"]);
     }
 
+    // The instance holds the value as declared, input is compared in its normalized form: a value that is not declared in
+    // normalized form is not accepted back once it is read.
+    [Test]
+    public async Task PresetValue_ThatIsNotNormalized_IsNotReadBack(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            """
+            using NetEvolve.Ids;
+            [Id<string>]
+            [IdInstance("None", "none")]
+            public partial struct Code
+            {
+                private static string NormalizeInput(string value) => value.ToUpperInvariant();
+                private static string? Validate(string value) => value.Length == 3 ? null : "Nope.";
+            }
+            public static class Probe
+            {
+                public static string[] Run() => new[]
+                {
+                    Code.None.Value,
+                    Code.TryCreate(Code.None.Value, out _, out var error) ? "accepted" : error!,
+                };
+            }
+            """,
+            cancellationToken
+        );
+
+        var values = (string[])assembly.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)!;
+
+        _ = await Assert.That(values).IsEquivalentTo(["none", "Nope."]);
+    }
+
     private static string Read(string backing, string value, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

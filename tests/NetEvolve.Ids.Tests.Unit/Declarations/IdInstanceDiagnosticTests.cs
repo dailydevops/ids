@@ -127,11 +127,11 @@ public class IdInstanceDiagnosticTests
     // The members an ID with Validate has in addition.
     [Test]
     [Arguments("TryCreate")]
-    [Arguments("ValidationError")]
-    [Arguments("UnlessInstance")]
-    [Arguments("ThrowInvalidValue")]
-    [Arguments("FromParsed")]
-    [Arguments("ThrowInvalidText")]
+    [Arguments("__ValidationError")]
+    [Arguments("__UnlessPreset")]
+    [Arguments("__ThrowInvalidValue")]
+    [Arguments("__FromParsed")]
+    [Arguments("__ThrowInvalidText")]
     public async Task Name_OfAValidationMember_ReportsNeid0016(string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
