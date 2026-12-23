@@ -26,7 +26,7 @@ Absolute times of the two environments are not comparable; compare ratios within
 Both runs were done on a shared developer machine, so single rows carry noise. Rows with a large `Error` or `RatioSD`
 (for example the `Guid` rows of the dictionary lookup and format benchmarks) should not be read as a real difference.
 The two runs were not taken under identical machine conditions, so compare ratios within a run, not absolute times across runs.
-The 2026-12-21 runs shared the machine with other builds and test runs, which show in the standard deviations of the generator tables (up to 30 % of the mean).
+The 2026-12-21 runs shared the machine with other builds and test runs, which show in the standard deviations of the generator tables (up to 32 % of the mean).
 Accepted differences are explained in the README: [query performance](../README.md#query-performance-ef-core), [change tracking performance](../README.md#change-tracking-performance-ef-core),
 [serialization performance](../README.md#serialization-performance-systemtextjson), [dictionary keys](../README.md#dictionary-keys-string) and [parse performance](../README.md#parse-performance-guid).
 
@@ -698,7 +698,7 @@ Only integrations whose library the benchmark process references can be generate
 | GeneratorRunCoreOnly |     9.498 ms |  0.5453 ms |   1.5821 ms |  1.03 |  3551.98 KB |        1.00 |
 | GeneratorRunAuto     |    13.387 ms |  0.4247 ms |   1.2523 ms |  1.45 |  6071.08 KB |        1.71 |
 
-The standard deviation is at most 2.2 % of the mean. The integrations add 27-63 % allocation and 30-51 % time to the emit of the core, the default configuration 102 % and 91 %.
+A single integration adds 20-33 % allocation to the emit of the core, the default configuration 62 %. The standard deviation of the `Emit*` rows is up to 19 % of the mean, so their time ratios are not read as differences.
 
 Run order: before the JIT warm-up, the case that ran first measured 2.3-2.6 times the time and up to 27 % more allocation than the identical generator running second, whichever name it had. With the warm-up the times are within 4 % in both orders, and the allocation differs by up to 13 % in `EmitCoreOnly` and by less than 1 % in the other rows.
 

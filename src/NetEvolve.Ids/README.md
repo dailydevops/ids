@@ -1136,7 +1136,7 @@ Rules and limits:
 ## Build cost
 
 The cost of an ID at build time is mostly the C# compiler binding and emitting the generated code, not the generator.
-Each integration adds one source file per ID, so the cost grows linearly with the number of IDs. The TypeConverter and the
+Each integration adds code to the source file of every ID, so the cost grows with the number of IDs and integrations. The TypeConverter and the
 Newtonsoft.Json converter are therefore opt-in (the latter generates the TypeConverter too), and `[assembly: IdAutoGeneration(false)]` with targeted `IdSupport*` attributes (see
 [Configuration](https://github.com/dailydevops/ids/blob/main/src/NetEvolve.Ids/README.md#configuration)) switches off every other integration you do not use. The measured cost of the
 TypeConverter output is in [docs/benchmarks.md](https://github.com/dailydevops/ids/blob/main/docs/benchmarks.md#build-cost-buildcostbenchmarks).

@@ -1,6 +1,6 @@
 # Comparison with StronglyTypedId and Vogen
 
-[StronglyTypedId](https://github.com/andrewlock/StronglyTypedId) (Andrew Lock), [Vogen](https://github.com/SteveDunn/Vogen) (Steve Dunn) and NetEvolve.Ids are source generators that remove primitive obsession in .NET. Read on 2026-12-08.
+[StronglyTypedId](https://github.com/andrewlock/StronglyTypedId) (Andrew Lock), [Vogen](https://github.com/SteveDunn/Vogen) (Steve Dunn) and NetEvolve.Ids are source generators that remove primitive obsession in .NET. StronglyTypedId and Vogen were read on 2026-12-08, NetEvolve.Ids on 2026-12-23.
 
 ## Summary
 
@@ -10,7 +10,7 @@
 
 | Library | Version | Released | Note |
 |---------|---------|----------|------|
-| NetEvolve.Ids | 0.41.0 | 2026-12-07 | code and READMEs of this repository at commit `cd14174` |
+| NetEvolve.Ids | 0.44.22 | 2026-12-23 | code and READMEs of this repository at commit `837efaf` |
 | StronglyTypedId | 1.0.0-beta08 | 2024-04-25 | the version its README installs; latest stable is 0.2.1 from 2020 |
 | Vogen | 8.0.7 | 2026-07-21 | latest stable; newest pre-release is 9.0.0-beta.1 |
 
@@ -49,7 +49,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 | `IConvertible` | ❌ | ❌ | ✅ |
 | Explicit conversions to and from the raw value | ✅ | ❌ | ✅ default |
 | Implicit conversions to and from the raw value | ❌ | ❌ | 🟡 opt-in `CastOperator.Implicit` |
-| `New()` for `Guid` | ✅ `CreateVersion7()` | ✅ `NewGuid()` | 🟡 opt-in `FromNewGuid()` |
+| `New()` for `Guid` | ✅ `CreateVersion7()`, `NewGuid()` on .NET 8 | ✅ `NewGuid()` | 🟡 opt-in `FromNewGuid()` |
 | `New()` for `Ulid` | ✅ | ❌ | ❌ |
 
 ### Integrations
@@ -181,7 +181,7 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 
 ### Environment
 
-The tables and the environment block below currently come from one manual run on the shared benchmark machine. On Mondays and Thursdays a workflow rewrites the content between the `benchmarks` markers, the environment block included, from a run on a GitHub-hosted runner, which other jobs share. After such a refresh the machine row names that runner: compare the ratios, not the absolute times.
+On Mondays and Thursdays a workflow reruns the comparison benchmarks on a GitHub-hosted runner, which other jobs share, and rewrites the content between the `benchmarks` markers. The block below names the date, commit and machine of the tables: compare the ratios, not the absolute times.
 
 <!-- benchmarks:environment:start -->
 

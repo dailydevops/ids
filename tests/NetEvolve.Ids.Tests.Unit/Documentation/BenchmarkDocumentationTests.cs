@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Tests.Unit.Documentation;
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 public class BenchmarkDocumentationTests
@@ -96,6 +97,41 @@ public class BenchmarkDocumentationTests
             _ = await Assert.That(linkingText).Contains("comparison.md");
         }
     }
+
+    [Test]
+    public async Task BuildCostSummary_MatchesItsTable(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var page = await File.ReadAllTextAsync(
+            Path.Combine(FindRepositoryRoot(), "docs", "benchmarks.md"),
+            cancellationToken
+        );
+        var start = page.IndexOf("## Build cost (BuildCostBenchmarks)", StringComparison.Ordinal);
+        var section = page[start..page.IndexOf("Run order:", start, StringComparison.Ordinal)];
+
+        // | Method | Mean | Error | StdDev | Ratio | Allocated | Alloc Ratio |
+        var rows = section
+            .Split('\n')
+            .Where(line => line.StartsWith("| Emit", StringComparison.Ordinal))
+            .Select(line => line.Split('|', StringSplitOptions.TrimEntries))
+            .ToDictionary(
+                cells => cells[1],
+                cells => (Mean: Number(cells[2]), Deviation: Number(cells[4]), Allocated: Number(cells[6]))
+            );
+        var core = rows["EmitCoreOnly"].Allocated;
+        int Added(string method) => (int)Math.Round((rows[method].Allocated / core - 1) * 100);
+        int[] single = [Added("EmitEntityFramework"), Added("EmitSystemTextJson"), Added("EmitTypeConverter")];
+        var deviation = (int)Math.Round(rows.Values.Max(row => row.Deviation / row.Mean) * 100);
+
+        _ = await Assert
+            .That(section)
+            .Contains(
+                $"A single integration adds {single.Min()}-{single.Max()} % allocation to the emit of the core, the default configuration {Added("EmitAuto")} %."
+            );
+        _ = await Assert.That(section).Contains($"up to {deviation} % of the mean");
+    }
+
+    private static double Number(string cell) => double.Parse(cell.Split(' ')[0], CultureInfo.InvariantCulture);
 
     internal static string FindRepositoryRoot()
     {

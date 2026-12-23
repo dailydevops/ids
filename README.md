@@ -208,8 +208,8 @@ key. It is covered by `DictionaryLookupBenchmarks`.
 
 If a dictionary is hot, key it by `id.Value` (a `Dictionary<string, T>`) instead of by the ID: the lookup then takes the
 framework comparer path of the raw string. The `StringIdByValue` row of `DictionaryLookupBenchmarks` measures exactly
-that (`_string[new StringId(key).Value]`): it matches the raw key (ratio 1.00) while `Dictionary<StringId, T>` takes about 2.0
-times as long, see `DictionaryLookupBenchmarks` in [docs/benchmarks.md](docs/benchmarks.md). The generated `Equals`, `GetHashCode` and constructor of a string ID are plain
+that (`_string[new StringId(key).Value]`): it takes about as long as the raw key, while `Dictionary<StringId, T>` takes about
+2.0 times as long, see `DictionaryLookupBenchmarks` in [docs/benchmarks.md](docs/benchmarks.md). The generated `Equals`, `GetHashCode` and constructor of a string ID are plain
 `==`, `_value.GetHashCode()` and a null check, so they inline without dynamic PGO as well (for example NativeAOT).
 
 ## Parse performance (Guid)
