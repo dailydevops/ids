@@ -2,6 +2,9 @@ namespace NetEvolve.Ids.Tests.Integration;
 
 using Refit;
 
+// The query methods below pin what Refit drops; that is what NEID0017 reports.
+#pragma warning disable NEID0017
+
 public interface IRefitGuidApi
 {
     [Get("/items/{id}")]

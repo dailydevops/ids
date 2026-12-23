@@ -8,7 +8,8 @@ using Refit;
 /// Refit formats route, query and header parameters through the ID and serializes bodies with System.Text.Json.
 /// The client talks to an in-memory handler that keeps the request.
 /// A query parameter and a query object member of an ID type are not sent: the Refit source generator cannot see the
-/// members that this generator adds to the ID, so it builds no query entry for it. These tests pin that observed behavior.
+/// members that this generator adds to the ID, so it builds no query entry for it. These tests pin that observed behavior,
+/// and that a hand-written <c>: IFormattable</c> on the ID, which the analyzer rule NEID0017 asks for, sends it.
 /// </summary>
 public class RefitTests
 {
@@ -76,6 +77,72 @@ public class RefitTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         await AssertSentAsync<IRefitStringApi>(a => a.QueryWithFormatAsync(StringId), PathAndQuery, "/items");
+    }
+
+    // The generated client uses no reflection, so it shows what the Refit generator itself writes.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task QueryParameter_OnDeclaredFormattableId_IsSentAsRawValue(
+        bool generatedOnly,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var intId = new RefitDeclaredIntId(42);
+        var longId = new RefitDeclaredLongId(10_000_000_000L);
+        var guidId = new RefitDeclaredGuidId(Guid.Parse(GuidText));
+        var ulidId = new RefitDeclaredUlidId(Ulid.Parse(UlidText, CultureInfo.InvariantCulture));
+        var stringId = new RefitDeclaredStringId("abc-1");
+
+        await Sent(a => a.IntAsync(intId), "/items?id=42");
+        await Sent(a => a.NullableIntAsync(intId), "/items?id=42");
+        await Sent(a => a.NullableIntAsync(null), "/items");
+        await Sent(a => a.LongAsync(longId), "/items?id=10000000000");
+        await Sent(a => a.NullableLongAsync(longId), "/items?id=10000000000");
+        await Sent(a => a.GuidAsync(guidId), $"/items?id={GuidText}");
+        await Sent(a => a.NullableGuidAsync(guidId), $"/items?id={GuidText}");
+        await Sent(a => a.UlidAsync(ulidId), $"/items?id={UlidText}");
+        await Sent(a => a.NullableUlidAsync(ulidId), $"/items?id={UlidText}");
+        await Sent(a => a.StringAsync(stringId), "/items?id=abc-1");
+        await Sent(a => a.NullableStringAsync(stringId), "/items?id=abc-1");
+        await Sent(a => a.FormatAsync(intId), "/items?id=0042");
+        await Sent(a => a.AliasAsync(intId), "/items?item=42");
+        await Sent(a => a.PostAsync(intId), "/items?id=42");
+        await Sent(
+            a => a.QueryObjectAsync(new RefitQuery<RefitDeclaredIntId> { Id = intId, Name = "n" }),
+            "/items?Id=42&Name=n"
+        );
+        await Sent(
+            a => a.DictionaryAsync(new Dictionary<string, RefitDeclaredIntId> { ["id"] = intId }),
+            "/items?id=42"
+        );
+        await Sent(a => a.CollectionAsync([intId, new RefitDeclaredIntId(43)]), "/items?ids=42&ids=43");
+
+        async Task Sent(Func<IRefitDeclaredApi, Task> call, string expected)
+        {
+            using var handler = new RecordingHandler();
+            using var http = Http(handler);
+            await call(
+                generatedOnly
+                    ? RestService.ForGenerated<IRefitDeclaredApi>(http)
+                    : RestService.For<IRefitDeclaredApi>(http)
+            );
+            _ = await Assert.That(PathAndQuery(handler)).IsEqualTo(expected);
+        }
+    }
+
+    // What NEID0017 does not report has to be sent.
+    [Test]
+    public async Task QueryParameter_NextToACollectionOrAsString_IsSent(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertSentAsync<IRefitMixedApi>(
+            a => a.QueryAsync(IntId, [new RefitIntId(43)]),
+            PathAndQuery,
+            "/items?id=42&ids=43"
+        );
+        await AssertSentAsync<IRefitMixedApi>(a => a.AsStringAsync(IntId), PathAndQuery, "/items?id=42");
     }
 
     [Test]
