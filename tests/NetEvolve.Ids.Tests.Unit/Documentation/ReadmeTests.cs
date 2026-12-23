@@ -40,6 +40,7 @@ public partial class ReadmeTests
     ];
 
     [Test]
+    [SkipOnRoslyn44("the README samples use C# 12")]
     public async Task Readme_CodeBlocks_CompileWithTheGenerator(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -122,7 +123,7 @@ public partial class ReadmeTests
         // A console application, so a block may use top-level statements.
         var compilation = CSharpCompilation.Create(
             "MyShop",
-            [CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
+            [TestSyntaxTree.ParseText(source, cancellationToken: cancellationToken)],
             GetAllReferences(),
             GeneratorHarness.CreateOptions(OutputKind.ConsoleApplication)
         );

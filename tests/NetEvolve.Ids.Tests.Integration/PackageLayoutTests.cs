@@ -88,6 +88,11 @@ public class PackageLayoutTests
     }
 
     [Test]
+    [Arguments("4.4")]
+    [Arguments("4.6")]
+    [Arguments("4.8")]
+    [Arguments("4.11")]
+    [Arguments("4.12")]
     [Arguments("5.0")]
     [Arguments("5.6")]
     public async Task Package_ContainsGeneratorAssembly_BuiltAgainstRoslynVersionOfItsFolder(string roslynVersion)
@@ -103,7 +108,7 @@ public class PackageLayoutTests
 
     [Test]
     public async Task Package_ContainsOnlyRoslynVersionedGeneratorAssemblies() =>
-        await Assert.That(_roslynReferences).Count().IsEqualTo(2);
+        await Assert.That(_roslynReferences).Count().IsEqualTo(7);
 
     [Test]
     public async Task Consumer_BuiltWithCurrentSdk_LoadsExactlyOneRoslynVersionedGenerator() =>

@@ -19,7 +19,7 @@ internal static class MessagePackReferences
         namespace MessagePack
         {
             [System.AttributeUsage(System.AttributeTargets.All, AllowMultiple = true)]
-            public sealed class MessagePackFormatterAttribute(System.Type formatterType) : System.Attribute { }
+            public sealed class MessagePackFormatterAttribute : System.Attribute { public MessagePackFormatterAttribute(System.Type formatterType) { } }
         }
         """;
 
@@ -33,7 +33,7 @@ internal static class MessagePackReferences
             public interface IMessagePackFormatter<TWriteBuffer, TReadBuffer, T> { }
 
             [System.AttributeUsage(System.AttributeTargets.All, AllowMultiple = true)]
-            public sealed class MessagePackFormatterAttribute(System.Type formatterType) : System.Attribute { }
+            public sealed class MessagePackFormatterAttribute : System.Attribute { public MessagePackFormatterAttribute(System.Type formatterType) { } }
         }
         """;
 

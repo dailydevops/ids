@@ -142,11 +142,14 @@ internal static class IntegrationDetector
         return GuidKind.Auto;
     }
 
+    // LanguageVersion.CSharp13 by its value: the older Roslyn builds have no such member.
+    private const LanguageVersion CSharp13 = (LanguageVersion)1300;
+
     // The condition under which MessagePack itself constrains the buffers of a formatter with allows ref struct, evaluated on the
     // consuming compilation: the runtime can run it (corelib has RuntimeFeature.ByRefLikeGenerics) and the language can express it.
     private static bool SupportsAllowsRefStruct(Compilation compilation) =>
         compilation is CSharpCompilation csharp
-        && csharp.LanguageVersion.MapSpecifiedToEffectiveVersion() >= LanguageVersion.CSharp13
+        && csharp.LanguageVersion.MapSpecifiedToEffectiveVersion() >= CSharp13
         && compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.RuntimeFeature") is { } runtimeFeature
         && !runtimeFeature.GetMembers("ByRefLikeGenerics").IsEmpty;
 

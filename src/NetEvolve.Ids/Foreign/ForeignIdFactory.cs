@@ -73,7 +73,12 @@ internal static class ForeignIdFactory
 
     /// <summary>Copy of the requests without their positions, so an edit that only moves them leaves it equal.</summary>
     internal static EquatableArray<ForeignRequest> WithoutLocations(EquatableArray<ForeignRequest> requests) =>
-        new([.. requests.AsImmutableArray().Select(static request => request with { Location = SourceLocation.None })]);
+        new(
+            requests
+                .AsImmutableArray()
+                .Select(static request => request with { Location = SourceLocation.None })
+                .ToImmutableArray()
+        );
 
     /// <summary>Groups the requests per ID and drops everything that depends on the position in the source.</summary>
     internal static EquatableArray<ForeignModel> ToModels(EquatableArray<ForeignRequest> requests)
@@ -99,7 +104,7 @@ internal static class ForeignIdFactory
             }
         }
 
-        return new EquatableArray<ForeignModel>([.. models]);
+        return new EquatableArray<ForeignModel>(models.ToImmutableArray());
     }
 
     /// <summary>Resolves the requested integrations against the libraries the requesting assembly references.</summary>
@@ -107,16 +112,15 @@ internal static class ForeignIdFactory
         EquatableArray<ForeignModel> models,
         IntegrationSettings settings
     ) =>
-        [
-            .. models
-                .AsImmutableArray()
-                .Select(model => new ResolvedDeclaration(
-                    model.Declaration,
-                    model.Requested & settings.Detected,
-                    DeclarationRules.IsValid(model.Declaration),
-                    settings.MessagePackShape
-                )),
-        ];
+        models
+            .AsImmutableArray()
+            .Select(model => new ResolvedDeclaration(
+                model.Declaration,
+                model.Requested & settings.Detected,
+                DeclarationRules.IsValid(model.Declaration),
+                settings.MessagePackShape
+            ))
+            .ToImmutableArray();
 
     /// <summary>The model of the ID, or <see langword="null"/> when the type is no generated ID of a referenced assembly.</summary>
     internal static IdDeclaration? Create(Compilation compilation, INamedTypeSymbol type)

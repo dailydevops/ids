@@ -21,7 +21,7 @@ public class NewtonsoftJsonConverterTests
             public abstract class JsonConverter { }
 
             [System.AttributeUsage(System.AttributeTargets.All)]
-            public sealed class JsonConverterAttribute(System.Type converterType) : System.Attribute { }
+            public sealed class JsonConverterAttribute : System.Attribute { public JsonConverterAttribute(System.Type converterType) { } }
         }
         """;
 
@@ -226,9 +226,9 @@ public class NewtonsoftJsonConverterTests
 
             public sealed class JsonSerializer { public T? Deserialize<T>(JsonReader reader) => default; }
 
-            public class JsonException(string message) : System.Exception(message);
+            public class JsonException : System.Exception { public JsonException(string message) : base(message) { } }
 
-            public sealed class JsonSerializationException(string message) : JsonException(message);
+            public sealed class JsonSerializationException : JsonException { public JsonSerializationException(string message) : base(message) { } }
 
             public abstract class JsonConverter {
                 public abstract bool CanConvert(System.Type objectType);

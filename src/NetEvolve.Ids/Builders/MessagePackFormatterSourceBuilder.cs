@@ -103,7 +103,7 @@ internal static class MessagePackFormatterSourceBuilder
                 output.AddSource(
                     FactoryHintName,
                     BuildFactoryRegistration(
-                        [.. resolved.Select(static model => (model.Owner, model.Id))],
+                        resolved.Select(static model => (model.Owner, model.Id)).ToImmutableArray(),
                         identifier,
                         resolved[0].MessagePackShape == MessagePackShape.V4AllowsRefStruct
                     )
@@ -113,7 +113,7 @@ internal static class MessagePackFormatterSourceBuilder
 
             output.AddSource(
                 HintName,
-                BuildRegistration([.. resolved.Select(static model => model.Owner)], identifier)
+                BuildRegistration(resolved.Select(static model => model.Owner).ToImmutableArray(), identifier)
             );
         });
     }

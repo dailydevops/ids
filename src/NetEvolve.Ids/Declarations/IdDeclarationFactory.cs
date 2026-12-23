@@ -133,18 +133,16 @@ internal static class IdDeclarationFactory
             hasTypeConverter,
             SourceLocation.None,
             new EquatableArray<SourceLocation>(
-                duplicates is null ? [] : [.. duplicates.Select(static _ => SourceLocation.None)]
+                duplicates is null
+                    ? ImmutableArray<SourceLocation>.Empty
+                    : duplicates.Select(static _ => SourceLocation.None).ToImmutableArray()
             ),
             new EquatableArray<ExplicitIntegration>(
                 explicitIntegrations is null
-                    ? []
-                    :
-                    [
-                        .. explicitIntegrations.Select(static i => new ExplicitIntegration(
-                            i.Integration,
-                            SourceLocation.None
-                        )),
-                    ]
+                    ? ImmutableArray<ExplicitIntegration>.Empty
+                    : explicitIntegrations
+                        .Select(static i => new ExplicitIntegration(i.Integration, SourceLocation.None))
+                        .ToImmutableArray()
             ),
             hasMessagePackFormatter,
             hasOrleansSerializer,
@@ -172,8 +170,10 @@ internal static class IdDeclarationFactory
             backingTypeLocation = GetBackingTypeLocation(attribute, identifierLocation, cancellationToken);
             duplicateLocations = new EquatableArray<SourceLocation>(
                 duplicates is null
-                    ? []
-                    : [.. duplicates.Select(reference => ToSourceLocation(reference.GetSyntax(cancellationToken)))]
+                    ? ImmutableArray<SourceLocation>.Empty
+                    : duplicates
+                        .Select(reference => ToSourceLocation(reference.GetSyntax(cancellationToken)))
+                        .ToImmutableArray()
             );
         }
 
@@ -184,14 +184,13 @@ internal static class IdDeclarationFactory
             DuplicateAttributeLocations = duplicateLocations,
             ExplicitIntegrations = new EquatableArray<ExplicitIntegration>(
                 explicitIntegrations is null
-                    ? []
-                    :
-                    [
-                        .. explicitIntegrations.Select(i => new ExplicitIntegration(
+                    ? ImmutableArray<ExplicitIntegration>.Empty
+                    : explicitIntegrations
+                        .Select(i => new ExplicitIntegration(
                             i.Integration,
                             ToSourceLocation(i.Reference.GetSyntax(cancellationToken))
-                        )),
-                    ]
+                        ))
+                        .ToImmutableArray()
             ),
         };
     }
@@ -360,7 +359,13 @@ internal static class IdDeclarationFactory
                 continue;
             }
 
+#if ROSLYN4_4
+            // Roslyn 4.4 has no parameter list on a struct (C# 12 primary constructors), only records have one.
+            declaresMembers |=
+                declaration.Members.Count > 0 || declaration is RecordDeclarationSyntax { ParameterList: not null };
+#else
             declaresMembers |= declaration.Members.Count > 0 || declaration.ParameterList is not null;
+#endif
             foreach (var modifier in declaration.Modifiers)
             {
                 if (modifier.IsKind(SyntaxKind.PartialKeyword))
@@ -378,15 +383,14 @@ internal static class IdDeclarationFactory
     // by name and parameter types, everything else (fields, properties, events, nested types) by name, because a
     // name can only be declared once across those kinds. The declaring type itself is written as "@self".
     private static ImmutableArray<string> GetDeclaredMembers(INamedTypeSymbol symbol) =>
-        [
-            .. symbol
-                .GetMembers()
-                .Where(static member =>
-                    !member.IsImplicitlyDeclared && member is not IMethodSymbol { AssociatedSymbol: not null }
-                )
-                .Select(member => member is IMethodSymbol method ? GetMethodKey(symbol, method) : $"N:{member.Name}")
-                .Distinct(),
-        ];
+        symbol
+            .GetMembers()
+            .Where(static member =>
+                !member.IsImplicitlyDeclared && member is not IMethodSymbol { AssociatedSymbol: not null }
+            )
+            .Select(member => member is IMethodSymbol method ? GetMethodKey(symbol, method) : $"N:{member.Name}")
+            .Distinct()
+            .ToImmutableArray();
 
     private static string GetMethodKey(INamedTypeSymbol self, IMethodSymbol method)
     {

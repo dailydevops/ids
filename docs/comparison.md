@@ -79,8 +79,8 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 | Analyzer rules | 12 | 4 | 35 |
 | Code fixes | ❌ | ✅ | ✅ |
 | Consuming project | .NET 8+, C# 11+ | any target | any target, C# 6+ |
-| Minimum SDK | .NET SDK 10 | .NET SDK 7 | not verified |
-| Roslyn builds in the package | 5.0, 5.6 | not verified | 4.4 to 4.12 |
+| Minimum SDK | .NET SDK 8, full feature support with .NET 10 | .NET SDK 7 | not verified |
+| Roslyn builds in the package | 4.4 to 4.12, 5.0, 5.6 | not verified | 4.4 to 4.12 |
 | Run-time assembly | none | optional, can be excluded | `Vogen.SharedTypes.dll`, 18 KB |
 | NativeAOT | 🟡 tested: System.Text.Json, MessagePack | not verified | 🟡 documented, not tested here |
 

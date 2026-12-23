@@ -25,6 +25,11 @@ The solution consists of one package, its tests and its benchmarks:
 ### Generator
 
 - **[NetEvolve.Ids](src/NetEvolve.Ids/README.md)** - Packing project of the NuGet package
+- **NetEvolve.Ids.Roslyn4_4** - Generator and analyzer built against Roslyn 4.4
+- **NetEvolve.Ids.Roslyn4_6** - Generator and analyzer built against Roslyn 4.6
+- **NetEvolve.Ids.Roslyn4_8** - Generator and analyzer built against Roslyn 4.8
+- **NetEvolve.Ids.Roslyn4_11** - Generator and analyzer built against Roslyn 4.11
+- **NetEvolve.Ids.Roslyn4_12** - Generator and analyzer built against Roslyn 4.12
 - **NetEvolve.Ids.Roslyn5_0** - Generator and analyzer built against Roslyn 5.0
 - **NetEvolve.Ids.Roslyn5_6** - Generator and analyzer built against Roslyn 5.6
 
@@ -52,9 +57,10 @@ The solution consists of one package, its tests and its benchmarks:
 
 For projects that consume the package, see the [package README](src/NetEvolve.Ids/README.md#requirements):
 
-- .NET SDK 10.0 or higher, the package contains a Roslyn 5.0 and a Roslyn 5.6 build
+- .NET SDK 8 or higher, full feature support with .NET 10; the package contains builds for Roslyn 4.4, 4.6, 4.8, 4.11, 4.12, 5.0 and 5.6
 - Target framework .NET 8 or later, because the generated types implement `IUtf8SpanFormattable` and `IUtf8SpanParsable<T>`
 - `New()` of `Guid` IDs: `Guid.CreateVersion7()` on .NET 9 or later, `Guid.NewGuid()` on .NET 8; the generated JSON schema registration (`JsonSchemaExporter`) needs .NET 9 or later
+- Parsing a `Guid` ID directly from UTF-8 needs .NET 10; .NET 8 and .NET 9 transcode first and reject input longer than 256 bytes
 - C# 11 or later for the generated code, C# 12 for the `partial struct X;` form used in the samples (`partial struct X { }` works with C# 11); the default of a project targeting .NET 8 is C# 12
 
 ## Getting Started
@@ -109,6 +115,13 @@ dotnet test
 
 # Run specific test project
 dotnet test --project tests/NetEvolve.Ids.Tests.Unit
+
+# Run the unit tests against an older Roslyn build of the generator
+dotnet test --project tests/NetEvolve.Ids.Tests.Unit -f net10.0 -p:RoslynTestVariant=4_4
+
+# Install the packed package with the .NET 8 and .NET 9 SDKs, build and run
+dotnet pack src/NetEvolve.Ids/NetEvolve.Ids.csproj -c Release -o artifacts/package
+tests/PackageCheck/check.sh artifacts/package
 ```
 
 ### Running Benchmarks

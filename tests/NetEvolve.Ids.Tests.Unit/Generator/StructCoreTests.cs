@@ -223,7 +223,7 @@ public class StructCoreTests
         var compilation = GeneratorHarness
             .CreateCompilation("Consumer", "partial struct OrderId;", cancellationToken: cancellationToken)
             .AddSyntaxTrees(
-                CSharpSyntaxTree.ParseText(
+                TestSyntaxTree.ParseText(
                     "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
                     cancellationToken: cancellationToken
                 )
@@ -273,11 +273,11 @@ public class StructCoreTests
                 "using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;",
                 cancellationToken: cancellationToken
             )
-            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
+            .AddSyntaxTrees(TestSyntaxTree.ParseText("class Unrelated { }", cancellationToken: cancellationToken));
         var driver = GeneratorHarness.CreateTrackingDriver().RunGenerators(compilation, cancellationToken);
         var edited = compilation.ReplaceSyntaxTree(
             compilation.SyntaxTrees.Last(),
-            CSharpSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
+            TestSyntaxTree.ParseText("class Unrelated { int Changed; }", cancellationToken: cancellationToken)
         );
 
         driver = driver.RunGenerators(edited, cancellationToken);

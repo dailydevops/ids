@@ -5,6 +5,23 @@
     <_RoslynVariant Condition=" '$(TargetFramework)' == 'net11.0' ">5_6</_RoslynVariant>
     <_RoslynApiVersion Condition=" '$(TargetFramework)' == 'net11.0' ">5.6.*</_RoslynApiVersion>
   </PropertyGroup>
+  <!-- CI runs the suite against older variants as well, for example with -p:RoslynTestVariant=4_4. -->
+  <PropertyGroup Condition=" '$(RoslynTestVariant)' != '' ">
+    <_RoslynVariant>$(RoslynTestVariant)</_RoslynVariant>
+    <_RoslynApiVersion>$(RoslynTestVariant.Replace('_', '.')).*</_RoslynApiVersion>
+  </PropertyGroup>
+  <!-- Verify.SourceGenerators is compiled against Roslyn 4.9 since 2.3.0; 2.1.0 is the last one built against 4.4. A plain
+       property, so that automated dependency updates do not raise it. -->
+  <PropertyGroup Condition=" '$(_RoslynVariant)' == '4_4' ">
+    <_Verify44Version>2.1.0</_Verify44Version>
+    <DefineConstants>$(DefineConstants);ROSLYN4_4</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition=" '$(_RoslynVariant)' == '4_4' ">
+    <PackageReference Update="Verify.SourceGenerators" VersionOverride="$(_Verify44Version)" />
+  </ItemGroup>
+  <ItemGroup Condition=" '$(RoslynTestVariant)' != '' ">
+    <AssemblyMetadata Include="RoslynTestVariant" Value="$(RoslynTestVariant)" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Matches the Roslyn API version of the generator variant referenced below, so the generator driver
          runs on the same Roslyn build the generator itself compiled against. -->
@@ -58,7 +75,8 @@
     <PackageReference Include="NSwag.Generation" />
     <!-- The README sample of the Dapper integration compiles against the real library. Only on net10.0: Dapper references
          System.Data.Common 10, and on net11.0 every in-memory compilation that loads it reports CS1701. -->
-    <PackageReference Include="Dapper" Condition=" '$(TargetFramework)' == 'net10.0' " />
+    <!-- Not on Roslyn 4.4 either: the generated Dapper registration has a primary constructor, which needs C# 12. -->
+    <PackageReference Include="Dapper" Condition=" '$(TargetFramework)' == 'net10.0' And '$(_RoslynVariant)' != '4_4' " />
     <!-- The README sample of the Serilog integration compiles against the real library. -->
     <PackageReference Include="Serilog" />
     <!-- Only where its Microsoft.OpenApi is the one of Microsoft.AspNetCore.OpenApi (net11.0). On net10.0 the versions differ and every

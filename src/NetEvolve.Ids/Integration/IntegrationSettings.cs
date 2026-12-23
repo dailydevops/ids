@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Integration;
 
+using System.Collections.Immutable;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Infrastructure;
 
@@ -29,11 +30,12 @@ internal sealed record IntegrationSettings(
             ? this
             : this with
             {
-                AssemblyRequests = new EquatableArray<ExplicitIntegration>([
-                    .. AssemblyRequests
+                AssemblyRequests = new EquatableArray<ExplicitIntegration>(
+                    AssemblyRequests
                         .AsImmutableArray()
-                        .Select(static request => request with { Location = SourceLocation.None }),
-                ]),
+                        .Select(static request => request with { Location = SourceLocation.None })
+                        .ToImmutableArray()
+                ),
             };
 
     /// <summary>Whether an assembly-level attribute requests the integration.</summary>

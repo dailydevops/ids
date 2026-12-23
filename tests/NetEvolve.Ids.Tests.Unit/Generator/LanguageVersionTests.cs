@@ -40,12 +40,13 @@ public class LanguageVersionTests
     }
 
     [Test]
+    [SkipOnRoslyn44("C# 12 does not exist")]
     public async Task Declaration_WithSemicolonBody_NeedsCSharp12(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         var cs11 = Compile("int", LanguageVersion.CSharp11, cancellationToken, "partial struct OrderId;");
-        var cs12 = Compile("int", LanguageVersion.CSharp12, cancellationToken, "partial struct OrderId;");
+        var cs12 = Compile("int", TestSyntaxTree.CSharp12, cancellationToken, "partial struct OrderId;");
 
         _ = await Assert.That(cs11.Any(d => d.Id == "CS9058")).IsTrue();
         _ = await Assert.That(cs12).IsEmpty();
@@ -64,7 +65,7 @@ public class LanguageVersionTests
         var compilation = CSharpCompilation.Create(
             "Consumer",
             [
-                CSharpSyntaxTree.ParseText(
+                TestSyntaxTree.ParseText(
                     $"using NetEvolve.Ids;\n[Id<{backing}>] public {declaration}",
                     options,
                     cancellationToken: cancellationToken

@@ -183,6 +183,7 @@ public class DapperTypeHandlerTests
     }
 
     [Test]
+    [SkipOnRoslyn44("the generated Dapper registration needs C# 12")]
     public async Task Handler_EveryBackingType_CompilesAgainstDapper(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
