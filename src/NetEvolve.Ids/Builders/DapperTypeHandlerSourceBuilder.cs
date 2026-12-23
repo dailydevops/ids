@@ -55,18 +55,21 @@ internal static class DapperTypeHandlerSourceBuilder
         var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
-        var (dbType, assign, parse) = Describe(name, type);
+        var (dbType, assign, parse) = Describe(declaration, name, type);
+        // With a hook, stored values are read as they are.
+        string Create(string value) => UncheckedConstruction.Create(declaration, name, value);
         var fail =
             $"_ => throw new InvalidCastException($\"Cannot convert a value of type {{value?.GetType()}} to {label}.\"),";
 
         var cases = parse.Length == 0 ? string.Empty : $"{parse}\n                ";
         var body = type switch
         {
-            _ when IntegerTypes.TryGetValue(type, out var integer) =>
-                $"new {name}(Convert.{integer.Convert}(value, {Culture}))",
+            _ when IntegerTypes.TryGetValue(type, out var integer) => Create(
+                $"Convert.{integer.Convert}(value, {Culture})"
+            ),
             // Convert.ToString turns DBNull into an empty string, which would become a valid ID.
             "string" =>
-                $"value is DBNull ? throw new InvalidCastException(\"Cannot convert DBNull to {label}.\") : new {name}(Convert.ToString(value, {Culture})!)",
+                $"value is DBNull ? throw new InvalidCastException(\"Cannot convert DBNull to {label}.\") : {Create($"Convert.ToString(value, {Culture})!")}",
             _ => $"value switch\n            {{\n                {cases}{fail}\n            }}",
         };
 
@@ -85,15 +88,25 @@ internal static class DapperTypeHandlerSourceBuilder
                         parameter.Value = {{assign}};
                     }
 
-                    public override {{name}} Parse(object value) =>
+                    {{UncheckedConstruction.Accessor(
+                declaration,
+                name,
+                "        "
+            )}}public override {{name}} Parse(object value) =>
                         {{body}};
                 }
             }
             """;
     }
 
-    private static (string DbType, string Assign, string Parse) Describe(string name, string type)
+    private static (string DbType, string Assign, string Parse) Describe(
+        IdDeclaration declaration,
+        string name,
+        string type
+    )
     {
+        string Create(string value) => UncheckedConstruction.Create(declaration, name, value);
+
         if (IntegerTypes.TryGetValue(type, out var integer))
         {
             return (integer.DbType, "value.Value", string.Empty);
@@ -106,9 +119,9 @@ internal static class DapperTypeHandlerSourceBuilder
                 "Guid",
                 "value.Value",
                 $"""
-                {type} guid => new {name}(guid),
-                                string text => new {name}({type}.Parse(text)),
-                                byte[] bytes => new {name}(new {type}(bytes)),
+                {type} guid => {Create("guid")},
+                                string text => {Create($"{type}.Parse(text)")},
+                                byte[] bytes => {Create($"new {type}(bytes)")},
                 """
             ),
             // The 16 bytes are big-endian and start with the timestamp, as in the Entity Framework Core converter.
@@ -116,9 +129,9 @@ internal static class DapperTypeHandlerSourceBuilder
                 "Binary",
                 "value.Value.ToByteArray()",
                 $"""
-                {type} ulid => new {name}(ulid),
-                                byte[] bytes => new {name}({type}.New(bytes)),
-                                string text => new {name}({type}.Parse(text, {Culture})),
+                {type} ulid => {Create("ulid")},
+                                byte[] bytes => {Create($"{type}.New(bytes)")},
+                                string text => {Create($"{type}.Parse(text, {Culture})")},
                 """
             ),
         };

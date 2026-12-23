@@ -779,6 +779,14 @@ To reproduce:
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*SerilogBenchmarks*"
 ```
 
+### HookBenchmarks
+
+An ID with a `NormalizeInput` method next to the same ID without one, whose generated code is the same as before the hooks: creation, parsing, System.Text.Json and the read of the Entity Framework Core converter. The hook returns its input.
+
+```shell
+dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*HookBenchmarks*"
+```
+
 ## Comparison with StronglyTypedId and Vogen
 
 The benchmark classes with the prefix `Comparison` measure NetEvolve.Ids side by side with [StronglyTypedId](https://github.com/andrewlock/StronglyTypedId) and [Vogen](https://github.com/SteveDunn/Vogen) against the raw value. The figures, the versions and the way every library is declared are in [comparison.md](comparison.md). One filter runs exactly these classes:

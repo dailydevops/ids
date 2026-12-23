@@ -140,6 +140,10 @@ internal static class IdSourceBuilder
         const string CharsIn = "global::System.ReadOnlySpan<char>";
         const string BytesIn = "global::System.ReadOnlySpan<byte>";
 
+        // The hook is a direct call of the method of the user.
+        var hook = declaration.HasNormalizeInput;
+        var stored = hook ? "NormalizeInput(value)" : "value";
+
         _ = Add("N:_value", $"private readonly {type} _value;");
         _ = Add(
             Key(".ctor", type),
@@ -148,11 +152,16 @@ internal static class IdSourceBuilder
                 public {{name}}(string value)
                 {
                     ArgumentNullException.ThrowIfNull(value);
-                    _value = value;
+                    _value = {{stored}};
                 }
                 """
-                : $"public {name}({type} value) => _value = value;"
+                : $"public {name}({type} value) => _value = {stored};"
         );
+        if (hook)
+        {
+            AddHookMembers(declaration, Add);
+        }
+
         _ = Add(
             "N:Value",
             isString
@@ -429,6 +438,47 @@ internal static class IdSourceBuilder
             {
             """;
         return members;
+    }
+
+    // Only for an ID with a hook: the constructor that skips it, and TryCreate.
+    private static void AddHookMembers(IdDeclaration declaration, Func<string, string, bool> add)
+    {
+        var name = declaration.Name;
+        var type = declaration.BackingType;
+        var isString = type == "string";
+
+        // The key is free by construction, see UncheckedConstruction.
+        _ = add(
+            string.Empty,
+            $"private {name}({type} value{UncheckedConstruction.Parameters(declaration)}) => _value = value;"
+        );
+
+        // The attribute on the member tells a referencing assembly, which sees no private member, that the constructor exists.
+        var parameter = isString ? "[NotNullWhen(true)] string? value" : $"{type} value";
+        var guard = isString
+            ? """
+                    if (value is null)
+                    {
+                        id = default;
+                        error = "The value must not be null.";
+                        return false;
+                    }
+
+
+                """
+            : string.Empty;
+        _ = add(
+            Key("TryCreate", type, "out @self", "out string"),
+            $$"""
+            {{GeneratedSource.GeneratedCode}}
+            public static bool TryCreate({{parameter}}, out {{name}} id, [NotNullWhen(false)] out string? error)
+            {
+            {{guard}}    id = new {{name}}(value);
+                error = null;
+                return true;
+            }
+            """
+        );
     }
 
     // Matches the signature keys of IdDeclarationFactory: "@self" stands for the declaring type.

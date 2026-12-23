@@ -21,6 +21,11 @@ public partial class NativeAotTests
         [Id<int>] public partial struct IntId;
         [Id<long>] public partial struct LongId;
         [Id<Guid>] public partial struct GuidId;
+        [Id<string>]
+        public partial struct CodeId
+        {
+            private static string NormalizeInput(string value) => value.ToUpperInvariant();
+        }
 
         public sealed class Order
         {
@@ -77,6 +82,8 @@ public partial class NativeAotTests
                 var rawSchema = context.Options.GetJsonSchemaAsNode(typeof(RawOrder)).ToJsonString();
                 ok = ok && schema == rawSchema && !schema.Contains("true");
 
+                // The hook is a direct call.
+                ok = ok && new CodeId("abc").Value == "ABC";
                 Console.WriteLine(json);
                 Console.WriteLine(schema);
                 return ok ? 0 : 1;

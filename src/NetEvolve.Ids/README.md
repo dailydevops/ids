@@ -137,6 +137,46 @@ public partial struct OrderId
 - A `[JsonConverter]`, `[TypeConverter]` or `[MessagePackFormatter]` attribute you apply replaces the generated attribute.
 - Code emitted outside the struct, such as the registration extensions, is not replaced.
 
+### Normalization
+
+A method `static T NormalizeInput(T value)` in the ID, where `T` is the backing type, brings every value into one form.
+It is found by its name and signature; any accessibility works. The constructor calls it directly, after the `null`
+check of a `string` ID, and so does every entry point that uses the constructor: the explicit conversion from the raw
+value, `Parse`, `TryParse`, `TryCreate`, the serializers and the type converter.
+
+```csharp
+using System;
+using NetEvolve.Ids;
+
+var code = new TenantCode(" abc ");
+Console.WriteLine(code.Value); // ABC
+
+if (TenantCode.TryCreate("xyz", out var other, out var error))
+{
+    Console.WriteLine(other);
+}
+else
+{
+    Console.WriteLine(error);
+}
+
+[Id<string>]
+public partial struct TenantCode
+{
+    private static string NormalizeInput(string input) => input.Trim().ToUpperInvariant();
+}
+```
+
+- Entity Framework Core and Dapper **do not** call the method: stored values are read as they are, through a private
+  constructor that the generator adds to such an ID.
+- `default` and `Empty` are not normalized.
+- `TryCreate(T value, out TId id, out string? error)` is generated for an ID with the method. It also tells a project
+  that requests integrations for the ID of a referenced project how to read it from a database.
+- If you declare the constructor for the backing type yourself, the method does not run there
+  ([NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md)). A method with another
+  signature is ignored ([NEID0013](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0013.md)).
+- The IDE offers "Add NormalizeInput method" on the declaration of an ID.
+
 ### Generated code marking
 
 The generated part of the struct carries `[GeneratedCode("NetEvolve.Ids", "<version>")]` and `[ExcludeFromCodeCoverage]`
@@ -163,8 +203,8 @@ public partial struct PriceId;
 
 ### Analyzer rules
 
-Declaration mistakes are reported at compile time. NEID0001, NEID0002, NEID0004, NEID0005, NEID0006 and NEID0008 have
-a code fix for the IDE; `dotnet format analyzers` applies the ones of NEID0006 and NEID0008
+Declaration mistakes are reported at compile time. NEID0001, NEID0002, NEID0004, NEID0005, NEID0006, NEID0008 and NEID0013 have
+a code fix for the IDE; `dotnet format analyzers` applies the ones of NEID0006, NEID0008 and NEID0013
 (`--severity warn` is enough):
 
 - [NEID0001](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0001.md) - ID type must be partial
@@ -179,6 +219,8 @@ a code fix for the IDE; `dotnet format analyzers` applies the ones of NEID0006 a
 - [NEID0010](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0010.md) - Backing type is not supported
 - [NEID0011](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0011.md) - ID is created inside an EF Core query
 - [NEID0012](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0012.md) - Type is not an ID of a referenced assembly
+- [NEID0013](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0013.md) - Hook method has the wrong signature
+- [NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md) - Own constructor bypasses the hook
 
 ### Integrations
 

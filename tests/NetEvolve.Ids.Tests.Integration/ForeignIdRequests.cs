@@ -48,3 +48,6 @@ using NetEvolve.Ids.Xample.Domain;
 [assembly: IdSupportSerilog<ForeignCustomerId>]
 [assembly: IdSupportSerilog<ForeignCodeId>]
 [assembly: IdSupportSerilog<ForeignTraceId>]
+
+[assembly: IdSupportEntityFramework<ForeignNormalizedId>]
+[assembly: IdSupportDapper<ForeignNormalizedId>]
