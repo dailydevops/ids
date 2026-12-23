@@ -120,4 +120,44 @@ public class DefaultIdAnalyzerTests
             .That(diagnostic.Location.SourceSpan.Start)
             .IsEqualTo(source.LastIndexOf("default", StringComparison.Ordinal));
     }
+
+    [Test]
+    [Arguments("class C { OrderId F() => default(OrderId); }", true)]
+    [Arguments("class C { OrderId F() => default; }", true)]
+    [Arguments("class C { OrderId F() => new OrderId(); }", true)]
+    [Arguments("class C { OrderId F() => default(OrderId); }", false)]
+    public async Task ReferencedIdWithoutValue_ReportsWarning(
+        string code,
+        bool runGenerator,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var diagnostics = await AnalyzerHarness.RunAsync(
+            code,
+            cancellationToken,
+            [AnalyzerHarness.EmitDomainReference(cancellationToken)],
+            runGenerator
+        );
+
+        _ = await Assert.That(diagnostics.Count(d => d.Id == Id)).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments("class C { OrderId F() => OrderId.Empty; }")]
+    [Arguments("class C { bool F(OrderId id) => id == default; }")]
+    [Arguments("class C { Plain F() => default; Plain G() => new Plain(); }")]
+    public async Task ReferencedTypeAllowed_ReportsNothing(string code, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var diagnostics = await AnalyzerHarness.RunAsync(
+            code,
+            cancellationToken,
+            [AnalyzerHarness.EmitDomainReference(cancellationToken)]
+        );
+
+        _ = await Assert.That(diagnostics.Where(d => d.Id == Id)).IsEmpty();
+    }
 }
