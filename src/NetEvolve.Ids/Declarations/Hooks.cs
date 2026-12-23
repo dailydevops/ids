@@ -32,9 +32,16 @@ internal static class Hooks
         && !(backing.IsReferenceType && method.ReturnNullableAnnotation == NullableAnnotation.Annotated);
 
     /// <summary>Whether the type declares the hook <paramref name="name"/> with the right signature.</summary>
+    // No LINQ: this runs for every ID, and most have no hook.
     internal static bool Has(INamedTypeSymbol type, ITypeSymbol backing, string name)
     {
-        var returns = All.First(hook => hook.Name == name).Returns;
-        return type.GetMembers(name).OfType<IMethodSymbol>().Any(method => Matches(method, backing, returns));
+        var members = type.GetMembers(name);
+        if (members.IsEmpty)
+        {
+            return false;
+        }
+
+        var returns = name == Validate ? "string?" : null;
+        return members.OfType<IMethodSymbol>().Any(method => Matches(method, backing, returns));
     }
 }
