@@ -106,7 +106,10 @@ internal static class DeclarationDiagnostics
         }
     }
 
-    /// <summary>Reports the diagnostics of the explicit integration requests of the declaration.</summary>
+    /// <summary>
+    /// Reports the explicit integration requests of the declaration whose library is not referenced. A redundant request
+    /// is reported by <see cref="Analyzers.DeclarationAnalyzer"/>.
+    /// </summary>
     internal static void ReportIntegrations(
         SourceProductionContext context,
         IdDeclaration declaration,
@@ -115,41 +118,30 @@ internal static class DeclarationDiagnostics
     {
         foreach (var request in declaration.ExplicitIntegrations.AsImmutableArray())
         {
-            ReportRequest(
-                context,
-                request,
-                $"type '{declaration.Name}'",
-                settings,
-                settings.Enabled.HasFlag(request.Integration) || settings.IsRequestedByAssembly(request.Integration)
-            );
+            ReportMissingLibrary(context, request, $"type '{declaration.Name}'", settings);
         }
     }
 
-    /// <summary>Reports the diagnostics of the assembly-level integration requests, once per compilation.</summary>
+    /// <summary>Reports the assembly-level requests whose library is not referenced, once per compilation.</summary>
     internal static void ReportAssemblyIntegrations(SourceProductionContext context, IntegrationSettings settings)
     {
         foreach (var request in settings.AssemblyRequests.AsImmutableArray())
         {
-            ReportRequest(context, request, "assembly", settings, settings.Enabled.HasFlag(request.Integration));
+            ReportMissingLibrary(context, request, "assembly", settings);
         }
     }
 
-    private static void ReportRequest(
+    private static void ReportMissingLibrary(
         SourceProductionContext context,
         ExplicitIntegration request,
         string name,
-        IntegrationSettings settings,
-        bool redundant
+        IntegrationSettings settings
     )
     {
-        var descriptor =
-            !settings.Detected.HasFlag(request.Integration) ? IntegrationLibraryMissing
-            : redundant ? RedundantIntegrationAttribute
-            : null;
-        if (descriptor is not null)
+        if (!settings.Detected.HasFlag(request.Integration))
         {
             context.ReportDiagnostic(
-                Diagnostic.Create(descriptor, ToLocation(request.Location), name, request.Integration)
+                Diagnostic.Create(IntegrationLibraryMissing, ToLocation(request.Location), name, request.Integration)
             );
         }
     }

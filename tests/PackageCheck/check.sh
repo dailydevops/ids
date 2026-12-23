@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the packed NetEvolve.Ids package into a net8.0 project built with the .NET 8 SDK and a net9.0 project built
-# with the .NET 9 SDK, builds both without warnings and runs them.
+# with the .NET 9 SDK, builds both without warnings and runs them. Then it adds a redundant attribute to both and
+# expects NEID0008 from the analyzer of the package, without an analyzer load problem (CS8032, AD0001).
 # Usage: check.sh <folder with the .nupkg>. Needs the .NET 8 and .NET 9 SDKs.
 set -euo pipefail
 
@@ -77,4 +78,21 @@ EOF
   echo "== net$major.0 with .NET SDK $(dotnet --version)"
   dotnet build Consumer.csproj --configuration Release
   dotnet bin/Release/net$major.0/Consumer.dll
+
+  cat > Redundant.cs <<'EOF'
+using NetEvolve.Ids;
+
+[Id<int>]
+[IdSupportSystemTextJson]
+public partial struct RedundantId;
+EOF
+  output=$(dotnet build Consumer.csproj --configuration Release -p:TreatWarningsAsErrors=false) || {
+    echo "$output"
+    exit 1
+  }
+  echo "$output"
+  if ! grep -q 'warning NEID0008' <<< "$output" || grep -qE 'CS8032|AD0001' <<< "$output"; then
+    echo "The analyzer of the package did not load or did not report NEID0008." >&2
+    exit 1
+  fi
 done

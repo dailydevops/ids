@@ -496,18 +496,16 @@ public class IdPipelineTests
             .ToList();
         _ = await Assert.That(outputReasons.Count(r => r is not IncrementalStepRunReason.Cached)).IsEqualTo(2);
 
-        _ = await Assert
-            .That(first)
-            .IsEquivalentTo([("NEID0008", 2), ("NEID0009", 3), ("NEID0009", 6), ("NEID0012", 7)]);
+        _ = await Assert.That(first).IsEquivalentTo([("NEID0009", 3), ("NEID0009", 6), ("NEID0012", 7)]);
         _ = await Assert
             .That(RequestDiagnostics(second))
-            .IsEquivalentTo([("NEID0008", 3), ("NEID0009", 4), ("NEID0009", 7), ("NEID0012", 8)]);
+            .IsEquivalentTo([("NEID0009", 4), ("NEID0009", 7), ("NEID0012", 8)]);
     }
 
     private static List<(string Id, int Line)> RequestDiagnostics(GeneratorDriverRunResult result) =>
         [
             .. result
-                .Diagnostics.Where(d => d.Id is "NEID0008" or "NEID0009" or "NEID0012")
+                .Diagnostics.Where(d => d.Id is "NEID0009" or "NEID0012")
                 .Select(d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line)),
         ];
 

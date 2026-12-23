@@ -2,6 +2,7 @@ namespace NetEvolve.Ids.Tests.Unit.Integration;
 
 using Microsoft.CodeAnalysis;
 using NetEvolve.Ids.Generator;
+using NetEvolve.Ids.Tests.Unit.Analyzers;
 using NetEvolve.Ids.Tests.Unit.Generator;
 
 public class ExplicitIntegrationTests
@@ -72,7 +73,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             $"[assembly: IdAutoGeneration(false)]\n[Id<int>] [{attribute}] partial struct OrderId;\n[Id<int>] partial struct LineId;",
             [reference],
             cancellationToken
@@ -93,7 +94,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, _) = Run(
+        var (sources, _) = await Run(
             "[assembly: IdAutoGeneration(false)]\n[Id<int>] [IdSupportEntityFramework] partial struct OrderId;\n[Id<int>] partial struct LineId;",
             [EntityFrameworkReference],
             cancellationToken
@@ -111,7 +112,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, _) = Run(
+        var (sources, _) = await Run(
             "[assembly: IdAutoGeneration(false)]\n[Id<int>] [IdSupportSystemTextJson] partial struct OrderId;",
             _allReferences,
             cancellationToken
@@ -140,7 +141,7 @@ public class ExplicitIntegrationTests
         cancellationToken.ThrowIfCancellationRequested();
         var source = $"using NetEvolve.Ids;\n[Id<int>] [{attribute}] partial struct OrderId;";
 
-        var (sources, diagnostics) = Run(source, [reference], cancellationToken);
+        var (sources, diagnostics) = await Run(source, [reference], cancellationToken);
 
         var diagnostic = diagnostics.Single();
         _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0008");
@@ -184,7 +185,7 @@ public class ExplicitIntegrationTests
         var source =
             $"using NetEvolve.Ids;\n[assembly: IdAutoGeneration({(autoGeneration ? "true" : "false")})]\n[Id<int>] [{attribute}] partial struct OrderId;";
 
-        var (sources, diagnostics) = Run(source, [], cancellationToken);
+        var (sources, diagnostics) = await Run(source, [], cancellationToken);
 
         var diagnostic = diagnostics.Single();
         _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0009");
@@ -215,7 +216,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (_, diagnostics) = Run(
+        var (_, diagnostics) = await Run(
             $"[assembly: IdAutoGeneration(false)]\n[Id<int>] [{attribute}] partial struct OrderId;",
             [reference],
             cancellationToken
@@ -229,7 +230,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             "[Id<int>] [IdSupportEntityFramework] partial struct OrderId;\n[Id<int>] partial struct LineId;",
             [SystemTextJsonReference],
             cancellationToken
@@ -253,7 +254,7 @@ public class ExplicitIntegrationTests
         cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(source);
-        var (_, diagnostics) = Run(source, [], cancellationToken);
+        var (_, diagnostics) = await Run(source, [], cancellationToken);
 
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo([expectedId]);
     }
@@ -274,7 +275,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             $"[assembly: IdAutoGeneration(false)]\n[assembly: {attribute}]\n[Id<int>] partial struct OrderId;\n[Id<int>] partial struct LineId;",
             [reference],
             cancellationToken
@@ -292,7 +293,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, _) = Run(
+        var (sources, _) = await Run(
             "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportEntityFramework]\n[Id<int>] partial struct OrderId;\n[Id<int>] partial struct LineId;",
             [EntityFrameworkReference],
             cancellationToken
@@ -310,7 +311,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, _) = Run(
+        var (sources, _) = await Run(
             "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportSystemTextJson]\n[Id<int>] partial struct OrderId;",
             [SystemTextJsonReference],
             cancellationToken
@@ -326,7 +327,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportOpenApi]\n[Id<int>] partial struct OrderId;",
             [OpenApiReference],
             cancellationToken
@@ -341,7 +342,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, _) = Run(
+        var (sources, _) = await Run(
             "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;",
             _allReferences,
             cancellationToken
@@ -375,7 +376,7 @@ public class ExplicitIntegrationTests
         cancellationToken.ThrowIfCancellationRequested();
         var source = $"using NetEvolve.Ids;\n[assembly: {attribute}]\n[Id<int>] partial struct OrderId;";
 
-        var (_, diagnostics) = Run(source, [reference], cancellationToken);
+        var (_, diagnostics) = await Run(source, [reference], cancellationToken);
 
         var diagnostic = diagnostics.Single();
         _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0008");
@@ -389,7 +390,11 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (_, diagnostics) = Run("[assembly: IdSupportSystemTextJson]", [SystemTextJsonReference], cancellationToken);
+        var (_, diagnostics) = await Run(
+            "[assembly: IdSupportSystemTextJson]",
+            [SystemTextJsonReference],
+            cancellationToken
+        );
 
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0008"]);
     }
@@ -422,7 +427,7 @@ public class ExplicitIntegrationTests
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(source);
 
-        var (sources, diagnostics) = Run(source, [reference], cancellationToken);
+        var (sources, diagnostics) = await Run(source, [reference], cancellationToken);
 
         _ = await Assert.That(diagnostics).IsEmpty();
         _ = await Assert.That(SectionCount(sources, "OrderId", suffix)).IsEqualTo(1);
@@ -450,7 +455,7 @@ public class ExplicitIntegrationTests
         var source =
             $"using NetEvolve.Ids;\n[assembly: IdAutoGeneration(false)]\n[assembly: {attribute}]\n[Id<int>] [{attribute}] partial struct OrderId;";
 
-        var (_, diagnostics) = Run(source, [reference], cancellationToken);
+        var (_, diagnostics) = await Run(source, [reference], cancellationToken);
 
         var diagnostic = diagnostics.Single();
         _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0008");
@@ -493,7 +498,7 @@ public class ExplicitIntegrationTests
         var source =
             $"using NetEvolve.Ids;\n[assembly: IdAutoGeneration({(autoGeneration ? "true" : "false")})]\n[assembly: {attribute}]\n[Id<int>] partial struct OrderId;\n[Id<int>] partial struct LineId;";
 
-        var (sources, diagnostics) = Run(source, [], cancellationToken);
+        var (sources, diagnostics) = await Run(source, [], cancellationToken);
 
         var diagnostic = diagnostics.Single();
         _ = await Assert.That(diagnostic.Id).IsEqualTo("NEID0009");
@@ -526,7 +531,7 @@ public class ExplicitIntegrationTests
         var source =
             $"using NetEvolve.Ids;\n[assembly: IdAutoGeneration(false)]\n[assembly: {attribute}]\n[Id<int>] [{attribute}] partial struct OrderId;";
 
-        var (_, diagnostics) = Run(source, [], cancellationToken);
+        var (_, diagnostics) = await Run(source, [], cancellationToken);
 
         _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0009", "NEID0009"]);
         var starts = diagnostics.Select(d => d.Location.SourceSpan.Start).Order().ToList();
@@ -544,7 +549,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             "[assembly: IdAutoGeneration(false)]\n[assembly: IdSupportEntityFramework]\n[assembly: IdSupportTypeConverter]\n[Id<int>] partial struct OrderId;",
             [TypeConverterReference],
             cancellationToken
@@ -570,7 +575,7 @@ public class ExplicitIntegrationTests
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(source);
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             $"[assembly: IdAutoGeneration({(autoGeneration ? "true" : "false")})]\n{source}",
             [NewtonsoftJsonReference, TypeConverterReference],
             cancellationToken
@@ -588,7 +593,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             "[Id<int>] [IdSupportNewtonsoftJson] [IdSupportTypeConverter] partial struct OrderId;",
             [NewtonsoftJsonReference, TypeConverterReference],
             cancellationToken
@@ -604,7 +609,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             "[Id<int>] partial struct OrderId;",
             [NewtonsoftJsonReference, TypeConverterReference],
             cancellationToken
@@ -624,7 +629,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             "[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;",
             [TypeConverterReference],
             cancellationToken
@@ -644,7 +649,7 @@ public class ExplicitIntegrationTests
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sources, diagnostics) = Run(
+        var (sources, diagnostics) = await Run(
             "[Id<int>] [IdSupportNewtonsoftJson] partial struct OrderId;",
             [NewtonsoftJsonReference],
             cancellationToken
@@ -674,7 +679,7 @@ public class ExplicitIntegrationTests
         _ = await Assert.That(diagnostic.Location.SourceSpan.Length).IsEqualTo(expected.Length);
     }
 
-    private static (List<GeneratedSourceResult> Sources, List<Diagnostic> Diagnostics) Run(
+    private static async Task<(List<GeneratedSourceResult> Sources, List<Diagnostic> Diagnostics)> Run(
         string source,
         string[] referenceSources,
         CancellationToken cancellationToken
@@ -688,10 +693,13 @@ public class ExplicitIntegrationTests
             references,
             cancellationToken
         );
-        var result = GeneratorHarness.Run(compilation, cancellationToken).Driver.GetRunResult();
+        var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);
+        var result = driver.GetRunResult();
+        // NEID0008 is reported by the analyzer, NEID0009 by the generator.
+        var analyzer = await AnalyzerHarness.AnalyzeAsync(updated, cancellationToken);
         return (
             [.. result.Results.Single().GeneratedSources.Where(s => s.HintName != MarkerAttributes.HintName)],
-            [.. result.Diagnostics]
+            [.. result.Diagnostics, .. analyzer.Where(d => d.Severity != DiagnosticSeverity.Hidden)]
         );
     }
 }
