@@ -29,6 +29,7 @@ internal static class BenchmarkFixtures
 
     private static readonly string[] _libraries = ["Raw", "Ids", "StronglyTyped", "Vogen", "VogenNoValidation"];
     private static readonly string[] _ratios = ["1.00", "1.10", "1.20", "1.30", "1.40"];
+    private static readonly int[] _hookLibraries = [0, 1, 3];
 
     private static readonly Dictionary<string, (string[] Types, string[] Suffixes)> _classes = new(
         StringComparer.Ordinal
@@ -43,6 +44,15 @@ internal static class BenchmarkFixtures
         ["ComparisonEfCoreBenchmarks"] = (["Int", "Guid", "String"], [""]),
     };
 
+    // The classes of the IDs with hooks compare the raw value, NetEvolve.Ids and Vogen only.
+    private static readonly Dictionary<string, (string[] Types, string[] Suffixes)> _hookClasses = new(
+        StringComparer.Ordinal
+    )
+    {
+        ["ComparisonHookBenchmarks"] = (["Int", "Guid", "String"], ["Create", "TryCreate", "Parse", "Json"]),
+        ["ComparisonHookEfCoreBenchmarks"] = (["Int", "Guid", "String"], [""]),
+    };
+
     internal static BenchmarkRow Row(
         string method,
         string mean = "10.00 ns",
@@ -51,7 +61,7 @@ internal static class BenchmarkFixtures
         string allocated = "0 B"
     ) => new(method, mean, standardDeviation, ratio, allocated);
 
-    /// <summary>All eight comparison classes; <paramref name="replace"/> swaps single rows, keyed <c>Class.Method</c>.</summary>
+    /// <summary>All comparison classes; <paramref name="replace"/> swaps single rows, keyed <c>Class.Method</c>.</summary>
     internal static BenchmarkResults Results(IReadOnlyDictionary<string, BenchmarkRow>? replace = null)
     {
         var classes = new Dictionary<string, IReadOnlyList<BenchmarkRow>>(StringComparer.Ordinal);
@@ -62,6 +72,20 @@ internal static class BenchmarkFixtures
                 .. from suffix in suffixes
                 from type in types
                 from library in Enumerable.Range(0, _libraries.Length)
+                let method = type + _libraries[library] + suffix
+                select replace is not null && replace.TryGetValue($"{name}.{method}", out var row)
+                    ? row
+                    : Row(method, ratio: _ratios[library]),
+            ];
+        }
+
+        foreach (var (name, (types, suffixes)) in _hookClasses)
+        {
+            classes[name] =
+            [
+                .. from suffix in suffixes
+                from type in types
+                from library in _hookLibraries
                 let method = type + _libraries[library] + suffix
                 select replace is not null && replace.TryGetValue($"{name}.{method}", out var row)
                     ? row
