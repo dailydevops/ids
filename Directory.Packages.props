@@ -47,6 +47,10 @@
     <PackageVersion Include="StronglyTypedId.Templates" Version="1.0.0-beta08" />
     <PackageVersion Include="Vogen" Version="8.0.7" />
   </ItemGroup>
+  <ItemGroup Label="Transitive pins for vulnerable packages">
+    <!-- NSwag.AspNetCore -> NJsonSchema.Yaml still depends on YamlDotNet 16.3.0 (GHSA-r5w3-c3gf-w53h). Remove once it requires 18.1.2 or later. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
   <ItemGroup>
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="ByteAether.Ulid" Version="1.4.3" />
