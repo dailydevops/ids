@@ -394,7 +394,7 @@ internal static class GeneratedSource
         $"private static {name} FromRaw({declaration.BackingType} value) =>\n"
         + $"{indent}    {name}.TryCreate(value, out var id, out var error) ? id : Invalid(error);\n\n"
         + $"{indent}[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]\n"
-        + $"{indent}private static {name} Invalid(string? error) => throw new {exception}(error);";
+        + $"{indent}private static {name} Invalid(string? error) => throw new {exception}(error!);";
 
     internal static string GetAccessibility(Accessibility accessibility) =>
         accessibility switch

@@ -52,6 +52,7 @@ public class HookCodeFixTests
         "static string? Validate(int value)\n    {\n        bool Positive() { return value > 0; }\n        return Positive() || value == -1 ? null : \"The value is not valid.\";\n    }"
     )]
     [Arguments("static int Validate(int value) => value;", "static string? Validate(int value) => value;")]
+    [Arguments("static bool Validate(int value) => throw null!;", "static string? Validate(int value) => throw null!;")]
     [Arguments("string? Validate(int value) => null;", "static string? Validate(int value) => null;")]
     public async Task WrongValidateSignature_IsCorrected(
         string member,

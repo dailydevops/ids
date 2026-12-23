@@ -27,6 +27,25 @@ public class LanguageVersionTests
     [Arguments("string")]
     [Arguments("System.Guid")]
     [Arguments("ByteAether.Ulid.Ulid")]
+    public async Task GeneratedWithHooks_WithCSharp11_Compiles(string backing, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var diagnostics = Compile(
+            backing,
+            LanguageVersion.CSharp11,
+            cancellationToken,
+            $"partial struct OrderId {{ static {backing} NormalizeInput({backing} value) => value; static string Validate({backing} value) => \"no\"; }}"
+        );
+
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("int")]
+    [Arguments("string")]
+    [Arguments("System.Guid")]
+    [Arguments("ByteAether.Ulid.Ulid")]
     public async Task Generated_WithCSharp10_FailsOnStaticAbstractInterfaceMembers(
         string backing,
         CancellationToken cancellationToken
