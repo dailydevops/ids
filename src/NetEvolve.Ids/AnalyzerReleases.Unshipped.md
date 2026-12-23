@@ -17,3 +17,4 @@ NEID0009 | Usage | Error | Integration library is not referenced
 NEID0010 | Usage | Error | Backing type is not supported
 NEID0011 | Usage | Info | ID is created inside an EF Core query
 NEID0012 | Usage | Error | Type is not an ID of a referenced assembly
+NEIDFIX | Usage | Hidden | Not a rule, marks the place of a code fix

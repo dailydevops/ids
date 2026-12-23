@@ -11,6 +11,10 @@
     <RootNamespace>NetEvolve.Ids</RootNamespace>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <!-- RS1038: analyzers and code fixes share this one assembly by design, and CodeFixProvider lives in
+         Microsoft.CodeAnalysis.Workspaces. The generator and the analyzers never touch a Workspaces type, so they load
+         in command line builds, which do not supply that assembly. -->
+    <NoWarn>$(NoWarn);RS1038</NoWarn>
   </PropertyGroup>
   <ItemGroup Label="Exclude sibling variants' obj/bin folders">
     <!-- Default item excludes only strip this project's own obj/bin subfolder; the other variants' generated
@@ -28,6 +32,8 @@
     <!-- RoslynApiVersion is the minimum compiler that loads this variant. It is a plain MSBuild property on
          purpose: automated dependency updates must not raise it. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(RoslynApiVersion)" PrivateAssets="all" />
+    <!-- For the code fixes only, see RS1038 above. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="$(RoslynApiVersion)" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
   </ItemGroup>
 </Project>

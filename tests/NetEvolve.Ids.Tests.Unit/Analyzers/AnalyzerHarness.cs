@@ -35,6 +35,16 @@ internal static class AnalyzerHarness
         );
         var updated = runGenerator ? GeneratorHarness.Run(compilation, cancellationToken).Compilation : compilation;
 
+        return await AnalyzeAsync(updated, cancellationToken);
+    }
+
+    /// <summary>Runs every analyzer of the generator assembly on the compilation.</summary>
+    public static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(
+        Compilation compilation,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var analyzers = ImmutableArray.CreateRange(
             Assembly
                 .Load("NetEvolve.Ids")
@@ -45,10 +55,15 @@ internal static class AnalyzerHarness
 
         return analyzers.IsEmpty
             ? []
-            : await updated
+            : await compilation
                 // The shared compilation escalates warnings to errors; the analyzer severity must stay visible.
-                .WithOptions(updated.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default))
+                .WithOptions(compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default))
+#if ROSLYN4_4
+                .WithAnalyzers(analyzers, options: null, cancellationToken)
+#else
+                // Obsolete with a token in newer versions.
                 .WithAnalyzers(analyzers)
+#endif
                 .GetAnalyzerDiagnosticsAsync(cancellationToken);
     }
 }

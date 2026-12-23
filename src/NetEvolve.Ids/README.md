@@ -24,7 +24,7 @@ component only and adds no runtime dependency to the consuming project.
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
 - Dapper - a type handler per ID, registered with one call, for parameters and result columns
 - Layered solutions - the project that references an integration library requests it for the IDs of a referenced project with `[assembly: IdSupportEntityFramework<T>]` and its siblings
-- Analyzer - declaration mistakes are reported at compile time
+- Analyzer - declaration mistakes are reported at compile time, several with a code fix
 - Low overhead - same size as the raw value and no additional allocations for the core operations, verified by tests and benchmarks; measured exceptions are documented in [benchmarks](https://github.com/dailydevops/ids/blob/main/docs/benchmarks.md)
 
 ## Installation
@@ -163,7 +163,9 @@ public partial struct PriceId;
 
 ### Analyzer rules
 
-Declaration mistakes are reported at compile time:
+Declaration mistakes are reported at compile time. NEID0001, NEID0002, NEID0004, NEID0005, NEID0006 and NEID0008 have
+a code fix for the IDE; `dotnet format analyzers` applies the ones of NEID0006 and NEID0008
+(`--severity warn` is enough):
 
 - [NEID0001](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0001.md) - ID type must be partial
 - [NEID0002](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0002.md) - ID type must be a plain struct

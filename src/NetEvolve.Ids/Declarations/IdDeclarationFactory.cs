@@ -12,6 +12,20 @@ using NetEvolve.Ids.Integration;
 /// <summary>Turns a discovered <c>[Id&lt;T&gt;]</c> declaration into its symbol-free model.</summary>
 internal static class IdDeclarationFactory
 {
+    /// <summary>What one pass over the attributes of a type finds.</summary>
+    internal readonly record struct TypeAttributes(
+        AttributeData First,
+        List<SyntaxReference>? Duplicates,
+        List<(Integrations Integration, SyntaxReference Reference)>? ExplicitIntegrations,
+        bool HasJsonConverter,
+        bool HasTypeConverter,
+        bool HasMessagePackFormatter,
+        bool HasOrleansSerializer,
+        bool HasNewtonsoftJsonConverter,
+        bool HasGeneratedCode,
+        bool HasExcludeFromCodeCoverage
+    );
+
     /// <summary>
     /// Creates the model, or <see langword="null"/> when the attribute is not the first <c>[Id&lt;T&gt;]</c> of the type.
     /// Every attributed part is discovered separately, but a type must be generated only once.
@@ -21,11 +35,72 @@ internal static class IdDeclarationFactory
         cancellationToken.ThrowIfCancellationRequested();
         var symbol = (INamedTypeSymbol)context.TargetSymbol;
         var attribute = context.Attributes[0];
-        var idAttributeClass = attribute.AttributeClass!.OriginalDefinition;
+        var attributes = Scan(symbol, attribute.AttributeClass!.OriginalDefinition);
+        var first = attributes.First;
 
-        // One pass over the attributes: the Id attributes (first and duplicates), the user-applied converters and
-        // the IdSupport requests. Attributes are recognized by name and namespace of their already resolved class,
-        // so aliases and the short attribute name are covered and no further type lookup is needed.
+        if (
+            first.ApplicationSyntaxReference?.SyntaxTree != attribute.ApplicationSyntaxReference?.SyntaxTree
+            || first.ApplicationSyntaxReference?.Span != attribute.ApplicationSyntaxReference?.Span
+        )
+        {
+            return null;
+        }
+
+        var declaration = Build(symbol, attributes, cancellationToken);
+        var duplicates = attributes.Duplicates;
+        var explicitIntegrations = attributes.ExplicitIntegrations;
+
+        var invalid = !DeclarationRules.IsValid(declaration);
+        if (!invalid && explicitIntegrations is null)
+        {
+            return declaration;
+        }
+
+        // An invalid ID reports at its identifier, type argument and duplicates; an otherwise valid one only needs the
+        // location of its IdSupport attributes for their follow-up diagnostics.
+        var identifierLocation = SourceLocation.None;
+        var backingTypeLocation = SourceLocation.None;
+        var duplicateLocations = declaration.DuplicateAttributeLocations;
+        if (invalid)
+        {
+            var identifier = ((TypeDeclarationSyntax)context.TargetNode).Identifier.GetLocation();
+            var lineSpan = identifier.GetLineSpan();
+            identifierLocation = new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span);
+            backingTypeLocation = GetBackingTypeLocation(attribute, identifierLocation, cancellationToken);
+            duplicateLocations = new EquatableArray<SourceLocation>(
+                duplicates is null
+                    ? ImmutableArray<SourceLocation>.Empty
+                    : duplicates
+                        .Select(reference => ToSourceLocation(reference.GetSyntax(cancellationToken)))
+                        .ToImmutableArray()
+            );
+        }
+
+        return declaration with
+        {
+            Location = identifierLocation,
+            BackingTypeLocation = backingTypeLocation,
+            DuplicateAttributeLocations = duplicateLocations,
+            ExplicitIntegrations = new EquatableArray<ExplicitIntegration>(
+                explicitIntegrations is null
+                    ? ImmutableArray<ExplicitIntegration>.Empty
+                    : explicitIntegrations
+                        .Select(i => new ExplicitIntegration(
+                            i.Integration,
+                            ToSourceLocation(i.Reference.GetSyntax(cancellationToken))
+                        ))
+                        .ToImmutableArray()
+            ),
+        };
+    }
+
+    /// <summary>
+    /// Reads the attributes of the type in one pass: the Id attributes (first and duplicates), the user-applied converters
+    /// and the IdSupport requests. Attributes are recognized by name and namespace of their already resolved class, so
+    /// aliases and the short attribute name are covered and no further type lookup is needed.
+    /// </summary>
+    internal static TypeAttributes Scan(INamedTypeSymbol symbol, INamedTypeSymbol idAttributeClass)
+    {
         AttributeData? first = null;
         List<SyntaxReference>? duplicates = null;
         List<(Integrations Integration, SyntaxReference Reference)>? explicitIntegrations = null;
@@ -92,14 +167,28 @@ internal static class IdDeclarationFactory
             }
         }
 
-        if (
-            first!.ApplicationSyntaxReference?.SyntaxTree != attribute.ApplicationSyntaxReference?.SyntaxTree
-            || first.ApplicationSyntaxReference?.Span != attribute.ApplicationSyntaxReference?.Span
-        )
-        {
-            return null;
-        }
+        return new TypeAttributes(
+            first!,
+            duplicates,
+            explicitIntegrations,
+            hasJsonConverter,
+            hasTypeConverter,
+            hasMessagePackFormatter,
+            hasOrleansSerializer,
+            hasNewtonsoftJsonConverter,
+            hasGeneratedCode,
+            hasExcludeFromCodeCoverage
+        );
+    }
 
+    /// <summary>The model of the type without any source location.</summary>
+    internal static IdDeclaration Build(
+        INamedTypeSymbol symbol,
+        TypeAttributes attributes,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var containingTypes = ImmutableArray.CreateBuilder<ContainingType>();
         for (var parent = symbol.ContainingType; parent is not null; parent = parent.ContainingType)
         {
@@ -108,14 +197,14 @@ internal static class IdDeclarationFactory
 
         containingTypes.Reverse();
 
-        var backingType = attribute.AttributeClass!.TypeArguments[0];
+        var backingType = attributes.First.AttributeClass!.TypeArguments[0];
         var backingTypeName = backingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         var isUlid = IsUlid(backingType);
         var (isPartial, declaresMembers) = Inspect(symbol, cancellationToken);
 
-        // The model carries no location, so an edit that only moves the ID leaves it equal. The locations are added
-        // below, and only for what the diagnostics of the declaration need.
-        var declaration = new IdDeclaration(
+        // The model carries no location, so an edit that only moves the ID leaves it equal. Create adds the locations,
+        // and only for what the diagnostics of the declaration need.
+        return new IdDeclaration(
             symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
             new EquatableArray<ContainingType>(containingTypes.ToImmutable()),
             Escape(symbol.Name),
@@ -129,70 +218,30 @@ internal static class IdDeclarationFactory
             isUlid,
             SourceLocation.None,
             declaresMembers ? new EquatableArray<string>(GetDeclaredMembers(symbol)) : default,
-            hasJsonConverter,
-            hasTypeConverter,
+            attributes.HasJsonConverter,
+            attributes.HasTypeConverter,
             SourceLocation.None,
             new EquatableArray<SourceLocation>(
-                duplicates is null
+                attributes.Duplicates is null
                     ? ImmutableArray<SourceLocation>.Empty
-                    : duplicates.Select(static _ => SourceLocation.None).ToImmutableArray()
+                    : attributes.Duplicates.Select(static _ => SourceLocation.None).ToImmutableArray()
             ),
             new EquatableArray<ExplicitIntegration>(
-                explicitIntegrations is null
+                attributes.ExplicitIntegrations is null
                     ? ImmutableArray<ExplicitIntegration>.Empty
-                    : explicitIntegrations
-                        .Select(static i => new ExplicitIntegration(i.Integration, SourceLocation.None))
-                        .ToImmutableArray()
-            ),
-            hasMessagePackFormatter,
-            hasOrleansSerializer,
-            hasNewtonsoftJsonConverter,
-            HasGeneratedCodeAttribute: hasGeneratedCode,
-            HasExcludeFromCodeCoverageAttribute: hasExcludeFromCodeCoverage
-        );
-
-        var invalid = !DeclarationRules.IsValid(declaration);
-        if (!invalid && explicitIntegrations is null)
-        {
-            return declaration;
-        }
-
-        // An invalid ID reports at its identifier, type argument and duplicates; an otherwise valid one only needs the
-        // location of its IdSupport attributes for their follow-up diagnostics.
-        var identifierLocation = SourceLocation.None;
-        var backingTypeLocation = SourceLocation.None;
-        var duplicateLocations = declaration.DuplicateAttributeLocations;
-        if (invalid)
-        {
-            var identifier = ((TypeDeclarationSyntax)context.TargetNode).Identifier.GetLocation();
-            var lineSpan = identifier.GetLineSpan();
-            identifierLocation = new SourceLocation(lineSpan.Path, identifier.SourceSpan, lineSpan.Span);
-            backingTypeLocation = GetBackingTypeLocation(attribute, identifierLocation, cancellationToken);
-            duplicateLocations = new EquatableArray<SourceLocation>(
-                duplicates is null
-                    ? ImmutableArray<SourceLocation>.Empty
-                    : duplicates
-                        .Select(reference => ToSourceLocation(reference.GetSyntax(cancellationToken)))
-                        .ToImmutableArray()
-            );
-        }
-
-        return declaration with
-        {
-            Location = identifierLocation,
-            BackingTypeLocation = backingTypeLocation,
-            DuplicateAttributeLocations = duplicateLocations,
-            ExplicitIntegrations = new EquatableArray<ExplicitIntegration>(
-                explicitIntegrations is null
-                    ? ImmutableArray<ExplicitIntegration>.Empty
-                    : explicitIntegrations
-                        .Select(i => new ExplicitIntegration(
+                    : attributes
+                        .ExplicitIntegrations.Select(static i => new ExplicitIntegration(
                             i.Integration,
-                            ToSourceLocation(i.Reference.GetSyntax(cancellationToken))
+                            SourceLocation.None
                         ))
                         .ToImmutableArray()
             ),
-        };
+            attributes.HasMessagePackFormatter,
+            attributes.HasOrleansSerializer,
+            attributes.HasNewtonsoftJsonConverter,
+            HasGeneratedCodeAttribute: attributes.HasGeneratedCode,
+            HasExcludeFromCodeCoverageAttribute: attributes.HasExcludeFromCodeCoverage
+        );
     }
 
     // The stored names are emitted as code, so a name that is a keyword keeps its escape; GeneratedSource.GetHintName removes it.

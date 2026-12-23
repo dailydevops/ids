@@ -26,6 +26,8 @@
     <!-- Matches the Roslyn API version of the generator variant referenced below, so the generator driver
          runs on the same Roslyn build the generator itself compiled against. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(_RoslynApiVersion)" />
+    <!-- For the code fix tests, which run the providers in an AdhocWorkspace. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="$(_RoslynApiVersion)" />
   </ItemGroup>
   <PropertyGroup Label="Allocation tests need the steady state, not a tiered JIT that other tests can starve">
     <TieredCompilation>false</TieredCompilation>
