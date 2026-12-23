@@ -17,8 +17,8 @@ internal static class EfCoreSourceBuilder
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         var header = GeneratedSource.GetTypeHeader(declaration);
         // With a hook, stored values are read as they are: the cast would run the hook.
-        var read = declaration.HasNormalizeInput ? "FromProvider(value)" : $"({name})value";
-        var fromProvider = declaration.HasNormalizeInput
+        var read = declaration.HasHook ? "FromProvider(value)" : $"({name})value";
+        var fromProvider = declaration.HasHook
             ? $"\n\n        {UncheckedConstruction.Accessor(declaration, name, "        ")}private static {name} FromProvider({type} value) => {UncheckedConstruction.Create(declaration, name, "value")};"
             : string.Empty;
 

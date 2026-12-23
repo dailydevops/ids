@@ -28,11 +28,15 @@ internal static class TypeConverterSourceBuilder
             {
             """;
 
+        var create = declaration.HasValidate ? "FromRaw" : $"new {name}";
+        var validated = declaration.HasValidate
+            ? $"\n\n            {GeneratedSource.ValidatedCreation(declaration, name, "global::System.FormatException", "            ")}"
+            : string.Empty;
         // A string needs no parsing, and a second string pattern would be unreachable (CS8510).
         var conversions =
             type == "string"
-                ? $"string text => new {name}(text),"
-                : $"string text => new {name}({type}.Parse(text, culture ?? CultureInfo.CurrentCulture)),\n                {type} raw => new {name}(raw),";
+                ? $"string text => {create}(text),"
+                : $"string text => {create}({type}.Parse(text, culture ?? CultureInfo.CurrentCulture)),\n                {type} raw => {create}(raw),";
 
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
         var converter = declaration.DeclaredMembers.AsImmutableArray().Contains("N:TypeConverter")
@@ -79,7 +83,7 @@ internal static class TypeConverterSourceBuilder
                             }
 
                             return base.ConvertTo(context, culture, value, destinationType);
-                        }
+                        }{{validated}}
                     }
                 """;
 

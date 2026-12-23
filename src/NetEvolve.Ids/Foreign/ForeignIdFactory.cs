@@ -236,7 +236,7 @@ internal static class ForeignIdFactory
             false,
             true,
             reused,
-            HasNormalizeInput: HasGeneratedTryCreate(type, backing)
+            HasValidate: HasGeneratedTryCreate(type, backing)
         );
     }
 

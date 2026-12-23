@@ -10,25 +10,31 @@ internal static class Hooks
 {
     internal const string NormalizeInput = "NormalizeInput";
 
+    internal const string Validate = "Validate";
+
     /// <summary>
     /// Every hook: its name, and the type it returns, <see langword="null"/> for the backing type. Its one parameter has
     /// the backing type.
     /// </summary>
-    internal static readonly (string Name, string? Returns)[] All = [(NormalizeInput, null)];
+    internal static readonly (string Name, string? Returns)[] All = [(NormalizeInput, null), (Validate, "string?")];
 
     /// <summary>Whether the method is <c>static R Name(T)</c> with the types of the hook.</summary>
     internal static bool Matches(IMethodSymbol method, ITypeSymbol backing, string? returns) =>
         method is { IsStatic: true, Arity: 0, ReturnsByRef: false, ReturnsByRefReadonly: false, Parameters.Length: 1 }
         && method.Parameters[0].RefKind == RefKind.None
         && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, backing)
-        && (returns is null ? Returns(method, backing) : method.ReturnType.ToDisplayString() == returns);
+        // Validate returns a string, annotated or not: null means valid.
+        && (returns is null ? Returns(method, backing) : method.ReturnType.SpecialType == SpecialType.System_String);
 
     // A string? result would put null into the ID.
     private static bool Returns(IMethodSymbol method, ITypeSymbol backing) =>
         SymbolEqualityComparer.Default.Equals(method.ReturnType, backing)
         && !(backing.IsReferenceType && method.ReturnNullableAnnotation == NullableAnnotation.Annotated);
 
-    /// <summary>Whether the type declares <see cref="NormalizeInput"/> with the right signature.</summary>
-    internal static bool HasNormalizeInput(INamedTypeSymbol type, ITypeSymbol backing) =>
-        type.GetMembers(NormalizeInput).OfType<IMethodSymbol>().Any(method => Matches(method, backing, null));
+    /// <summary>Whether the type declares the hook <paramref name="name"/> with the right signature.</summary>
+    internal static bool Has(INamedTypeSymbol type, ITypeSymbol backing, string name)
+    {
+        var returns = All.First(hook => hook.Name == name).Returns;
+        return type.GetMembers(name).OfType<IMethodSymbol>().Any(method => Matches(method, backing, returns));
+    }
 }

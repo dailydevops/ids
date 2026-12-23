@@ -149,6 +149,10 @@ internal static class MessagePackFormatterSourceBuilder
             return $"{header}\n}}";
         }
 
+        var create = declaration.HasValidate ? "FromRaw" : $"new {name}";
+        var validated = declaration.HasValidate
+            ? $"\n\n{GeneratedSource.ValidatedCreation(declaration, name, "MessagePackSerializationException", string.Empty)}"
+            : string.Empty;
         // allows ref struct only where the library has it: the generated formatter has to satisfy the constraint of the interface.
         var refStruct = allowsRefStruct ? ", allows ref struct" : string.Empty;
         string members;
@@ -161,7 +165,7 @@ internal static class MessagePackFormatterSourceBuilder
                     {{write}}Write{{method.Substring(4)}}(ref buffer, value.Value);
 
                 public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref {{name}} value) =>
-                    value = new {{name}}({{read}}{{method}}(ref buffer));
+                    value = {{create}}({{read}}{{method}}(ref buffer));
                 """;
         }
         else
@@ -193,7 +197,7 @@ internal static class MessagePackFormatterSourceBuilder
                     state.Enter();
                     _raw.Deserialize(ref buffer, ref state, ref raw);
                     state.Exit();
-                    value = new {{name}}({{result}});
+                    value = {{create}}({{result}});
                 }
                 """;
         }
@@ -205,7 +209,7 @@ internal static class MessagePackFormatterSourceBuilder
                     where TWriteBuffer : struct, IWriteBuffer{{refStruct}}
                     where TReadBuffer : struct, IReadBuffer{{refStruct}}
                 {
-                    {{Indent(members, "        ")}}
+                    {{Indent(members + validated, "        ")}}
                 }
             }
             """;
@@ -227,25 +231,29 @@ internal static class MessagePackFormatterSourceBuilder
             {
             """;
 
+        var create = declaration.HasValidate ? "FromRaw" : $"new {name}";
+        var validated = declaration.HasValidate
+            ? $"\n\n            {GeneratedSource.ValidatedCreation(declaration, name, "MessagePackSerializationException", "            ")}"
+            : string.Empty;
         string write;
         string read;
         if (Primitives.TryGetValue(type, out var method))
         {
             write = "writer.Write(value.Value)";
-            read = $"new {name}(reader.{method}())";
+            read = $"{create}(reader.{method}())";
         }
         else if (type == "string")
         {
             // A nil is not a valid ID. The raw string reads it as null, the ID of a non-nullable type refuses it.
             write = "writer.Write(value.Value)";
             read =
-                $"new {name}(reader.ReadString() ?? throw new MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {label}.\"))";
+                $"{create}(reader.ReadString() ?? throw new MessagePackSerializationException(\"A nil value cannot be converted to a non-nullable {label}.\"))";
         }
         else
         {
             var raw = $"FormatterResolverExtensions.GetFormatterWithVerify<{type}>(options.Resolver)";
             write = $"{raw}.Serialize(ref writer, value.Value, options)";
-            read = $"new {name}({raw}.Deserialize(ref reader, options))";
+            read = $"{create}({raw}.Deserialize(ref reader, options))";
         }
 
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
@@ -262,7 +270,7 @@ internal static class MessagePackFormatterSourceBuilder
                         ) => {{write}};
 
                         public {{name}} Deserialize(ref MessagePackReader reader, {{options}} options) =>
-                            {{read}};
+                            {{read}};{{validated}}
                     }
                 """;
 

@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using NetEvolve.Ids.Generator;
 
-/// <summary>The fix of NEID0013 and the refactoring "Add NormalizeInput method".</summary>
+/// <summary>The fix of NEID0013 and the refactorings "Add NormalizeInput method" and "Add Validate method".</summary>
 public class HookCodeFixTests
 {
     private const string Using = "using NetEvolve.Ids;\n";
@@ -32,6 +32,58 @@ public class HookCodeFixTests
 
         var sources = await CodeFixHarness.GetSourcesAsync(changed, cancellationToken);
         _ = await Assert.That(sources.Single()).IsEqualTo(Wrap(expected));
+    }
+
+    [Test]
+    [Arguments(
+        "bool Validate(int value) => value > 0;",
+        "static string? Validate(int value) => value > 0 ? null : \"The value is not valid.\";"
+    )]
+    [Arguments(
+        "private static bool Validate(int value)\n    {\n        if (value > 0)\n        {\n            return true;\n        }\n\n        return value == -1;\n    }",
+        "private static string? Validate(int value)\n    {\n        if (value > 0)\n        {\n            return true ? null : \"The value is not valid.\";\n        }\n\n        return value == -1 ? null : \"The value is not valid.\";\n    }"
+    )]
+    [Arguments(
+        "static bool Validate(int value) => value > 1 ? true : value == 0;",
+        "static string? Validate(int value) => (value > 1 ? true : value == 0) ? null : \"The value is not valid.\";"
+    )]
+    [Arguments(
+        "static bool Validate(int value)\n    {\n        bool Positive() { return value > 0; }\n        return Positive() || value == -1;\n    }",
+        "static string? Validate(int value)\n    {\n        bool Positive() { return value > 0; }\n        return Positive() || value == -1 ? null : \"The value is not valid.\";\n    }"
+    )]
+    [Arguments("static int Validate(int value) => value;", "static string? Validate(int value) => value;")]
+    [Arguments("string? Validate(int value) => null;", "static string? Validate(int value) => null;")]
+    public async Task WrongValidateSignature_IsCorrected(
+        string member,
+        string expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var solution = CodeFixHarness.CreateSolution(null, "#nullable enable\n" + Wrap(member));
+
+        var changed = await CodeFixHarness.FixAsync(solution, "NEID0013", cancellationToken);
+
+        var sources = await CodeFixHarness.GetSourcesAsync(changed, cancellationToken);
+        _ = await Assert.That(sources.Single()).IsEqualTo("#nullable enable\n" + Wrap(expected));
+    }
+
+    // string? in a file without nullable annotations would be a warning of its own.
+    [Test]
+    public async Task WrongValidateSignature_WithoutNullableContext_ReturnsString(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var solution = CodeFixHarness.CreateSolution(
+            null,
+            "#nullable disable\n" + Wrap("static int Validate(int value) => 0;")
+        );
+
+        var changed = await CodeFixHarness.FixAsync(solution, "NEID0013", cancellationToken);
+
+        var sources = await CodeFixHarness.GetSourcesAsync(changed, cancellationToken);
+        _ = await Assert
+            .That(sources.Single())
+            .IsEqualTo("#nullable disable\n" + Wrap("static string Validate(int value) => 0;"));
     }
 
     [Test]
@@ -68,10 +120,11 @@ public class HookCodeFixTests
         cancellationToken.ThrowIfCancellationRequested();
         var solution = CodeFixHarness.CreateSolution(null, Using + source, MarkerAttributes.Source);
 
-        var action = (await CodeFixHarness.GetRefactoringsAsync(solution, "OrderId", cancellationToken)).Single();
+        var action = (await CodeFixHarness.GetRefactoringsAsync(solution, "OrderId", cancellationToken)).Single(a =>
+            a.Title == "Add NormalizeInput method"
+        );
         var changed = await CodeFixHarness.ApplyAsync(action, cancellationToken);
 
-        _ = await Assert.That(action.Title).IsEqualTo("Add NormalizeInput method");
         var sources = await CodeFixHarness.GetSourcesAsync(changed, cancellationToken);
         _ = await Assert.That(sources[0]).IsEqualTo(Using + expected);
     }
@@ -88,7 +141,9 @@ public class HookCodeFixTests
             MarkerAttributes.Source
         );
 
-        var action = (await CodeFixHarness.GetRefactoringsAsync(solution, "OrderId", cancellationToken)).Single();
+        var action = (await CodeFixHarness.GetRefactoringsAsync(solution, "OrderId", cancellationToken)).Single(a =>
+            a.Title == "Add NormalizeInput method"
+        );
         var changed = await CodeFixHarness.ApplyAsync(action, cancellationToken);
 
         var sources = await CodeFixHarness.GetSourcesAsync(changed, cancellationToken);
@@ -109,8 +164,10 @@ public class HookCodeFixTests
     }
 
     [Test]
-    [Arguments("[Id<int>] partial struct OrderId { static int NormalizeInput(int value) => value; }")]
-    [Arguments("[Id<int>] partial struct OrderId { int NormalizeInput; }")]
+    [Arguments(
+        "[Id<int>] partial struct OrderId { static int NormalizeInput(int value) => value; static string? Validate(int value) => null; }"
+    )]
+    [Arguments("[Id<int>] partial struct OrderId { int NormalizeInput; int Validate; }")]
     [Arguments("partial struct OrderId { }")]
     [Arguments("[Id<int>] partial class OrderId { }")]
     public async Task Refactoring_HookExistsOrNoId_OffersNothing(string source, CancellationToken cancellationToken)
@@ -121,6 +178,32 @@ public class HookCodeFixTests
         var actions = await CodeFixHarness.GetRefactoringsAsync(solution, "OrderId", cancellationToken);
 
         _ = await Assert.That(actions).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("#nullable enable\n", "[Id<int>]\npartial struct OrderId\n{\n}", "string?")]
+    [Arguments("#nullable disable\n", "[Id<int>]\npartial struct OrderId\n{\n}", "string")]
+    public async Task Refactoring_AddsValidate(
+        string nullable,
+        string source,
+        string returns,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var solution = CodeFixHarness.CreateSolution(null, nullable + Using + source, MarkerAttributes.Source);
+
+        var action = (await CodeFixHarness.GetRefactoringsAsync(solution, "OrderId", cancellationToken)).Single(a =>
+            a.Title == "Add Validate method"
+        );
+        var changed = await CodeFixHarness.ApplyAsync(action, cancellationToken);
+
+        var sources = await CodeFixHarness.GetSourcesAsync(changed, cancellationToken);
+        _ = await Assert
+            .That(sources[0])
+            .IsEqualTo(
+                $"{nullable}{Using}[Id<int>]\npartial struct OrderId\n{{\n    private static {returns} Validate(int value) => null;\n}}"
+            );
     }
 
     private static string Wrap(string member) => $"{Using}[Id<int>]\npartial struct OrderId\n{{\n    {member}\n}}";
