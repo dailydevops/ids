@@ -22,28 +22,32 @@ public class ValidationTests
                 "int",
                 new ValidatedIds.IntValidatedId.EfCoreValueConverter(),
                 0,
-                0
+                0,
+                ValidatedIds.IntValidatedId.Unknown
             );
         yield return () =>
             new ValidationCase<ValidatedIds.StringValidatedId, string>(
                 "string",
                 new ValidatedIds.StringValidatedId.EfCoreValueConverter(),
                 "ab",
-                "ab"
+                "ab",
+                ValidatedIds.StringValidatedId.Unknown
             );
         yield return () =>
             new ValidationCase<ValidatedIds.GuidValidatedId, Guid>(
                 "Guid",
                 new ValidatedIds.GuidValidatedId.EfCoreValueConverter(),
                 Guid.Empty,
-                Guid.Empty
+                Guid.Empty,
+                ValidatedIds.GuidValidatedId.Unknown
             );
         yield return () =>
             new ValidationCase<ValidatedIds.UlidValidatedId, Ulid>(
                 "Ulid",
                 new ValidatedIds.UlidValidatedId.EfCoreValueConverter(),
                 default,
-                new byte[16]
+                new byte[16],
+                ValidatedIds.UlidValidatedId.Unknown
             );
         yield return () =>
             new ValidationCase<ForeignValidatedId, int>(
@@ -51,6 +55,7 @@ public class ValidationTests
                 new global::NetEvolve.Ids.ForeignIds.NetEvolve_Ids_Xample_Domain_ForeignValidatedId.EfCoreValueConverter(),
                 0,
                 0,
+                ForeignValidatedId.Unknown,
                 local: false
             );
     }
@@ -66,6 +71,18 @@ public class ValidationTests
             _ = await Assert.That(thrown).IsNotNull().Because(reader);
             _ = await Assert.That(thrown!.GetType().IsAssignableTo(expected)).IsTrue().Because($"{reader}: {thrown}");
             _ = await Assert.That(thrown.ToString()).Contains(ValidatedIds.Message).Because(reader);
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Cases))]
+    public async Task PresetInstance_WhichValidateRejects_RoundTrips(ValidationCase testCase)
+    {
+        ArgumentNullException.ThrowIfNull(testCase);
+
+        foreach (var (reader, expected, read) in testCase.PresetRoundTrips())
+        {
+            _ = await Assert.That(read).IsEqualTo(expected).Because(reader);
         }
     }
 
@@ -91,6 +108,16 @@ public class ValidationTests
             .That((await connection.QuerySingleAsync<ValidatedIds.IntValidatedId>("SELECT 0")).Value)
             .IsEqualTo(0);
         _ = await Assert.That((await connection.QuerySingleAsync<ForeignValidatedId>("SELECT 0")).Value).IsEqualTo(0);
+
+        // A pre-set instance as parameter and result.
+        var local = ValidatedIds.IntValidatedId.Unknown;
+        _ = await Assert
+            .That(await connection.QuerySingleAsync<ValidatedIds.IntValidatedId>("SELECT @local", new { local }))
+            .IsEqualTo(local);
+        var foreign = ForeignValidatedId.Unknown;
+        _ = await Assert
+            .That(await connection.QuerySingleAsync<ForeignValidatedId>("SELECT @foreign", new { foreign }))
+            .IsEqualTo(foreign);
     }
 
     // EF Core creates temporary negative keys through the converter; they must pass Validate by.

@@ -1,26 +1,30 @@
 namespace NetEvolve.Ids.Tests.Integration;
 
 using System.ComponentModel;
+using System.Globalization;
 using MessagePack;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 using Orleans.Serialization;
+using Json = System.Text.Json.JsonSerializer;
 
 /// <summary>The case of one ID.</summary>
 /// <param name="name">Name of the case.</param>
 /// <param name="converter">The generated EF Core converter of the ID.</param>
 /// <param name="invalid">A value the ID rejects.</param>
 /// <param name="provider">The same value in the type the database returns.</param>
+/// <param name="preset">The pre-set instance of the ID.</param>
 /// <param name="local">Whether the ID is declared in this assembly, which has Newtonsoft.Json and a TypeConverter.</param>
 public sealed class ValidationCase<TId, TRaw>(
     string name,
     ValueConverter converter,
     TRaw invalid,
     object provider,
+    TId preset,
     bool local = true
 ) : ValidationCase(name)
-    where TId : struct
+    where TId : struct, IParsable<TId>
     where TRaw : notnull
 {
     private static readonly MessagePackSerializerOptions Options = new(
@@ -34,11 +38,42 @@ public sealed class ValidationCase<TId, TRaw>(
     public override (string Read, string Stored) DatabaseRead() =>
         (converter.ConvertFromProvider(provider)!.ToString()!, invalid.ToString()!);
 
-    public override (string Reader, Type Expected, Exception? Thrown)[] CheckedReads()
+    public override (string Reader, string Expected, string Read)[] PresetRoundTrips()
     {
-        using var services = OrleansSerializers.Create(builder =>
+        using var services = CreateOrleans();
+        var orleans = services.GetRequiredService<Serializer<TId>>();
+        var reads = new List<(string, TId)>
+        {
+            ("System.Text.Json", Json.Deserialize<TId>(Json.Serialize(preset))),
+            ("System.Text.Json key", Json.Deserialize<Dictionary<TId, int>>(Json.Serialize(Keyed()))!.Keys.Single()),
+            (
+                "MessagePack",
+                MessagePackSerializer.Deserialize<TId>(MessagePackSerializer.Serialize(preset, Options), Options)
+            ),
+            ("Orleans", orleans.Deserialize(orleans.SerializeToArray(preset))),
+            ("Parse", TId.Parse(preset.ToString()!, CultureInfo.InvariantCulture)),
+            ("database", (TId)converter.ConvertFromProvider(converter.ConvertToProvider(preset))!),
+        };
+        if (local)
+        {
+            var typeConverter = TypeDescriptor.GetConverter(typeof(TId));
+            reads.Add(("Newtonsoft.Json", JsonConvert.DeserializeObject<TId>(JsonConvert.SerializeObject(preset))));
+            reads.Add(("TypeConverter", (TId)typeConverter.ConvertFromInvariantString(preset.ToString()!)!));
+        }
+
+        return [.. reads.Select(read => (read.Item1, preset.ToString()!, read.Item2.ToString()!))];
+
+        Dictionary<TId, int> Keyed() => new() { [preset] = 1 };
+    }
+
+    private static ServiceProvider CreateOrleans() =>
+        OrleansSerializers.Create(builder =>
             builder.Configure(options => options.Serializers.Add(typeof(OrleansUlidCodec)))
         );
+
+    public override (string Reader, Type Expected, Exception? Thrown)[] CheckedReads()
+    {
+        using var services = CreateOrleans();
         var json = System.Text.Json.JsonSerializer.Serialize(invalid);
         var reads = new List<(string, Type, Exception?)>
         {

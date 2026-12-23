@@ -272,6 +272,123 @@ public class IdInstanceTests
             .IsEmpty();
     }
 
+    // A value is valid if Validate accepts it or it equals a pre-set instance.
+    [Test]
+    [Arguments("int", "-1", "-1", "0", "value > 0")]
+    [Arguments("byte", "0", "0", "1", "value > 1")]
+    [Arguments("long", "long.MinValue", "-9223372036854775808", "0", "value > 0")]
+    [Arguments("ulong", "0", "0", "1", "value > 1")]
+    [Arguments("string", "\"none\"", "none", "ab", "value.Length == 3")]
+    [Arguments(
+        "System.Guid",
+        "\"00000000-0000-0000-0000-000000000000\"",
+        "00000000-0000-0000-0000-000000000000",
+        "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        "value.ToString()[0] == '1'"
+    )]
+    [Arguments(
+        Ulid,
+        "\"00000000000000000000000000\"",
+        "00000000000000000000000000",
+        "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "value.ToString()[0] == '7'"
+    )]
+    public async Task CheckedEntryPoints_AcceptAPresetValue(
+        string backing,
+        string value,
+        string preset,
+        string invalid,
+        string rule,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            $$"""
+            using System;
+            using System.Text;
+            using NetEvolve.Ids;
+            [Id<{{backing}}>]
+            [IdInstance("Other", {{value}})]
+            [IdInstance("Alias", {{value}})]
+            public partial struct OrderId
+            {
+                private static string? Validate({{backing}} value) => {{rule}} ? null : "Nope.";
+            }
+            public static class Probe
+            {
+                public static string[] Run(string text)
+                {
+                    var raw = OrderId.Other.Value;
+                    var bytes = Encoding.UTF8.GetBytes(text);
+                    var parsed = OrderId.TryParse(text, null, out var a);
+                    var parsedChars = OrderId.TryParse(text.AsSpan(), null, out var b);
+                    var parsedBytes = OrderId.TryParse(bytes, null, out var c);
+                    var created = OrderId.TryCreate(raw, out var d, out var error);
+                    if (!(parsed && parsedChars && parsedBytes && created && error == null))
+                    {
+                        return new[] { "rejected: " + error };
+                    }
+
+                    return new[]
+                    {
+                        new OrderId(raw).ToString(),
+                        ((OrderId)raw).ToString(),
+                        OrderId.Parse(text, null).ToString(),
+                        OrderId.Parse(text.AsSpan(), null).ToString(),
+                        OrderId.Parse(bytes, null).ToString(),
+                        a.ToString(),
+                        b.ToString(),
+                        c.ToString(),
+                        d.ToString(),
+                    };
+                }
+
+                public static bool RejectsOthers(string text) => !OrderId.TryParse(text, null, out _);
+            }
+            """,
+            cancellationToken
+        );
+        var probe = assembly.GetType("Probe")!;
+
+        var values = (string[])probe.GetMethod("Run")!.Invoke(null, [preset])!;
+        var rejected = (bool)probe.GetMethod("RejectsOthers")!.Invoke(null, [invalid])!;
+
+        _ = await Assert.That(values).IsEquivalentTo(Enumerable.Repeat(preset, 9));
+        _ = await Assert.That(rejected).IsTrue();
+    }
+
+    [Test]
+    public async Task PresetValue_IsComparedAfterNormalizeInput(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var assembly = Load(
+            """
+            using NetEvolve.Ids;
+            [Id<string>]
+            [IdInstance("None", "NONE")]
+            public partial struct Code
+            {
+                private static string NormalizeInput(string value) => value.Trim().ToUpperInvariant();
+                private static string? Validate(string value) => value.Length == 3 ? null : "Nope.";
+            }
+            public static class Probe
+            {
+                public static string[] Run()
+                {
+                    var created = Code.TryCreate(" none ", out var id, out _);
+                    return new[] { new Code(" none ").Value, created ? id.Value : "rejected" };
+                }
+            }
+            """,
+            cancellationToken
+        );
+
+        var values = (string[])assembly.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)!;
+
+        _ = await Assert.That(values).IsEquivalentTo(["NONE", "NONE"]);
+    }
+
     private static string Read(string backing, string value, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

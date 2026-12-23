@@ -124,6 +124,33 @@ public class IdInstanceDiagnosticTests
         _ = await Assert.That(generated).Contains("public static OrderId Fine");
     }
 
+    // The members an ID with Validate has in addition.
+    [Test]
+    [Arguments("TryCreate")]
+    [Arguments("ValidationError")]
+    [Arguments("UnlessInstance")]
+    [Arguments("ThrowInvalidValue")]
+    [Arguments("FromParsed")]
+    [Arguments("ThrowInvalidText")]
+    public async Task Name_OfAValidationMember_ReportsNeid0016(string name, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = $$"""
+            using NetEvolve.Ids;
+            [Id<int>]
+            [IdInstance("{{name}}", 1)]
+            public partial struct OrderId
+            {
+                private static string? Validate(int value) => null;
+            }
+            """;
+
+        var (diagnostics, errors, _) = Run(source, cancellationToken);
+
+        _ = await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["NEID0016"]);
+        _ = await Assert.That(errors).IsEmpty();
+    }
+
     [Test]
     public async Task Name_DeclaredTwice_ReportsTheSecondAttribute(CancellationToken cancellationToken)
     {

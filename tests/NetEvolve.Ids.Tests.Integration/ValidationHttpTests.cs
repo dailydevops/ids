@@ -51,7 +51,15 @@ public class ValidationHttpTests
         try
         {
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
-            foreach (var (value, expected) in new[] { (1, HttpStatusCode.OK), (0, HttpStatusCode.BadRequest) })
+            foreach (
+                var (value, expected) in new[]
+                {
+                    (1, HttpStatusCode.OK),
+                    (0, HttpStatusCode.BadRequest),
+                    // BoundValidatedId.Unknown, which Validate rejects.
+                    (-1, HttpStatusCode.OK),
+                }
+            )
             {
                 using var route = await client.GetAsync(
                     new Uri($"{root}/validated/{value}", UriKind.Relative),
