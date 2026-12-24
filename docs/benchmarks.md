@@ -628,7 +628,7 @@ DOTNET_TieredPGO=0 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benc
 Measured once on .NET 11 only, with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET 11.0.1 (11.0.1, 11.0.126.57004), SDK 11.0.101, Intel Core Ultra 7 155H (22 logical cores), Windows 11, on 2026-12-21, at commit `66d7d91`.
 One process for the three classes (`GeneratorBenchmarks`, `ForeignGeneratorBenchmarks`, `BuildCostBenchmarks`); other builds and test runs shared the machine, so read the ratios inside one run and the standard deviations before the absolute times.
 
-To compare two builds of the generator in one run, point `IDS_BASELINE_GENERATOR` at another `NetEvolve.Ids.dll` (a build of the Roslyn 5.0 variant). The baseline is loaded into its own `AssemblyLoadContext`, and a `Generator` column (`Candidate`, `Baseline`) appears in `GeneratorBenchmarks` and `BuildCostBenchmarks`. Without the variable only `Candidate` runs.
+To compare two builds of the generator in one run, point `IDS_BASELINE_GENERATOR` at another `NetEvolve.Ids.dll` (a build of the Roslyn 5.0 variant). The baseline is loaded into its own `AssemblyLoadContext`, and a `Generator` column (`Candidate`, `Baseline`) appears in `GeneratorBenchmarks` and `BuildCostBenchmarks`. Without the variable only `Candidate` runs. `GeneratorBenchmarks` also has a `Features` column: with `True`, every declaration has a `NormalizeInput` method, a `Validate` method and one `[IdInstance]`. The "Compare benchmarks" workflow (`.github/workflows/benchmark-compare.yml`, started manually) compares two commits on one hosted runner.
 
 Both generators share the JIT state of the process, and BenchmarkDotNet runs `Baseline` first. `BuildCostBenchmarks` warms the JIT up once in the setup so the order barely matters (see below). For an exact allocation comparison use one process per build instead: run the benchmark for build A, then B, then A, then B again, and compare the pairs.
 
@@ -803,4 +803,4 @@ The benchmark classes with the prefix `Comparison` measure NetEvolve.Ids side by
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*Comparison*"
 ```
 
-The classes are `ComparisonEqualityBenchmarks`, `ComparisonHashCodeBenchmarks`, `ComparisonDictionaryLookupBenchmarks`, `ComparisonSpanFormatBenchmarks`, `ComparisonParseBenchmarks`, `ComparisonJsonBenchmarks`, `ComparisonEfCoreBenchmarks` and `ComparisonBuildCostBenchmarks`.
+The classes are `ComparisonEqualityBenchmarks`, `ComparisonHashCodeBenchmarks`, `ComparisonDictionaryLookupBenchmarks`, `ComparisonSpanFormatBenchmarks`, `ComparisonParseBenchmarks`, `ComparisonJsonBenchmarks`, `ComparisonEfCoreBenchmarks`, `ComparisonHookBenchmarks`, `ComparisonHookEfCoreBenchmarks` and `ComparisonBuildCostBenchmarks`. The two `Hook` classes compare IDs that normalize and validate their value with Vogen.

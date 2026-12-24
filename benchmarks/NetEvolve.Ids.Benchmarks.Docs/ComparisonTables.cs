@@ -15,6 +15,9 @@ internal static class ComparisonTables
     private static readonly string[] _generators = ["Ids", "StronglyTyped", "Vogen"];
     private static readonly string[] _libraries = ["Ids", "StronglyTyped", "Vogen", "VogenNoValidation"];
 
+    // The IDs with hooks are compared with Vogen only, which has the same features.
+    private static readonly string[] _hookLibraries = ["Ids", "Vogen"];
+
     // Label, class (without the Benchmarks suffix, which is added), type, method suffix; the row order of the page.
     private static readonly Dictionary<
         string,
@@ -50,6 +53,20 @@ internal static class ComparisonTables
             select ($"{operation.Item1}, `{TypeName(type)}`", "ComparisonJson", type, operation.Item2),
             .. from type in _types
             select ($"EF Core query, `{TypeName(type)}`", "ComparisonEfCore", type, string.Empty),
+        ],
+        ["ratio-hooks"] =
+        [
+            .. from operation in new[]
+            {
+                ("Create", "Create"),
+                ("TryCreate", "TryCreate"),
+                ("Parse", "Parse"),
+                ("JSON read", "Json"),
+            }
+            from type in _types
+            select ($"{operation.Item1}, `{TypeName(type)}`", "ComparisonHook", type, operation.Item2),
+            .. from type in _types
+            select ($"EF Core query, `{TypeName(type)}`", "ComparisonHookEfCore", type, string.Empty),
         ],
     };
 
@@ -97,10 +114,14 @@ internal static class ComparisonTables
             throw new InvalidDataException($"'{key}' is not a ratio table.");
         }
 
+        var hooks = key == "ratio-hooks";
+        var libraries = hooks ? _hookLibraries : _libraries;
         var lines = new List<string>
         {
-            "| Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |",
-            "|---|---:|---:|---:|---:|",
+            hooks
+                ? "| Operation, type | NetEvolve.Ids | Vogen |"
+                : "| Operation, type | NetEvolve.Ids | StronglyTypedId | Vogen | Vogen without validation |",
+            hooks ? "|---|---:|---:|" : "|---|---:|---:|---:|---:|",
         };
         foreach (var (label, className, type, suffix) in specs)
         {
@@ -124,7 +145,7 @@ internal static class ComparisonTables
             lines.Add(
                 Line([
                     label,
-                    .. _libraries
+                    .. libraries
                         .Select(library => Find(library))
                         .Select(row => row.Ratio + (row.IsNoisy ? Dagger : string.Empty)),
                 ])

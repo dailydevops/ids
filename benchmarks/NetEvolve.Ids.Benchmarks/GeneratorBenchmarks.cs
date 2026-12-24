@@ -56,6 +56,29 @@ public class GeneratorBenchmarks
     }
 #pragma warning restore CA1515
 
+    /// <summary>
+    /// Whether every ID declares <c>NormalizeInput</c>, <c>Validate</c> and one pre-set instance. <see langword="false"/>
+    /// are the declarations without any feature; a baseline generator that knows none of them ignores them.
+    /// </summary>
+    [Params(false, true)]
+    public bool Features { get; set; }
+
+    private string Declaration(string type, string name)
+    {
+        if (!Features)
+        {
+            return $"[Id<{type}>] partial struct {name};\n";
+        }
+
+        var instance = type switch
+        {
+            "string" => "\"system\"",
+            "System.Guid" => "\"01234567-89ab-cdef-8123-456789abcdef\"",
+            _ => "1",
+        };
+        return $"[Id<{type}>]\n[IdInstance(\"System\", {instance})]\npartial struct {name}\n{{\n    private static {type} NormalizeInput({type} value) => value;\n    private static string? Validate({type} value) => null;\n}}\n";
+    }
+
     /// <summary>Runs the generator once, so the benchmark starts from a populated cache.</summary>
     [GlobalSetup]
     public void Setup()
@@ -63,7 +86,7 @@ public class GeneratorBenchmarks
         var source = new StringBuilder("using NetEvolve.Ids;\n");
         for (var i = 0; i < DeclarationCount; i++)
         {
-            _ = source.Append("[Id<int>] partial struct SyntheticId").Append(i).Append(";\n");
+            _ = source.Append(Declaration("int", $"SyntheticId{i}"));
         }
 
         var tree = CSharpSyntaxTree.ParseText(source.ToString());
@@ -99,7 +122,8 @@ public class GeneratorBenchmarks
             .Range(0, DeclarationCount)
             .Select(i =>
                 CSharpSyntaxTree.ParseText(
-                    $"namespace Synthetic.Ids;\nusing NetEvolve.Ids;\n[Id<{_backingTypes[i % _backingTypes.Length]}>] partial struct PerFileId{i};\n"
+                    "namespace Synthetic.Ids;\nusing NetEvolve.Ids;\n"
+                        + Declaration(_backingTypes[i % _backingTypes.Length], $"PerFileId{i}")
                 )
             )
             .Append(CSharpSyntaxTree.ParseText("class Unrelated { }"))

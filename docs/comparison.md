@@ -98,10 +98,11 @@ Generated tables: every table of this section sits between a marker pair named
 benchmarks:KEY:start and benchmarks:KEY:end (written as HTML comments). The tables
 between the markers are generated and must not be edited by hand. Headings and
 text outside the markers are maintained by hand. Keys:
-ratio-equality, ratio-format-parse, ratio-json-efcore, build-cost, environment,
+ratio-equality, ratio-format-parse, ratio-json-efcore, ratio-hooks, build-cost, environment,
 raw-comparison-equality, raw-comparison-hash-code, raw-comparison-dictionary-lookup,
 raw-comparison-span-format, raw-comparison-parse, raw-comparison-json,
-raw-comparison-ef-core, raw-comparison-build-cost.
+raw-comparison-ef-core, raw-comparison-hook, raw-comparison-hook-ef-core,
+raw-comparison-build-cost.
 -->
 
 Each library is declared as its documentation recommends: `[Id<T>]`; `[StronglyTypedId(Template.Int)]` with the `int-efcore`, `guid-efcore` and `string-efcore` templates for EF Core; `[ValueObject<T>(conversions: Conversions.Default | Conversions.EfCoreValueConverter)]` created with `From`. "Vogen without validation" is the same declaration compiled with the documented switch `VOGEN_NO_VALIDATION`, which removes the initialization check Vogen includes by default; it lives in `benchmarks/NetEvolve.Ids.Benchmarks.VogenNoValidation`. Types are `int`, `System.Guid` and `string` where the operation applies. The classes are the `Comparison*` classes of `benchmarks/NetEvolve.Ids.Benchmarks`, listed in [benchmarks.md](benchmarks.md#comparison-with-stronglytypedid-and-vogen).
@@ -162,6 +163,14 @@ Raw = 1.00 in every row; lower is faster. Compare ratios inside a table, not tim
 <!-- benchmarks:ratio-json-efcore:end -->
 
 † standard deviation above 10 % of the mean: the ratio of a marked cell is not a difference. A group whose raw baseline is noisy is left out of the ratio tables; its figures are in the raw tables below.
+
+#### IDs with `NormalizeInput` and `Validate`
+
+NetEvolve.Ids and Vogen with the same rules, written once in `CheckRules`: an `int` greater than 0, a `Guid` that is not empty, a `string` that is trimmed and has 1 to 64 characters. The raw value applies the same rules by hand. Every row takes a valid, already normalized input. The EF Core raw row does not check the value it reads.
+
+<!-- benchmarks:ratio-hooks:start -->
+
+<!-- benchmarks:ratio-hooks:end -->
 
 ### Build cost
 
@@ -387,6 +396,18 @@ Columns: `Ratio` to the raw value, `Mean` per operation, `Allocated` per operati
 | StringVogenNoValidation | 1.01 | 15.08 μs | 8.27 KB |
 
 <!-- benchmarks:raw-comparison-ef-core:end -->
+
+#### `ComparisonHookBenchmarks`: IDs with `NormalizeInput` and `Validate`, one operation is one value
+
+<!-- benchmarks:raw-comparison-hook:start -->
+
+<!-- benchmarks:raw-comparison-hook:end -->
+
+#### `ComparisonHookEfCoreBenchmarks`: one query by key on in-memory SQLite, one operation is one query
+
+<!-- benchmarks:raw-comparison-hook-ef-core:start -->
+
+<!-- benchmarks:raw-comparison-hook-ef-core:end -->
 
 #### `ComparisonBuildCostBenchmarks`: 50 IDs, one operation is one generator run or one emit of the compilation
 

@@ -25,7 +25,7 @@ jobs:
     name: Refresh docs/comparison.md
     if: github.repository == 'dailydevops/ids' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # The comparison classes take about 53 minutes per runtime on the measuring machine; one runtime runs here,
+    # The comparison classes take about 75 minutes per runtime on the measuring machine; one runtime runs here,
     # on a hosted runner that can be slower, plus restore and build.
     timeout-minutes: 180
     permissions:

@@ -98,6 +98,38 @@ public class ComparisonTablesTests
     }
 
     [Test]
+    public async Task Ratio_Hooks_ComparesNetEvolveIdsAndVogenPerOperationAndType(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var table = ComparisonTables.Ratio("ratio-hooks", BenchmarkFixtures.Results());
+
+        _ = await Assert
+            .That(table)
+            .IsEqualTo(
+                """
+                | Operation, type | NetEvolve.Ids | Vogen |
+                |---|---:|---:|
+                | Create, `int` | 1.10 | 1.30 |
+                | Create, `Guid` | 1.10 | 1.30 |
+                | Create, `string` | 1.10 | 1.30 |
+                | TryCreate, `int` | 1.10 | 1.30 |
+                | TryCreate, `Guid` | 1.10 | 1.30 |
+                | TryCreate, `string` | 1.10 | 1.30 |
+                | Parse, `int` | 1.10 | 1.30 |
+                | Parse, `Guid` | 1.10 | 1.30 |
+                | Parse, `string` | 1.10 | 1.30 |
+                | JSON read, `int` | 1.10 | 1.30 |
+                | JSON read, `Guid` | 1.10 | 1.30 |
+                | JSON read, `string` | 1.10 | 1.30 |
+                | EF Core query, `int` | 1.10 | 1.30 |
+                | EF Core query, `Guid` | 1.10 | 1.30 |
+                | EF Core query, `string` | 1.10 | 1.30 |
+                """.ReplaceLineEndings("\n")
+            );
+    }
+
+    [Test]
     public async Task Ratio_BaselineIsNoisy_LeavesTheGroupOut(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
