@@ -2,11 +2,62 @@ namespace NetEvolve.Ids.Tests.Unit.Foreign;
 
 using Microsoft.CodeAnalysis;
 using NetEvolve.Ids.Tests.Unit.Generator;
+using NetEvolve.Ids.Tests.Unit.Integration;
 
-/// <summary>How an ID of a referenced assembly with a hook is recognized: by its generated <c>TryCreate</c>.</summary>
+/// <summary>How an ID of a referenced assembly with a hook is recognized: by the generated marker type.</summary>
 public class ForeignHookTests
 {
-    private const string Request = "using NetEvolve.Ids;\n[assembly: IdSupportEntityFramework<Domain.OrderId>]";
+    private const string OwnTryCreate =
+        "public static bool TryCreate(int value, out OrderId id, out string? error) { id = default; error = null; return true; }";
+
+    [Test]
+    [Arguments("EntityFramework")]
+    [Arguments("Dapper")]
+    public async Task HookWithOwnTryCreate_EmitsTheUncheckedAccess(
+        string integration,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var source = Generate(
+            $"[Id<int>] public partial struct OrderId {{ static string? Validate(int value) => null; {OwnTryCreate} }}",
+            cancellationToken,
+            integration
+        );
+
+        _ = await Assert.That(source).Contains("UnsafeAccessorKind.Constructor");
+    }
+
+    // The unchecked constructor steps aside for one of the user with the same parameters, so the accessor has to follow.
+    [Test]
+    public async Task HookWithMarkedConstructorOfTheUser_AccessesTheGeneratedOne(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var source = Generate(
+            "[Id<int>] public partial struct OrderId { static string? Validate(int value) => null; private OrderId(int value, System.ValueTuple unused) => _value = value; }",
+            cancellationToken
+        );
+
+        _ = await Assert
+            .That(source)
+            .Contains("Unchecked(int value, global::System.ValueTuple unused0, global::System.ValueTuple unused1);");
+    }
+
+    // A primary constructor is the constructor of the user: there is no unchecked one.
+    [Test]
+    public async Task HookWithPrimaryConstructor_CastsAsBefore(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var source = Generate(
+            "[Id<int>] public partial struct OrderId(int value) { private readonly int _value = value; static string? Validate(int value) => null; }",
+            cancellationToken
+        );
+
+        _ = await Assert.That(source).DoesNotContain("UnsafeAccessor");
+    }
 
     [Test]
     public async Task GeneratedTryCreate_EmitsTheUncheckedAccess(CancellationToken cancellationToken)
@@ -21,7 +72,7 @@ public class ForeignHookTests
         _ = await Assert.That(source).Contains("UnsafeAccessorKind.Constructor");
     }
 
-    // A TryCreate the user wrote is no marker: there is no private constructor behind it.
+    // A TryCreate the user wrote is no marker: without a hook there is no private constructor behind it.
     [Test]
     [Arguments("[Id<int>] public partial struct OrderId;")]
     [Arguments(
@@ -37,7 +88,11 @@ public class ForeignHookTests
         _ = await Assert.That(source).Contains("value => (global::Domain.OrderId)value");
     }
 
-    private static string Generate(string id, CancellationToken cancellationToken)
+    private static string Generate(
+        string id,
+        CancellationToken cancellationToken,
+        string integration = "EntityFramework"
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         var domain = GeneratorHarness.EmitDomain(
@@ -47,8 +102,19 @@ public class ForeignHookTests
         );
         var compilation = GeneratorHarness.CreateCompilation(
             "Infra",
-            Request,
-            [.. GeneratorHarness.EfCoreReferences(), MetadataReference.CreateFromImage(domain)],
+            $"using NetEvolve.Ids;\n[assembly: IdSupport{integration}<Domain.OrderId>]",
+            [
+                .. GeneratorHarness.EfCoreReferences(),
+                GeneratorHarness
+                    .CreateCompilation(
+                        "Dapper",
+                        DapperReferences.Current,
+                        GeneratorHarness.EfCoreReferences(),
+                        cancellationToken
+                    )
+                    .ToMetadataReference(),
+                MetadataReference.CreateFromImage(domain),
+            ],
             cancellationToken
         );
         var (updated, driver) = GeneratorHarness.Run(compilation, cancellationToken);

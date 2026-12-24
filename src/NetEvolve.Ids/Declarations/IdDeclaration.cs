@@ -36,7 +36,8 @@ using NetEvolve.Ids.Integration;
 /// <param name="Instances">The <c>[IdInstance]</c> attributes, valid or not.</param>
 /// <param name="IsForeign">Whether the ID is declared in a referenced assembly and its integrations are requested through <c>[assembly: IdSupport…&lt;T&gt;]</c>. Its integration types are then emitted as non-nested types.</param>
 /// <param name="ReusedIntegrations">Foreign IDs only: integrations whose generated nested types the declaring assembly already contains, so the requesting assembly refers to them instead of emitting its own.</param>
-/// <param name="HasValidate">Whether the ID has a <c>Validate</c> method, so checked entry points can reject a value. For a foreign ID: whether it has any hook, as it may have this one.</param>
+/// <param name="HasValidate">Whether the ID has a <c>Validate</c> method, so checked entry points can reject a value. For a foreign ID: whether it has a hook and the generated <c>TryCreate</c>, as it may have this one.</param>
+/// <param name="UncheckedMarkers">Foreign IDs only: the number of <c>ValueTuple</c> parameters of the unchecked constructor, zero without a hook.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -65,11 +66,12 @@ internal sealed record IdDeclaration(
     bool HasExcludeFromCodeCoverageAttribute = false,
     bool HasNormalizeInput = false,
     bool HasValidate = false,
-    EquatableArray<IdInstance> Instances = default
+    EquatableArray<IdInstance> Instances = default,
+    int UncheckedMarkers = 0
 )
 {
     /// <summary>Whether a hook exists, so database reads use a private constructor.</summary>
-    internal bool HasHook => HasNormalizeInput || HasValidate;
+    internal bool HasHook => HasNormalizeInput || HasValidate || UncheckedMarkers > 0;
 
     /// <summary>Whether the backing type is not supported, so no ID can be generated.</summary>
     internal bool HasUnsupportedBackingType => !BackingIsSupported;

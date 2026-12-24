@@ -15,8 +15,8 @@ using NetEvolve.Ids.Integration;
 /// A type counts as generated ID when it is a plain, non-generic struct of a referenced assembly that carries the
 /// <c>NetEvolve.Ids.IdAttribute&lt;T&gt;</c> of its own assembly (the attribute is internal in every project and persists
 /// in the metadata) and has the public shape the generated code relies on: the constructor and the <c>Value</c> of the
-/// backing type and the explicit conversions to and from it. An ID with a hook additionally has the generated
-/// <c>TryCreate</c>.
+/// backing type and the explicit conversions to and from it. An ID with a hook additionally has the private nested type
+/// <c>__Unchecked</c>.
 /// </remarks>
 internal static class ForeignIdFactory
 {
@@ -236,12 +236,12 @@ internal static class ForeignIdFactory
             false,
             true,
             reused,
-            HasValidate: HasGeneratedTryCreate(type, backing)
+            HasValidate: HasGeneratedTryCreate(type, backing),
+            UncheckedMarkers: type.GetTypeMembers(UncheckedConstruction.MarkerType).FirstOrDefault()?.Arity ?? 0
         );
     }
 
-    // The TryCreate the generator adds to an ID with a hook, the public sign of its private constructor. A TryCreate of the
-    // user carries no such attribute on the method.
+    // The TryCreate the generator adds to an ID with a hook. A TryCreate of the user carries no such attribute on the method.
     private static bool HasGeneratedTryCreate(INamedTypeSymbol type, ITypeSymbol backing) =>
         type.GetMembers("TryCreate")
             .OfType<IMethodSymbol>()

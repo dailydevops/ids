@@ -30,6 +30,8 @@ namespace Shop
 
         private OrderId(int value, global::System.ValueTuple unused0) => _value = value;
 
+        private static class __Unchecked<T0> { }
+
         [GeneratedCode("NetEvolve.Ids", "{version}")]
         public static bool TryCreate(int value, out OrderId id, [NotNullWhen(false)] out string? error)
         {

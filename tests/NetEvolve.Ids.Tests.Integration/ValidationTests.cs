@@ -120,6 +120,23 @@ public class ValidationTests
             .IsEqualTo(foreign);
     }
 
+    // The TryCreate of the user replaces the generated one; the referencing project still has to see the hook.
+    [Test]
+    public async Task ForeignIdWithOwnTryCreate_AcceptsTheStoredValue(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(cancellationToken);
+        var converter =
+            new global::NetEvolve.Ids.ForeignIds.NetEvolve_Ids_Xample_Domain_ForeignTryCreateId.EfCoreValueConverter();
+
+        var read = (ForeignTryCreateId)converter.ConvertFromProvider(0)!;
+        var queried = await connection.QuerySingleAsync<ForeignTryCreateId>("SELECT 0");
+
+        _ = await Assert.That(read.Value).IsEqualTo(0);
+        _ = await Assert.That(queried.Value).IsEqualTo(0);
+    }
+
     // EF Core creates temporary negative keys through the converter; they must pass Validate by.
     [Test]
     public async Task IdentityKey_IsAddedSavedAndReadBack(CancellationToken cancellationToken)

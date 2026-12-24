@@ -171,8 +171,9 @@ public partial struct TenantCode
 - Entity Framework Core and Dapper **do not** call the method: stored values are read as they are, through a private
   constructor that the generator adds to such an ID.
 - `default` and `Empty` are not normalized.
-- `TryCreate(T value, out TId id, out string? error)` is generated for an ID with the method or with `Validate`. It also tells a project
-  that requests integrations for the ID of a referenced project how to read it from a database.
+- `TryCreate(T value, out TId id, out string? error)` is generated for an ID with the method or with `Validate`, unless you
+  declare it yourself. A project that requests integrations for the ID of a referenced project reads it from a database without the
+  method either way.
 - If you declare the constructor for the backing type yourself, the method does not run there
   ([NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md)). A method with another
   signature is ignored ([NEID0013](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0013.md)).
