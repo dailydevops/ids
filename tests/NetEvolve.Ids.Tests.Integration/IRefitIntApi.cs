@@ -39,4 +39,17 @@ public interface IRefitIntApi
         [Body] RefitBody<RefitIntId> body,
         CancellationToken cancellationToken = default
     );
+
+    [Post("/items")]
+    Task FormAsync(
+        [Body(BodySerializationMethod.UrlEncoded)] RefitForm<RefitIntId> form,
+        CancellationToken cancellationToken = default
+    );
+
+    [Post("/items")]
+    Task NextToBodyAsync(
+        RefitQuery<RefitIntId> query,
+        [Body] string body,
+        CancellationToken cancellationToken = default
+    );
 }

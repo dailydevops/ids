@@ -9,8 +9,9 @@ using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Generator;
 
 /// <summary>
-/// Warns when an ID of this project is sent as a query value of a Refit method and Refit would silently drop it: the
-/// Refit source generator does not see what this generator adds to the ID, only the hand-written declarations.
+/// Warns when an ID of this project is sent as a query value or in a form-url-encoded body of a Refit method and Refit
+/// would silently drop it: the Refit source generator does not see what this generator adds to the ID, only the
+/// hand-written declarations.
 /// </summary>
 /// <remarks>
 /// Mirrors the classification of the Refit generator (version 14 and later) as far as the loss is silent. Collections
@@ -21,8 +22,8 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
 {
     internal static readonly DiagnosticDescriptor QueryId = new(
         "NEID0017",
-        "ID is not sent as a Refit query value",
-        "Refit leaves '{0}' out of the query without an error, declare it as 'partial struct {0} : System.IFormattable'",
+        "ID is not sent by Refit",
+        "Refit leaves '{0}' out of the request without an error, declare it as 'partial struct {0} : System.IFormattable'",
         "Usage",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
@@ -84,11 +85,18 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
         );
         var search = new Search(context.Compilation.Assembly, placeholders);
         var isMultipart = Find(method, "MultipartAttribute") is not null;
-        var hasImplicitBody = verb.AttributeClass!.Name is "PostAttribute" or "PutAttribute" or "PatchAttribute";
+        // With an explicit [Body] there is no implicit one. Two implicit bodies are an error in Refit.
+        var hasImplicitBody =
+            verb.AttributeClass!.Name is "PostAttribute" or "PutAttribute" or "PatchAttribute"
+            && !method.Parameters.Any(static p => Find(p, "BodyAttribute") is not null);
 
         foreach (var parameter in method.Parameters)
         {
-            if (IsSentAsQuery(parameter, placeholders, isMultipart, hasImplicitBody, out var urlName))
+            if (IsFormBody(parameter))
+            {
+                search.FormBody(parameter);
+            }
+            else if (IsSentAsQuery(parameter, placeholders, isMultipart, hasImplicitBody, out var urlName))
             {
                 search.Parameter(parameter, urlName);
             }
@@ -156,6 +164,14 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
             );
     }
 
+    // Every other serialization method goes through the content serializer, which sends the ID.
+    private static bool IsFormBody(IParameterSymbol parameter) =>
+        Find(parameter, "BodyAttribute") is { } body
+        && body.ConstructorArguments.Any(static a =>
+            a.Type is INamedTypeSymbol { Name: "BodySerializationMethod" } method
+            && method.GetMembers("UrlEncoded").OfType<IFieldSymbol>().Any(f => Equals(f.ConstantValue, a.Value))
+        );
+
     // Not a list pattern: it needs System.Index, which netstandard2.0 does not have.
     private static string? FirstString(AttributeData? attribute) =>
         attribute is { ConstructorArguments.Length: > 0 } ? attribute.ConstructorArguments[0].Value as string : null;
@@ -188,7 +204,7 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    /// <summary>Walks the query parameters of one method the way the Refit generator flattens them.</summary>
+    /// <summary>Walks the parameters of one method the way the Refit generator flattens them.</summary>
     private sealed class Search(IAssemblySymbol assembly, HashSet<string> placeholders)
     {
         public List<(IParameterSymbol Parameter, INamedTypeSymbol Id)> Lost { get; } = [];
@@ -219,11 +235,21 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
             }
         }
 
+        // A dictionary or collection as the whole body is written at run time, and so is an interface.
+        public void FormBody(IParameterSymbol parameter)
+        {
+            if (parameter.Type.TypeKind != TypeKind.Interface && ElementOf(parameter.Type, "IEnumerable", 1) is null)
+            {
+                Properties(parameter, parameter.Type, urlName: null, new(SymbolEqualityComparer.Default), isForm: true);
+            }
+        }
+
         private void Properties(
             IParameterSymbol parameter,
             ITypeSymbol type,
             string? urlName,
-            HashSet<ITypeSymbol> visited
+            HashSet<ITypeSymbol> visited,
+            bool isForm = false
         )
         {
             // Scalars (every ID is IFormattable here) are sent as they are.
@@ -246,7 +272,7 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
                 foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
                 {
                     if (
-                        !IsSent(property)
+                        !IsSent(property, isForm)
                         || !names.Add(property.Name)
                         // {filter.Name} puts the property into the path.
                         || (urlName is not null && placeholders.Contains($"{urlName}.{property.Name}"))
@@ -263,8 +289,20 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
                     else if (ElementOf(propertyType, "IEnumerable", 1) is { } element)
                     {
                         // A dictionary is an enumerable of pairs.
-                        var value = ElementOf(propertyType, "IDictionary", 2) ?? element;
-                        UsesReflection |= UnseenId(Unwrap(value)) is not null;
+                        var value = ElementOf(propertyType, "IDictionary", 2);
+                        if (!isForm)
+                        {
+                            UsesReflection |= UnseenId(Unwrap(value ?? element)) is not null;
+                        }
+                        // A form body sends collections, but flattens the values of a dictionary.
+                        else if (value is not null)
+                        {
+                            Nested(parameter, Unwrap(value), visited);
+                        }
+                    }
+                    else if (isForm)
+                    {
+                        Nested(parameter, propertyType, visited);
                     }
                     else
                     {
@@ -274,8 +312,22 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        // A property with a format is sent as one value, whatever its type is.
-        private static bool IsSent(IPropertySymbol property) =>
+        // In a form body Refit writes a nested interface or abstract class at run time, which sends the ID.
+        private void Nested(IParameterSymbol parameter, ITypeSymbol type, HashSet<ITypeSymbol> visited)
+        {
+            if (UnseenId(type) is { } id)
+            {
+                Lost.Add((parameter, id));
+            }
+            else if (!type.IsAbstract)
+            {
+                Properties(parameter, type, urlName: null, visited, isForm: true);
+            }
+        }
+
+        // A form body knows no ignore attribute and no format. In the query, a property with a format is sent as one
+        // value, whatever its type is.
+        private static bool IsSent(IPropertySymbol property, bool isForm) =>
             property
                 is {
                     DeclaredAccessibility: Accessibility.Public,
@@ -283,10 +335,13 @@ internal sealed class RefitQueryIdAnalyzer : DiagnosticAnalyzer
                     IsIndexer: false,
                     GetMethod.DeclaredAccessibility: Accessibility.Public,
                 }
-            && !property
+            && (isForm || !IsIgnoredInQuery(property));
+
+        private static bool IsIgnoredInQuery(IPropertySymbol property) =>
+            property
                 .GetAttributes()
                 .Any(static a => a.AttributeClass?.Name is "JsonIgnoreAttribute" or "IgnoreDataMemberAttribute")
-            && !(
+            || (
                 Find(property, "QueryAttribute") is { } query
                 && query.NamedArguments.Any(static a => a.Key == "Format" && a.Value.Value is string { Length: > 0 })
             );

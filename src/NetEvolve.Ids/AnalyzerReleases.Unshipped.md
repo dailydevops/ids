@@ -21,5 +21,5 @@ NEID0013 | Usage | Warning | Hook method has the wrong signature
 NEID0014 | Usage | Warning | Own constructor bypasses the hook
 NEID0015 | Usage | Error | Value of an instance does not fit the backing type
 NEID0016 | Usage | Error | Name of an instance cannot be used
-NEID0017 | Usage | Warning | ID is not sent as a Refit query value
+NEID0017 | Usage | Warning | ID is not sent by Refit
 NEIDFIX | Usage | Hidden | Not a rule, marks the place of a code fix
