@@ -26,6 +26,8 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" Condition=" '$(TargetFramework)' == 'net11.0' " />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" Condition=" '$(TargetFramework)' == 'net10.0' " />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
+    <PackageVersion Include="Microting.EntityFrameworkCore.MySql" Version="10.0.16" Condition=" '$(TargetFramework)' == 'net10.0' " />
+    <PackageVersion Include="Microting.EntityFrameworkCore.MySql" Version="11.0.1" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup Label="Marten document store for the compatibility tests">
     <PackageVersion Include="Marten" Version="9.64.2" />
@@ -64,6 +66,7 @@
     <PackageVersion Include="NSwag.Generation" Version="14.8.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.MySql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="TUnit" Version="1.95.10" />
     <PackageVersion Include="TUnit.Mocks" Version="1.95.10" />

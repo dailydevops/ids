@@ -178,6 +178,7 @@ public class HookTests
     [Test]
     [Arguments(Provider.SqlServer)]
     [Arguments(Provider.PostgreSql)]
+    [Arguments(Provider.MySql)]
     public async Task ServerDatabase_SavesIdentityKeysAndReadsStoredValuesAsTheyAre(
         Provider provider,
         CancellationToken cancellationToken
@@ -191,10 +192,7 @@ public class HookTests
             ["Database"] = "hooks",
         }.ConnectionString;
         var builder = new DbContextOptionsBuilder<HookContext>();
-        _ =
-            provider == Provider.SqlServer
-                ? builder.UseSqlServer(connectionString)
-                : builder.UseNpgsql(connectionString);
+        _ = builder.UseProvider(provider, connectionString);
         await using var context = new HookContext(builder.Options);
         _ = await context.Database.EnsureCreatedAsync(cancellationToken);
         var row = new HookRow { Code = new("abc"), Foreign_ = new("def") };

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 /// <summary>
 /// An <see cref="int"/> or <see cref="long"/> ID key that the database generates through a HiLo sequence or a sequence default.
 /// Each provider gets its own database on the shared server, so the tables of these tests do not meet the seeded ones.
+/// SQL Server and PostgreSQL only: MySQL has no sequences, so neither HiLo nor a sequence default exists there.
 /// </summary>
 public class KeyGenerationTests
 {

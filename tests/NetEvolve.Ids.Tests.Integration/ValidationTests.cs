@@ -135,6 +135,7 @@ public class ValidationTests
     [Test]
     [Arguments(Provider.SqlServer)]
     [Arguments(Provider.PostgreSql)]
+    [Arguments(Provider.MySql)]
     public async Task ServerDatabase_IdentityKey_IsAddedSavedAndReadBack(
         Provider provider,
         CancellationToken cancellationToken
@@ -148,10 +149,7 @@ public class ValidationTests
             ["Database"] = "validation",
         }.ConnectionString;
         var builder = new DbContextOptionsBuilder<ValidationContext>();
-        _ =
-            provider == Provider.SqlServer
-                ? builder.UseSqlServer(connectionString)
-                : builder.UseNpgsql(connectionString);
+        _ = builder.UseProvider(provider, connectionString);
 
         await RoundTrip(builder.Options, cancellationToken);
     }
