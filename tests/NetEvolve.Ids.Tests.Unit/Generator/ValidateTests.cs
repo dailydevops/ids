@@ -188,7 +188,7 @@ public class ValidateTests
             warningsAsErrors: false
         );
 
-        _ = await Assert.That(probe.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)).IsEqualTo(true);
+        _ = await Assert.That((bool)probe.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)!).IsTrue();
     }
 
     [Test]
