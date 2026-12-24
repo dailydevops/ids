@@ -386,6 +386,16 @@ internal static class GeneratedSource
         return name.Append(declaration.Name);
     }
 
+    /// <summary>
+    /// The members a converter of an ID with <c>Validate</c> reads values with: <c>__FromRaw</c> goes through the public
+    /// <c>TryCreate</c> and throws <paramref name="exception"/> with its message.
+    /// </summary>
+    internal static string ValidatedCreation(IdDeclaration declaration, string name, string exception, string indent) =>
+        $"private static {name} __FromRaw({declaration.BackingType} value) =>\n"
+        + $"{indent}    {name}.TryCreate(value, out var id, out var error) ? id : __Invalid(error);\n\n"
+        + $"{indent}[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]\n"
+        + $"{indent}private static {name} __Invalid(string? error) => throw new {exception}(error!);";
+
     internal static string GetAccessibility(Accessibility accessibility) =>
         accessibility switch
         {

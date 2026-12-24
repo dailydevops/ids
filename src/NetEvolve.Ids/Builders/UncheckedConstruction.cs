@@ -38,7 +38,7 @@ internal static class UncheckedConstruction
     /// </summary>
     internal static string Create(IdDeclaration declaration, string name, string value)
     {
-        if (!declaration.HasNormalizeInput)
+        if (!declaration.HasHook)
         {
             return $"new {name}({value})";
         }
@@ -52,7 +52,7 @@ internal static class UncheckedConstruction
     /// foreign ID. Empty otherwise, else followed by a blank line.
     /// </summary>
     internal static string Accessor(IdDeclaration declaration, string name, string indent) =>
-        declaration is { HasNormalizeInput: true, IsForeign: true }
+        declaration is { HasHook: true, IsForeign: true }
             ? $"[global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]\n{indent}private static extern {name} Unchecked({declaration.BackingType} value{Parameters(declaration)});\n\n{indent}"
             : string.Empty;
 

@@ -51,3 +51,9 @@ using NetEvolve.Ids.Xample.Domain;
 
 [assembly: IdSupportEntityFramework<ForeignNormalizedId>]
 [assembly: IdSupportDapper<ForeignNormalizedId>]
+
+[assembly: IdSupportEntityFramework<ForeignValidatedId>]
+[assembly: IdSupportDapper<ForeignValidatedId>]
+[assembly: IdSupportSystemTextJson<ForeignValidatedId>]
+[assembly: IdSupportMessagePack<ForeignValidatedId>]
+[assembly: IdSupportOrleans<ForeignValidatedId>]

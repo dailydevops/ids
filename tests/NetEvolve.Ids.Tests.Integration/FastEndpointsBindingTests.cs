@@ -31,6 +31,10 @@ public class FastEndpointsBindingTests
         new ListRequest<int>(),
         new ArrayRequest(),
         new EnumerableRequest(),
+        new ValidatedRouteEndpoint(),
+        new ValidatedQueryEndpoint(),
+        new ValidatedBodyEndpoint(),
+        new ValidatedQueryRequest(),
     ];
 
     [Test]

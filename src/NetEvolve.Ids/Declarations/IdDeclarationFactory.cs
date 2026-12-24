@@ -242,7 +242,10 @@ internal static class IdDeclarationFactory
             HasGeneratedCodeAttribute: attributes.HasGeneratedCode,
             HasExcludeFromCodeCoverageAttribute: attributes.HasExcludeFromCodeCoverage,
             HasNormalizeInput: declaresMembers
-                && Hooks.HasNormalizeInput(symbol, backingType)
+                && Hooks.Has(symbol, backingType, Hooks.NormalizeInput)
+                && !HasPrimaryConstructor(symbol, cancellationToken),
+            HasValidate: declaresMembers
+                && Hooks.Has(symbol, backingType, Hooks.Validate)
                 && !HasPrimaryConstructor(symbol, cancellationToken)
         );
     }

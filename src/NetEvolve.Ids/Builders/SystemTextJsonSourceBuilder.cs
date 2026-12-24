@@ -79,6 +79,10 @@ internal static class SystemTextJsonSourceBuilder
                             return raw.Item2;
                         }
                 """;
+        var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
+        var validated = declaration.HasValidate
+            ? $"\n\n            {GeneratedSource.ValidatedCreation(declaration, name, $"{json}JsonException", "            ")}"
+            : string.Empty;
         // A converter attribute the user applied wins; a second one would be CS0579.
         var attribute =
             declaration.HasJsonConverterAttribute || declaration.IsForeign
@@ -99,7 +103,7 @@ internal static class SystemTextJsonSourceBuilder
                 {pad}    && (!reader.HasValueSequence && !reader.ValueIsEscaped
                 {pad}        ? {type}.TryParse(reader.ValueSpan, NumberStyles.{styles}, CultureInfo.InvariantCulture, out var number)
                 {pad}        : {type}.TryParse(reader.GetString(), NumberStyles.{styles}, CultureInfo.InvariantCulture, out number))
-                {pad}    ? new {name}(number)
+                {pad}    ? {create}(number)
                 {pad}
                 """
             : string.Empty;
@@ -140,7 +144,7 @@ internal static class SystemTextJsonSourceBuilder
                         ) =>
                             reader.TokenType == {{json}}JsonTokenType.Null
                                 ? throw new {{json}}JsonException("A JSON null cannot be converted to a non-nullable {{label}}.")
-                                {{numberInString}}: new {{name}}(Raw(options).Read(ref reader, typeof({{type}}), options)!);
+                                {{numberInString}}: {{create}}(Raw(options).Read(ref reader, typeof({{type}}), options)!);
 
                         public override void Write(
                             {{json}}Utf8JsonWriter writer,
@@ -152,7 +156,7 @@ internal static class SystemTextJsonSourceBuilder
                             ref {{json}}Utf8JsonReader reader,
                             global::System.Type typeToConvert,
                             {{json}}JsonSerializerOptions options
-                        ) => new {{name}}(Raw(options).ReadAsPropertyName(ref reader, typeof({{type}}), options)!);
+                        ) => {{create}}(Raw(options).ReadAsPropertyName(ref reader, typeof({{type}}), options)!);
 
                         public override void WriteAsPropertyName(
                             {{json}}Utf8JsonWriter writer,
@@ -160,7 +164,7 @@ internal static class SystemTextJsonSourceBuilder
                             {{json}}JsonSerializerOptions options
                         ) => Raw(options).WriteAsPropertyName(writer, value.Value, options);
 
-                        {{rawMember}}
+                        {{rawMember}}{{validated}}
                     }
                 """;
 

@@ -27,7 +27,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 | Class, record | ❌ | ❌ | ✅ |
 | Backing types | ✅ 11 types | 🟡 4 built in, more by template | ✅ any type |
 | Custom backing types | ❌ | ✅ template | ✅ |
-| Validation | 🟡 `string` rejects `null` | 🟡 `string` rejects `null` | ✅ `Validate` method |
+| Validation | ✅ `Validate` method | 🟡 `string` rejects `null` | ✅ `Validate` method |
 | Normalization | ✅ `NormalizeInput` method | ❌ | ✅ |
 | Pre-set instances | ❌ | ❌ | ✅ |
 | Custom code generation | ❌ | ✅ templates | 🟡 options only |
@@ -43,7 +43,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 |---|---|---|---|
 | `Value`, equality, comparison, operators | ✅ | ✅ | ✅ |
 | `Empty` | ✅ | ✅ | ❌ |
-| Creation that reports instead of throwing | 🟡 `TryCreate`, with `NormalizeInput` | ❌ | ✅ `TryFrom` |
+| Creation that reports instead of throwing | 🟡 `TryCreate`, with `NormalizeInput` or `Validate` | ❌ | ✅ `TryFrom` |
 | `IsEmpty` | ✅ | ❌ | ❌ |
 | `IFormattable`, `ISpanFormattable`, `IUtf8SpanFormattable` | ✅ | ✅ | ✅ |
 | `IParsable<T>`, `ISpanParsable<T>`, `IUtf8SpanParsable<T>` | ✅ | ✅ | ✅ |
@@ -89,7 +89,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 
 - **NetEvolve.Ids**: IDs of the supported backing types in .NET 8+ projects that use several integrations, picked up from the references.
 - **StronglyTypedId**: IDs that need custom generated code or custom backing types, or projects older than .NET 8.
-- **Vogen**: value objects with validation or normalization, class or record types, or wrapped types other than IDs.
+- **Vogen**: class or record types, pre-set instances, or wrapped types other than IDs.
 
 ## Benchmarks
 

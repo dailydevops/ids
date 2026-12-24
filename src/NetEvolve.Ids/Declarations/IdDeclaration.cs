@@ -32,9 +32,10 @@ using NetEvolve.Ids.Integration;
 /// <param name="HasNewtonsoftJsonConverterAttribute">Whether any part of the declaration already carries <c>[JsonConverter]</c> of Newtonsoft.Json.</param>
 /// <param name="HasGeneratedCodeAttribute">Whether any part of the declaration already carries <c>[GeneratedCode]</c>, so the generated part does not repeat it.</param>
 /// <param name="HasExcludeFromCodeCoverageAttribute">Whether any part of the declaration already carries <c>[ExcludeFromCodeCoverage]</c>, so the generated part does not repeat it.</param>
-/// <param name="HasNormalizeInput">Whether the ID has a <c>NormalizeInput</c> method, so the constructor calls it and database reads use a private constructor. For a foreign ID: whether it has any hook.</param>
+/// <param name="HasNormalizeInput">Whether the ID has a <c>NormalizeInput</c> method, so the constructor calls it.</param>
 /// <param name="IsForeign">Whether the ID is declared in a referenced assembly and its integrations are requested through <c>[assembly: IdSupport…&lt;T&gt;]</c>. Its integration types are then emitted as non-nested types.</param>
 /// <param name="ReusedIntegrations">Foreign IDs only: integrations whose generated nested types the declaring assembly already contains, so the requesting assembly refers to them instead of emitting its own.</param>
+/// <param name="HasValidate">Whether the ID has a <c>Validate</c> method, so checked entry points can reject a value. For a foreign ID: whether it has any hook, as it may have this one.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -61,9 +62,13 @@ internal sealed record IdDeclaration(
     Integrations ReusedIntegrations = Integrations.None,
     bool HasGeneratedCodeAttribute = false,
     bool HasExcludeFromCodeCoverageAttribute = false,
-    bool HasNormalizeInput = false
+    bool HasNormalizeInput = false,
+    bool HasValidate = false
 )
 {
+    /// <summary>Whether a hook exists, so database reads use a private constructor.</summary>
+    internal bool HasHook => HasNormalizeInput || HasValidate;
+
     /// <summary>Whether the backing type is not supported, so no ID can be generated.</summary>
     internal bool HasUnsupportedBackingType => !BackingIsSupported;
 

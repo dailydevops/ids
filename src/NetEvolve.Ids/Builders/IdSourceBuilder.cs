@@ -141,25 +141,45 @@ internal static class IdSourceBuilder
         const string BytesIn = "global::System.ReadOnlySpan<byte>";
 
         // The hook is a direct call of the method of the user.
-        var hook = declaration.HasNormalizeInput;
-        var stored = hook ? "NormalizeInput(value)" : "value";
+        var stored = declaration.HasNormalizeInput ? "NormalizeInput(value)" : "value";
+        // A constructor of the user replaces the generated one, so no hook runs anywhere (NEID0014).
+        var validates = declaration.HasValidate && !declared.Contains(Key(".ctor", type));
+        // Every value that is parsed goes through this; with Validate it has to fail with a FormatException.
+        var parsed = validates ? "__FromParsed" : $"new {name}";
+        // What TryParse does with the parsed value, in pieces that need no string of their own for an ID without Validate.
+        var accept = validates
+            ? (Before: "return TryCreate(", Name: string.Empty, After: "value, out result, out _);")
+            : (Before: "result = new ", Name: name, After: "(value);\n        return true;");
 
         _ = Add("N:_value", $"private readonly {type} _value;");
         _ = Add(
             Key(".ctor", type),
-            isString
-                ? $$"""
-                public {{name}}(string value)
-                {
-                    ArgumentNullException.ThrowIfNull(value);
-                    _value = {{stored}};
-                }
-                """
+            validates
+                    ? $$"""
+                    public {{name}}({{type}} value)
+                    {
+                        {{(
+                        isString ? "ArgumentNullException.ThrowIfNull(value);\n    " : string.Empty
+                    )}}_value = {{stored}};
+                        if (__ValidationError(_value) is { } error)
+                        {
+                            __ThrowInvalidValue(error);
+                        }
+                    }
+                    """
+                : isString
+                    ? $$"""
+                    public {{name}}(string value)
+                    {
+                        ArgumentNullException.ThrowIfNull(value);
+                        _value = {{stored}};
+                    }
+                    """
                 : $"public {name}({type} value) => _value = {stored};"
         );
-        if (hook)
+        if (declaration.HasHook)
         {
-            AddHookMembers(declaration, Add);
+            AddHookMembers(declaration, validates, Add);
         }
 
         _ = Add(
@@ -282,14 +302,14 @@ internal static class IdSourceBuilder
         _ = Add(
             $"M:Parse(string,{Provider})",
             isString
-                ? $"public static {name} Parse(string s, IFormatProvider? provider) => new {name}(s);"
-                : $"public static {name} Parse(string s, IFormatProvider? provider) =>\n    new {name}({parse}(s, provider));"
+                ? $"public static {name} Parse(string s, IFormatProvider? provider) => {parsed}(s);"
+                : $"public static {name} Parse(string s, IFormatProvider? provider) =>\n    {parsed}({parse}(s, provider));"
         );
         _ = Add(
             $"M:Parse({CharsIn},{Provider})",
             isString
-                ? $"public static {name} Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>\n    new {name}(s.ToString());"
-                : $"public static {name} Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>\n    new {name}({parse}(s, provider));"
+                ? $"public static {name} Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>\n    {parsed}(s.ToString());"
+                : $"public static {name} Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>\n    {parsed}({parse}(s, provider));"
         );
         _ = Add(
             $"M:Parse({BytesIn},{Provider})",
@@ -297,14 +317,14 @@ internal static class IdSourceBuilder
                     ? $$"""
                     public static {{name}} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
                         Utf8.IsValid(utf8Text)
-                            ? new {{name}}(Encoding.UTF8.GetString(utf8Text))
+                            ? {{parsed}}(Encoding.UTF8.GetString(utf8Text))
                             : throw new FormatException("The value is not valid UTF-8.");
                     """
                 : type == "global::System.Guid"
                     ? $$"""
                     #if NET10_0_OR_GREATER
                     public static {{name}} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
-                        new {{name}}(global::System.Guid.Parse(utf8Text, provider));
+                        {{parsed}}(global::System.Guid.Parse(utf8Text, provider));
                     #else
                     public static {{name}} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider)
                     {
@@ -315,42 +335,46 @@ internal static class IdSourceBuilder
                             && Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == OperationStatus.Done
                         )
                         {
-                            return new {{name}}(global::System.Guid.Parse(chars.Slice(0, written), provider));
+                            return {{parsed}}(global::System.Guid.Parse(chars.Slice(0, written), provider));
                         }
 
                         throw new FormatException("The value is not a valid UTF-8 encoded Guid.");
                     }
                     #endif
                     """
-                : $"public static {name} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>\n    new {name}({parse}(utf8Text, provider));"
+                : $"public static {name} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>\n    {parsed}({parse}(utf8Text, provider));"
         );
         _ = Add(
             $"M:TryParse(string,{Provider},out @self)",
-            isString
-                ? """
-                public static bool TryParse(
-                    [NotNullWhen(true)] string? s,
-                    IFormatProvider? provider,
-                    out %s result
-                )
-                {
-                    result = s is null ? default : new %s(s);
-                    return s is not null;
-                }
-                """.Replace("%s", name)
-                : TryParse(name, tryParse, "[NotNullWhen(true)] string? s", "s")
+            isString && validates
+                    ? $"public static bool TryParse(\n    [NotNullWhen(true)] string? s,\n    IFormatProvider? provider,\n    out {name} result\n) => TryCreate(s, out result, out _);"
+                : isString
+                    ? """
+                    public static bool TryParse(
+                        [NotNullWhen(true)] string? s,
+                        IFormatProvider? provider,
+                        out %s result
+                    )
+                    {
+                        result = s is null ? default : new %s(s);
+                        return s is not null;
+                    }
+                    """.Replace("%s", name)
+                : TryParse(name, tryParse, "[NotNullWhen(true)] string? s", "s", accept)
         );
         _ = Add(
             $"M:TryParse({CharsIn},{Provider},out @self)",
-            isString
-                ? $$"""
-                public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out {{name}} result)
-                {
-                    result = new {{name}}(s.ToString());
-                    return true;
-                }
-                """
-                : TryParse(name, tryParse, "ReadOnlySpan<char> s", "s")
+            isString && validates
+                    ? $"public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out {name} result) =>\n    TryCreate(s.ToString(), out result, out _);"
+                : isString
+                    ? $$"""
+                    public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out {{name}} result)
+                    {
+                        result = new {{name}}(s.ToString());
+                        return true;
+                    }
+                    """
+                : TryParse(name, tryParse, "ReadOnlySpan<char> s", "s", accept)
         );
         _ = Add(
             $"M:TryParse({BytesIn},{Provider},out @self)",
@@ -360,8 +384,11 @@ internal static class IdSourceBuilder
                     {
                         if (Utf8.IsValid(utf8Text))
                         {
-                            result = new {{name}}(Encoding.UTF8.GetString(utf8Text));
-                            return true;
+                            {{(
+                        validates
+                            ? "return TryCreate(Encoding.UTF8.GetString(utf8Text), out result, out _);"
+                            : "result = new " + name + "(Encoding.UTF8.GetString(utf8Text));\n        return true;"
+                    )}}
                         }
 
                         result = default;
@@ -371,7 +398,7 @@ internal static class IdSourceBuilder
                 : type == "global::System.Guid"
                     ? $$"""
                     #if NET10_0_OR_GREATER
-                    {{TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text")}}
+                    {{TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text", accept)}}
                     #else
                     public static bool TryParse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider, out {{name}} result)
                     {
@@ -382,8 +409,7 @@ internal static class IdSourceBuilder
                             && global::System.Guid.TryParse(chars.Slice(0, written), provider, out var value)
                         )
                         {
-                            result = new {{name}}(value);
-                            return true;
+                            {{accept.Before}}{{accept.Name}}{{accept.After}}
                         }
 
                         result = default;
@@ -391,7 +417,7 @@ internal static class IdSourceBuilder
                     }
                     #endif
                     """
-                : TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text")
+                : TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text", accept)
         );
 
         // Integers compare directly (branchless-capable) unless the user supplied CompareTo, which the operators must honor.
@@ -440,8 +466,8 @@ internal static class IdSourceBuilder
         return members;
     }
 
-    // Only for an ID with a hook: the constructor that skips it, and TryCreate.
-    private static void AddHookMembers(IdDeclaration declaration, Func<string, string, bool> add)
+    // Only for an ID with a hook: the constructor that skips it, TryCreate, and what Validate needs.
+    private static void AddHookMembers(IdDeclaration declaration, bool validates, Func<string, string, bool> add)
     {
         var name = declaration.Name;
         var type = declaration.BackingType;
@@ -467,16 +493,72 @@ internal static class IdSourceBuilder
 
                 """
             : string.Empty;
+        var normalize = declaration.HasNormalizeInput ? "    value = NormalizeInput(value);\n" : string.Empty;
+        var create = validates
+            ? $$"""
+                {{normalize}}    error = __ValidationError(value);
+                    if (error is null)
+                    {
+                        id = {{UncheckedConstruction.Create(declaration, name, "value")}};
+                        return true;
+                    }
+
+                    id = default;
+                    return false;
+                """
+            : $$"""
+                    id = new {{name}}(value);
+                    error = null;
+                    return true;
+                """;
         _ = add(
             Key("TryCreate", type, "out @self", "out string"),
             $$"""
             {{GeneratedSource.GeneratedCode}}
             public static bool TryCreate({{parameter}}, out {{name}} id, [NotNullWhen(false)] out string? error)
             {
-            {{guard}}    id = new {{name}}(value);
-                error = null;
-                return true;
+            {{guard}}{{create}}
             }
+            """
+        );
+
+        if (!validates)
+        {
+            return;
+        }
+
+        const string NoInlining =
+            "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
+        _ = add(
+            string.Empty,
+            $"""
+            // The one place that judges a value: every checked entry point comes here.
+            private static string? __ValidationError({type} value) => Validate(value);
+            """
+        );
+        _ = add(
+            string.Empty,
+            $"""
+            {NoInlining}
+            private static void __ThrowInvalidValue(string error) =>
+                throw new ArgumentException(error, "value");
+            """
+        );
+        var nullCheck = isString ? "    ArgumentNullException.ThrowIfNull(value);\n" : string.Empty;
+        _ = add(
+            string.Empty,
+            $$"""
+            private static {{name}} __FromParsed({{type}} value)
+            {
+            {{nullCheck}}    return TryCreate(value, out var id, out var error) ? id : __ThrowInvalidText(error);
+            }
+            """
+        );
+        _ = add(
+            string.Empty,
+            $"""
+            {NoInlining}
+            private static {name} __ThrowInvalidText(string? error) => throw new FormatException(error);
             """
         );
     }
@@ -484,7 +566,13 @@ internal static class IdSourceBuilder
     // Matches the signature keys of IdDeclarationFactory: "@self" stands for the declaring type.
     private static string Key(string name, params string[] parameters) => $"M:{name}({string.Join(",", parameters)})";
 
-    private static string TryParse(string name, string callee, string input, string argument) => $$"""
+    private static string TryParse(
+        string name,
+        string callee,
+        string input,
+        string argument,
+        (string Before, string Name, string After) accept
+    ) => $$"""
         public static bool TryParse(
             {{input}},
             IFormatProvider? provider,
@@ -493,8 +581,7 @@ internal static class IdSourceBuilder
         {
             if ({{callee}}({{argument}}, provider, out var value))
             {
-                result = new {{name}}(value);
-                return true;
+                {{accept.Before}}{{accept.Name}}{{accept.After}}
             }
 
             result = default;

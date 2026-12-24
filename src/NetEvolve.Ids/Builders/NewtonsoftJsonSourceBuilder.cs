@@ -32,6 +32,10 @@ internal static class NewtonsoftJsonSourceBuilder
         var read = declaration.BackingIsUlid
             ? $"{type}.Parse(serializer.Deserialize<string>(reader)!, CultureInfo.InvariantCulture)"
             : $"serializer.Deserialize<{type}>(reader)!";
+        var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
+        var validated = declaration.HasValidate
+            ? $"\n\n            {GeneratedSource.ValidatedCreation(declaration, name, $"{json}JsonSerializationException", "            ")}"
+            : string.Empty;
         // A converter attribute the user applied wins; a second one would be CS0579.
         var attribute = declaration.HasNewtonsoftJsonConverterAttribute
             ? string.Empty
@@ -80,8 +84,8 @@ internal static class NewtonsoftJsonSourceBuilder
                                     : null;
                             }
 
-                            return new {{name}}({{read}});
-                        }
+                            return {{create}}({{read}});
+                        }{{validated}}
                     }
                 """;
 
