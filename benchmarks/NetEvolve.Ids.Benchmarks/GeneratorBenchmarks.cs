@@ -57,17 +57,27 @@ public class GeneratorBenchmarks
 #pragma warning restore CA1515
 
     /// <summary>
-    /// Whether every ID declares <c>NormalizeInput</c> and <c>Validate</c>. <see langword="false"/> are the declarations without any
-    /// feature; a baseline generator that knows no hooks ignores the methods.
+    /// Whether every ID declares <c>NormalizeInput</c>, <c>Validate</c> and one pre-set instance. <see langword="false"/>
+    /// are the declarations without any feature; a baseline generator that knows none of them ignores them.
     /// </summary>
     [Params(false, true)]
-    public bool Hooks { get; set; }
+    public bool Features { get; set; }
 
-    // One declaration; pre-set instances go here as attributes once the generator knows them.
-    private string Declaration(string type, string name) =>
-        !Hooks
-            ? $"[Id<{type}>] partial struct {name};\n"
-            : $"[Id<{type}>] partial struct {name}\n{{\n    private static {type} NormalizeInput({type} value) => value;\n    private static string? Validate({type} value) => null;\n}}\n";
+    private string Declaration(string type, string name)
+    {
+        if (!Features)
+        {
+            return $"[Id<{type}>] partial struct {name};\n";
+        }
+
+        var instance = type switch
+        {
+            "string" => "\"system\"",
+            "System.Guid" => "\"01234567-89ab-cdef-8123-456789abcdef\"",
+            _ => "1",
+        };
+        return $"[Id<{type}>]\n[IdInstance(\"System\", {instance})]\npartial struct {name}\n{{\n    private static {type} NormalizeInput({type} value) => value;\n    private static string? Validate({type} value) => null;\n}}\n";
+    }
 
     /// <summary>Runs the generator once, so the benchmark starts from a populated cache.</summary>
     [GlobalSetup]
