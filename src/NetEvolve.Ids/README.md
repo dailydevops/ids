@@ -1221,10 +1221,15 @@ check the request that Refit sends:
 | `[Query(Format = "N")]` on an ID | **not sent** | works |
 | Property of a query object, `[Query] Filter filter` | **not sent** | works |
 | Value of a dictionary, `IDictionary<string, TId>` | **not sent** | works |
+| Part of a `[Multipart]` method | works, as a JSON part [^multipart] | works, as a JSON part [^multipart] |
 | Property of a form body, `[Body(BodySerializationMethod.UrlEncoded)]` | **not sent** | works |
 
 [^refit]: `RestService.ForGenerated`, which does not use reflection, was observed to reject the collection with a
     `NotSupportedException` without the declaration. It also needs System.Text.Json type metadata for a body.
+[^multipart]: A `Guid`, `Ulid` or `string` ID arrives with JSON quotes. For a plain text part, pass `id.ToString()` (or
+    `id.Value` for a `Guid` or `string` ID). Without `Refit.Reflection`, `RestService.ForGenerated` throws an
+    `ArgumentException`, as for an `int` part, unless `RefitSettings` has System.Text.Json type metadata for the ID. With
+    a `JsonSerializerContext`, also call `Add{Assembly}IdConverters`, or the part is `{}`.
 
 ### IDs declared in a referenced project
 

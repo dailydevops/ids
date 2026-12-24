@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Tests.Integration;
 
 using System.Globalization;
+using System.Text.Json;
 using ByteAether.Ulid;
 using Refit;
 
@@ -258,6 +259,90 @@ public class RefitTests
         await AssertBodyAsync(GuidId, $"\"{GuidText}\"", (h, b) => RestService.For<IRefitGuidApi>(h).BodyAsync(b));
         await AssertBodyAsync(UlidId, $"\"{UlidText}\"", (h, b) => RestService.For<IRefitUlidApi>(h).BodyAsync(b));
         await AssertBodyAsync(StringId, "\"abc-1\"", (h, b) => RestService.For<IRefitStringApi>(h).BodyAsync(b));
+    }
+
+    // Refit.Reflection is referenced here, so ForGenerated behaves like For. Without it, both ID and int parts throw.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task MultipartPart_Id_IsSentAsJson(bool generatedOnly, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertPartAsync(generatedOnly, a => a.IntAsync(IntId), "application/json", "42");
+        await AssertPartAsync(generatedOnly, a => a.LongAsync(LongId), "application/json", "10000000000");
+        await AssertPartAsync(generatedOnly, a => a.GuidAsync(GuidId), "application/json", $"\"{GuidText}\"");
+        await AssertPartAsync(generatedOnly, a => a.UlidAsync(UlidId), "application/json", $"\"{UlidText}\"");
+        await AssertPartAsync(generatedOnly, a => a.StringAsync(StringId), "application/json", "\"abc-1\"");
+        await AssertPartAsync(
+            generatedOnly,
+            a => a.DeclaredAsync(new RefitDeclaredGuidId(Guid.Parse(GuidText))),
+            "application/json",
+            $"\"{GuidText}\""
+        );
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task MultipartPart_ValueOrToString_IsSentAsPlainText(
+        bool generatedOnly,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertPartAsync(generatedOnly, a => a.RawGuidAsync(GuidId.Value), "text/plain", GuidText);
+        await AssertPartAsync(generatedOnly, a => a.TextAsync(UlidId.ToString()), "text/plain", UlidText);
+    }
+
+    // A JsonSerializerContext does not see the converter that this generator adds to the ID, so it has to be registered.
+    [Test]
+    public async Task MultipartPart_WithSerializerContext_NeedsTheIdConverters(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await AssertPartAsync(
+            true,
+            a => a.GuidAsync(GuidId),
+            "application/json",
+            "{}",
+            new JsonSerializerOptions { TypeInfoResolver = RefitJsonContext.Default }
+        );
+        await AssertPartAsync(
+            true,
+            a => a.GuidAsync(GuidId),
+            "application/json",
+            $"\"{GuidText}\"",
+            new JsonSerializerOptions
+            {
+                TypeInfoResolver = RefitJsonContext.Default,
+            }.AddNetEvolveIdsTestsIntegrationIdConverters()
+        );
+    }
+
+    private static async Task AssertPartAsync(
+        bool generatedOnly,
+        Func<IRefitMultipartApi, Task> call,
+        string mediaType,
+        string content,
+        JsonSerializerOptions? options = null
+    )
+    {
+        using var handler = new RecordingHandler();
+        using var http = Http(handler);
+        var settings = options is null
+            ? new RefitSettings()
+            : new RefitSettings(new SystemTextJsonContentSerializer(options));
+
+        await call(
+            generatedOnly
+                ? RestService.ForGenerated<IRefitMultipartApi>(http, settings)
+                : RestService.For<IRefitMultipartApi>(http, settings)
+        );
+
+        _ = await Assert
+            .That(handler.RequestBody)
+            .Contains(
+                $"Content-Type: {mediaType}; charset=utf-8\r\nContent-Disposition: form-data; name=part\r\n\r\n{content}\r\n--"
+            );
     }
 
     // The request carries the raw JSON value, and the same JSON read back yields equal IDs.
