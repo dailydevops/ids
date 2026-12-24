@@ -201,7 +201,7 @@ internal sealed record IdInstance(
         {
             "string" => value is string text ? SymbolDisplay.FormatLiteral(text, quote: true) : null,
             "global::System.Guid" => value is string guid && Guid.TryParse(guid, out var parsed)
-                ? GuidExpression(parsed)
+                ? BytesExpression("new global::System.Guid", parsed.ToByteArray())
                 : null,
             _ => value is byte or sbyte or short or ushort or int or uint or long or ulong
                 ? Number(type, System.Convert.ToDecimal(value, CultureInfo.InvariantCulture))
@@ -240,12 +240,10 @@ internal sealed record IdInstance(
             ? number.ToString(CultureInfo.InvariantCulture)
             : null;
 
-    private static string GuidExpression(Guid value)
-    {
-        var hex = value.ToString("N");
-        var bytes = string.Join(", ", Enumerable.Range(0, 8).Select(i => $"0x{hex.Substring(16 + (i * 2), 2)}"));
-        return $"new global::System.Guid(0x{hex.Substring(0, 8)}u, 0x{hex.Substring(8, 4)}, 0x{hex.Substring(12, 4)}, {bytes})";
-    }
+    // Constant bytes are static data of the assembly: nothing is allocated, and unlike the constructor with eleven numbers
+    // the JIT folds the value.
+    private static string BytesExpression(string create, byte[] bytes) =>
+        $"{create}((global::System.ReadOnlySpan<byte>)new byte[] {{ {string.Join(", ", bytes.Select(static b => $"0x{b:x2}"))} }})";
 
     // 26 characters of Crockford's base32, 130 bits of which the first two are zero. The generator has no reference to
     // the Ulid library; the bytes are data in the assembly, nothing is parsed or allocated at run time.
@@ -274,8 +272,7 @@ internal sealed record IdInstance(
             }
         }
 
-        var data = string.Join(", ", bytes.Select(static b => $"0x{b:x2}"));
-        return $"global::ByteAether.Ulid.Ulid.New((global::System.ReadOnlySpan<byte>)new byte[] {{ {data} }})";
+        return BytesExpression("global::ByteAether.Ulid.Ulid.New", bytes);
     }
 
     // "not valid" becomes "NotValid", "1st" becomes "_1st".

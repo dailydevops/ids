@@ -47,6 +47,53 @@ public class IdInstanceTests
         _ = await Assert.That(actual).IsEqualTo(expected);
     }
 
+    // Sixteen different bytes, so a wrong byte order shows. The bytes are data the compiler keeps in the assembly, both in
+    // the property and in the comparison of a rejected value; the constructor with eleven numbers is not folded by the JIT.
+    [Test]
+    [Arguments("00112233-4455-6677-8899-aabbccddeeff")]
+    [Arguments("fedcba98-7654-3210-0f1e-2d3c4b5a6978")]
+    public async Task GuidInstance_IsTheValueOfGuidParse_FromConstantBytes(
+        string text,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = $$"""
+            using NetEvolve.Ids;
+            [Id<System.Guid>]
+            [IdInstance("Instance", "{{text}}")]
+            public partial struct OrderId
+            {
+                private static string? Validate(System.Guid value) => "Nope.";
+            }
+            public static class Probe
+            {
+                public static string Run() => OrderId.Instance.ToString();
+
+                public static bool Accepts() => OrderId.TryCreate(System.Guid.Parse("{{text}}"), out _, out _);
+            }
+            """;
+        var (updated, driver) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation("GuidBytes", source, UlidReference(), cancellationToken),
+            cancellationToken
+        );
+        var probe = GeneratorHarness.Load(updated).GetType("Probe")!;
+
+        var generated = driver
+            .GetRunResult()
+            .GeneratedTrees.Single(t => t.FilePath.EndsWith("OrderId.Id.g.cs", StringComparison.Ordinal))
+            .ToString();
+
+        _ = await Assert
+            .That((string)probe.GetMethod("Run")!.Invoke(null, null)!)
+            .IsEqualTo(Guid.Parse(text).ToString());
+        _ = await Assert.That((bool)probe.GetMethod("Accepts")!.Invoke(null, null)!).IsTrue();
+        // Once in the property, once in the comparison.
+        _ = await Assert
+            .That(generated.Split("new global::System.Guid((global::System.ReadOnlySpan<byte>)new byte[] {").Length)
+            .IsEqualTo(3);
+    }
+
     // The generator parses the text itself; the library is the reference.
     [Test]
     [Arguments("00000000000000000000000000")]
