@@ -42,7 +42,19 @@ public class RefitQueryIdAnalyzerTests
         class Formatted { [Query(Format = "D")] public OrderId Order { get; set; } }
         class AsString { [Query(TreatAsString = true)] public OrderId Order { get; set; } }
         class WithDictionary { public OrderId Order { get; set; } public Dictionary<string, OrderId> Map { get; set; } = new(); }
+        class Other { public string A { get; set; } = ""; }
+        class MapOnly { public Dictionary<string, OrderId> Map { get; set; } = new(); }
+        class MapOfFilters { public Dictionary<string, Filter> Map { get; set; } = new(); }
+        class ListOfFilters { public List<Filter> Filters { get; set; } = new(); }
+        interface IFilter { OrderId Order { get; } }
+        abstract class AbstractFilter { public OrderId Order { get; set; } }
+        class AbstractHolder { public AbstractFilter? Inner { get; set; } }
+        class InterfaceHolder { public IFilter? Inner { get; set; } }
+        struct StructFilter { public OrderId Order { get; set; } }
+        class StructHolder { public StructFilter? Inner { get; set; } }
         """;
+
+    private const string Form = "[Body(BodySerializationMethod.UrlEncoded)]";
 
     private static async Task<Diagnostic[]> RunAsync(
         string member,
@@ -138,6 +150,68 @@ public class RefitQueryIdAnalyzerTests
         _ = await Assert.That(diagnostics).IsEmpty();
     }
 
+    // Refit writes a form body from the declared properties, the attributes that change a query value do not apply.
+    [Test]
+    [Arguments("Filter")]
+    [Arguments("BaseFilter")]
+    [Arguments("NullableFilter")]
+    [Arguments("Nested")]
+    [Arguments("StructHolder")]
+    [Arguments("AbstractFilter")]
+    [Arguments("Formatted")]
+    [Arguments("AsString")]
+    [Arguments("Ignored")]
+    [Arguments("MapOnly")]
+    [Arguments("MapOfFilters")]
+    public async Task IdPropertyOfFormBody_ReportsWarning(string type, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var diagnostics = await RunAsync($"[Post(\"/o\")] Task M({Form} {type} body);", cancellationToken);
+
+        _ = await Assert.That(diagnostics.Length).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments("[Get(\"/o\")] Task M([Body(BodySerializationMethod.UrlEncoded)] Filter f);")]
+    [Arguments("[Post(\"/o\")] Task M([Body(BodySerializationMethod.UrlEncoded, true)] Filter f);")]
+    // Only one parameter is the body. Next to an explicit [Body] every other object is a query object.
+    [Arguments("[Post(\"/o\")] Task M(Filter filter, [Body] Other body);")]
+    [Arguments("[Put(\"/o\")] Task M([Body] Other body, Filter filter);")]
+    [Arguments("[Patch(\"/o\")] Task M([Body] Other body, Other other, Filter filter);")]
+    public async Task IdNextToOrInTheBody_ReportsWarning(string member, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var diagnostics = await RunAsync(member, cancellationToken);
+
+        _ = await Assert.That(diagnostics.Length).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments("[Body] Filter f")]
+    [Arguments("[Body(true)] Filter f")]
+    [Arguments("[Body(BodySerializationMethod.Default)] Filter f")]
+    [Arguments("[Body(BodySerializationMethod.Json)] Filter f")]
+    [Arguments("[Body(BodySerializationMethod.Serialized)] Filter f")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] OrderId id")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] Dictionary<string, OrderId> map")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] IFilter f")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] AbstractHolder f")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] InterfaceHolder f")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] ListOfFilters f")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] Declared f")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] Hidden f")]
+    [Arguments("[Body(BodySerializationMethod.UrlEncoded)] Filter f, IEnumerable<OrderId> ids")]
+    public async Task IdInBodySentOtherwise_ReportsNothing(string parameters, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var diagnostics = await RunAsync($"[Post(\"/o\")] Task M({parameters});", cancellationToken);
+
+        _ = await Assert.That(diagnostics).IsEmpty();
+    }
+
     [Test]
     public async Task Diagnostic_NamesTheIdAtTheParameter(CancellationToken cancellationToken)
     {
@@ -148,6 +222,7 @@ public class RefitQueryIdAnalyzerTests
         var text = await diagnostic.Location.SourceTree!.GetTextAsync(cancellationToken);
         _ = await Assert.That(text.ToString(diagnostic.Location.SourceSpan)).IsEqualTo("id");
         _ = await Assert.That(diagnostic.GetMessage(CultureInfo.InvariantCulture)).Contains("OrderId");
+        _ = await Assert.That(diagnostic.GetMessage(CultureInfo.InvariantCulture)).Contains("out of the request");
         _ = await Assert.That(diagnostic.AdditionalLocations.Count).IsEqualTo(1);
     }
 

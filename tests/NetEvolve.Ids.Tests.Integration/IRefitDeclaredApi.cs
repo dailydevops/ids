@@ -54,4 +54,17 @@ public interface IRefitDeclaredApi
         [Query(CollectionFormat.Multi)] IEnumerable<RefitDeclaredIntId> ids,
         CancellationToken cancellationToken = default
     );
+
+    [Post("/items")]
+    Task FormAsync(
+        [Body(BodySerializationMethod.UrlEncoded)] RefitForm<RefitDeclaredIntId> form,
+        CancellationToken cancellationToken = default
+    );
+
+    [Post("/items")]
+    Task NextToBodyAsync(
+        RefitQuery<RefitDeclaredIntId> query,
+        [Body] string body,
+        CancellationToken cancellationToken = default
+    );
 }

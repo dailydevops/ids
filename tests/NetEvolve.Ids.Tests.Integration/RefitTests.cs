@@ -7,8 +7,8 @@ using Refit;
 /// <summary>
 /// Refit formats route, query and header parameters through the ID and serializes bodies with System.Text.Json.
 /// The client talks to an in-memory handler that keeps the request.
-/// A query parameter and a query object member of an ID type are not sent: the Refit source generator cannot see the
-/// members that this generator adds to the ID, so it builds no query entry for it. These tests pin that observed behavior,
+/// A query parameter, a query object member and a form body member of an ID type are not sent: the Refit source generator
+/// cannot see the members that this generator adds to the ID, so it builds no entry for it. These tests pin that observed behavior,
 /// and that a hand-written <c>: IFormattable</c> on the ID, which the analyzer rule NEID0017 asks for, sends it.
 /// </summary>
 public class RefitTests
@@ -248,6 +248,61 @@ public class RefitTests
             "/items?Name=n"
         );
     }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task FormBody_IdProperties_AreNotSent(bool generatedOnly, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var handler = new RecordingHandler();
+        using var http = Http(handler);
+        var api = generatedOnly ? RestService.ForGenerated<IRefitIntApi>(http) : RestService.For<IRefitIntApi>(http);
+
+        await api.FormAsync(Form(IntId), cancellationToken);
+
+        _ = await Assert.That(handler.RequestBody).IsEqualTo("Name=n&Inner.Name=i");
+
+        // Next to an explicit [Body], the other object is a query object.
+        await api.NextToBodyAsync(new RefitQuery<RefitIntId> { Id = IntId, Name = "n" }, "b", cancellationToken);
+
+        _ = await Assert.That(PathAndQuery(handler)).IsEqualTo("/items?Name=n");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task FormBody_OnDeclaredFormattableId_IsSentAsRawValue(
+        bool generatedOnly,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var handler = new RecordingHandler();
+        using var http = Http(handler);
+        var api = generatedOnly
+            ? RestService.ForGenerated<IRefitDeclaredApi>(http)
+            : RestService.For<IRefitDeclaredApi>(http);
+        var id = new RefitDeclaredIntId(42);
+
+        await api.FormAsync(Form(id), cancellationToken);
+
+        _ = await Assert.That(handler.RequestBody).IsEqualTo("Id=42&Name=n&Inner.Id=42&Inner.Name=i&Map.k=42");
+
+        await api.NextToBodyAsync(new RefitQuery<RefitDeclaredIntId> { Id = id, Name = "n" }, "b", cancellationToken);
+
+        _ = await Assert.That(PathAndQuery(handler)).IsEqualTo("/items?Id=42&Name=n");
+    }
+
+    private static RefitForm<TId> Form<TId>(TId id)
+        where TId : struct =>
+        new()
+        {
+            Id = id,
+            Name = "n",
+            Inner = new() { Id = id, Name = "i" },
+            Map = new() { ["k"] = id },
+        };
 
     [Test]
     public async Task Body_IsWrittenAndReadAsRawValue(CancellationToken cancellationToken)

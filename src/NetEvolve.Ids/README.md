@@ -308,7 +308,7 @@ a code fix for the IDE; `dotnet format analyzers` applies the ones of NEID0006, 
 - [NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md) - Own constructor bypasses the hook
 - [NEID0015](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0015.md) - Value of an instance does not fit the backing type
 - [NEID0016](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0016.md) - Name of an instance cannot be used
-- [NEID0017](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0017.md) - ID is not sent as a Refit query value
+- [NEID0017](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0017.md) - ID is not sent by Refit
 
 ### Integrations
 
@@ -1170,7 +1170,8 @@ public sealed class Order
 
 ### Refit
 
-Refit needs no integration and no registration. A query value is the one place that needs a declaration on the ID:
+Refit needs no integration and no registration. A query value and a form-url-encoded body are the places that need a
+declaration on the ID:
 
 ```csharp
 using System;
@@ -1201,7 +1202,7 @@ public readonly partial struct CustomerId : IFormattable; // sent as query value
 ```
 
 The Refit source generator (Refit 14 and later) builds the request while your project compiles. It cannot see what this
-generator adds to an ID, so for a query value it finds nothing to send and leaves it out without an error. A base list
+generator adds to an ID, so in these places it finds nothing to send and leaves it out without an error. A base list
 that you write yourself is visible to it, and the generated part already implements `IFormattable`, so
 `: IFormattable` is all it takes. The analyzer rule
 [NEID0017](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0017.md) reports the places where this is
