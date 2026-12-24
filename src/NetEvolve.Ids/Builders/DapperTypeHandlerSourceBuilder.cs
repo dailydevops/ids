@@ -204,15 +204,18 @@ internal static class DapperTypeHandlerSourceBuilder
                         }
 
                         // Maps NULL to null for Nullable<TId> and delegates every other value to the handler of the ID.
-                        private sealed class NullableHandler<T>(SqlMapper.TypeHandler<T> inner)
-                            : SqlMapper.TypeHandler<T?>
+                        private sealed class NullableHandler<T> : SqlMapper.TypeHandler<T?>
                             where T : struct
                         {
+                            private readonly SqlMapper.TypeHandler<T> _inner;
+
+                            public NullableHandler(SqlMapper.TypeHandler<T> inner) => _inner = inner;
+
                             public override void SetValue(IDbDataParameter parameter, T? value)
                             {
                                 if (value is { } id)
                                 {
-                                    inner.SetValue(parameter, id);
+                                    _inner.SetValue(parameter, id);
                                 }
                                 else
                                 {
@@ -221,7 +224,7 @@ internal static class DapperTypeHandlerSourceBuilder
                             }
 
                             public override T? Parse(object value) =>
-                                value is null or DBNull ? null : inner.Parse(value);
+                                value is null or DBNull ? null : _inner.Parse(value);
                         }
                     }
                 }

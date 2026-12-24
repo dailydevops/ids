@@ -187,8 +187,12 @@ namespace Shop
         /// <summary>Writes and reads <see cref="OrderId"/> with the codec of its raw value, so the bytes equal those of the raw value.</summary>
         [GeneratedCode("NetEvolve.Ids", "{version}")]
         [ExcludeFromCodeCoverage]
-        internal sealed class OrleansCodec(IFieldCodec<global::System.Guid> raw) : IFieldCodec<OrderId>
+        internal sealed class OrleansCodec : IFieldCodec<OrderId>
         {
+            private readonly IFieldCodec<global::System.Guid> _raw;
+
+            public OrleansCodec(IFieldCodec<global::System.Guid> raw) => _raw = raw;
+
             public void WriteField<TBufferWriter>(
                 ref Writer<TBufferWriter> writer,
                 uint fieldIdDelta,
@@ -196,10 +200,10 @@ namespace Shop
                 OrderId value
             )
                 where TBufferWriter : IBufferWriter<byte> =>
-                raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof(OrderId) ? typeof(global::System.Guid) : expectedType, value.Value);
+                _raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof(OrderId) ? typeof(global::System.Guid) : expectedType, value.Value);
 
             public OrderId ReadValue<TInput>(ref Reader<TInput> reader, Field field) =>
-                new OrderId(raw.ReadValue(ref reader, field));
+                new OrderId(_raw.ReadValue(ref reader, field));
         }
 
         /// <summary>An ID is immutable, so the copy is the value itself.</summary>
