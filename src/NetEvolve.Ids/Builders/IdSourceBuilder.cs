@@ -524,7 +524,9 @@ internal static class IdSourceBuilder
             $"private {name}({type} value{UncheckedConstruction.Parameters(declaration)}) => _value = value;"
         );
 
-        // The attribute on the member tells a referencing assembly, which sees no private member, that the constructor exists.
+        _ = add(string.Empty, UncheckedConstruction.MarkerDeclaration(declaration));
+
+        // The attribute on the member tells a referencing assembly that TryCreate is the generated one.
         var parameter = isString ? "[NotNullWhen(true)] string? value" : $"{type} value";
         var guard = isString
             ? """

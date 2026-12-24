@@ -11,11 +11,21 @@ internal static class UncheckedConstruction
     private const string Marker = "global::System.ValueTuple";
 
     /// <summary>
+    /// The private nested type of every ID with such a constructor. A referencing assembly sees no private constructor,
+    /// but it does see this type; the number of type parameters is the number of <c>ValueTuple</c> parameters.
+    /// </summary>
+    internal const string MarkerType = "__Unchecked";
+
+    /// <summary>
     /// The number of <c>ValueTuple</c> parameters of the constructor: one, or one more than the user declares.
     /// </summary>
-    // ponytail: a referenced assembly shows no private constructor of the user, so a foreign ID assumes one marker.
     internal static int Markers(IdDeclaration declaration)
     {
+        if (declaration.IsForeign)
+        {
+            return declaration.UncheckedMarkers;
+        }
+
         var markers = 1;
         while (IsDeclared(declaration, markers))
         {
@@ -31,6 +41,9 @@ internal static class UncheckedConstruction
 
     internal static string Parameters(IdDeclaration declaration) =>
         string.Concat(Enumerable.Range(0, Markers(declaration)).Select(static i => $", {Marker} unused{i}"));
+
+    internal static string MarkerDeclaration(IdDeclaration declaration) =>
+        $"private static class {MarkerType}<{string.Join(", ", Enumerable.Range(0, Markers(declaration)).Select(static i => $"T{i}"))}> {{ }}";
 
     /// <summary>
     /// The expression that creates an ID from a value read from a database: the checked constructor for an ID without
