@@ -510,6 +510,48 @@ public class ShopContext : DbContext
 
 As with identity keys, leave the key unset on new entities.
 
+#### Compiled models
+
+`dotnet ef dbcontext optimize` fails for a model with a non-nullable `string` ID property, key or not:
+
+```text
+Cannot scaffold C# literals of type 'MyShop.ProductId'. The provider should implement CoreTypeMapping.GenerateCodeLiteral to support using it at design time.
+```
+
+This is a limitation of EF Core: it writes the sentinel `default(ProductId)` as its raw value, which is `null` for a
+`string` ID. Set another sentinel on **every** non-nullable `string` ID property:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using NetEvolve.Ids;
+
+[Id<string>]
+public partial struct ProductId;
+
+public class Product
+{
+    public ProductId Id { get; set; }
+}
+
+public class ShopContext : DbContext
+{
+    public DbSet<Product> Products => Set<Product>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        configurationBuilder.ConfigureMyShopIds();
+
+    protected override void OnModelCreating(ModelBuilder builder) =>
+        builder.Entity<Product>().Property(p => p.Id).HasSentinel(new ProductId(""));
+}
+```
+
+- The sentinel goes through the constructor. If `Validate` rejects `""`, `new ProductId("")` throws: use
+  any value that passes `Validate` and that no row uses, such as `new ProductId("unset")`.
+  `NormalizeInput` applies to it as to every value.
+- The sentinel replaces `default(ProductId)` as the value that EF Core treats as unset. This matters only for a property
+  with value generation or a database default.
+- Nullable properties (`ProductId?`) and IDs of other backing types are not affected.
+
 #### Queries
 
 A query by an ID translates to the same SQL as a query by the raw value. Build the ID once and use the variable in the
