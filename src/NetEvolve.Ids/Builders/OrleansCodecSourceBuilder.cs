@@ -70,8 +70,12 @@ internal static class OrleansCodecSourceBuilder
             ? string.Empty
             : $$"""
                     /// <summary>Writes and reads <see cref="{{name}}"/> with the codec of its raw value, so the bytes equal those of the raw value.</summary>
-                    {{accessibility}}sealed class OrleansCodec(IFieldCodec<{{type}}> raw) : IFieldCodec<{{name}}>
+                    {{accessibility}}sealed class OrleansCodec : IFieldCodec<{{name}}>
                     {
+                        private readonly IFieldCodec<{{type}}> _raw;
+
+                        public OrleansCodec(IFieldCodec<{{type}}> raw) => _raw = raw;
+
                         public void WriteField<TBufferWriter>(
                             ref Writer<TBufferWriter> writer,
                             uint fieldIdDelta,
@@ -79,10 +83,10 @@ internal static class OrleansCodecSourceBuilder
                             {{name}} value
                         )
                             where TBufferWriter : IBufferWriter<byte> =>
-                            raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof({{name}}) ? typeof({{type}}) : expectedType, value.Value);
+                            _raw.WriteField(ref writer, fieldIdDelta, expectedType == typeof({{name}}) ? typeof({{type}}) : expectedType, value.Value);
 
                         public {{name}} ReadValue<TInput>(ref Reader<TInput> reader, Field field) =>
-                            new {{name}}(raw.ReadValue(ref reader, field));
+                            new {{name}}(_raw.ReadValue(ref reader, field));
                     }
                 """;
 
