@@ -64,14 +64,7 @@ public class SerilogBenchmarks
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
             .ToList();
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
-        var generator = (IIncrementalGenerator)
-            Activator.CreateInstance(
-                Assembly
-                    .Load("NetEvolve.Ids")
-                    .GetTypes()
-                    .Single(type => typeof(IIncrementalGenerator).IsAssignableFrom(type)),
-                nonPublic: true
-            )!;
+        var generator = GeneratorLoader.Create(GeneratorLoader.Candidate);
         _ = CSharpGeneratorDriver
             .Create(generator.AsSourceGenerator())
             .RunGeneratorsAndUpdateCompilation(

@@ -5,7 +5,7 @@ The benchmarks live in `benchmarks/NetEvolve.Ids.Benchmarks`. The full (not shor
 
 ## Environment
 
-Re-measured tables (`DictionaryLookupBenchmarks`, `EqualityBenchmarks`, `HashCodeBenchmarks`, `JsonBenchmarks` on .NET 10 and .NET 11, and the generator tables `GeneratorBenchmarks`, `ForeignGeneratorBenchmarks`, `BuildCostBenchmarks`), taken from the BenchmarkDotNet header of the runs on 2026-12-21:
+Re-measured tables (`DictionaryLookupBenchmarks`, `EqualityBenchmarks`, `HashCodeBenchmarks`, `JsonBenchmarks` on .NET 10 and .NET 11, and the generator tables `GeneratorBenchmarks`, `ForeignGeneratorBenchmarks`), taken from the BenchmarkDotNet header of the runs on 2026-12-21:
 
 - BenchmarkDotNet v0.15.8, in-process toolchain
 - Windows 11 (10.0.26300.10191)
@@ -13,6 +13,8 @@ Re-measured tables (`DictionaryLookupBenchmarks`, `EqualityBenchmarks`, `HashCod
 - .NET SDK 11.0.101
 - Run 1: runtime .NET 10.0.16 (10.0.16, 10.0.1626.57010), X64 RyuJIT x86-64-v3, built for `net10.0`
 - Run 2: runtime .NET 11.0.1 (11.0.1, 11.0.126.57004), X64 RyuJIT x86-64-v3, built for `net11.0`
+
+The `BuildCostBenchmarks` tables were measured on a GitHub-hosted runner; [their section](#build-cost-buildcostbenchmarks) names the environment.
 
 All other tables of this page (EF Core, format, parse, relational, hash, span format, type lookup, Serilog) were not measured again in this refresh. They keep the environment of the original runs:
 
@@ -626,7 +628,7 @@ DOTNET_TieredPGO=0 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benc
 ## Generator
 
 Measured once on .NET 11 only, with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET 11.0.1 (11.0.1, 11.0.126.57004), SDK 11.0.101, Intel Core Ultra 7 155H (22 logical cores), Windows 11, on 2026-12-21, at commit `66d7d91`.
-One process for the three classes (`GeneratorBenchmarks`, `ForeignGeneratorBenchmarks`, `BuildCostBenchmarks`); other builds and test runs shared the machine, so read the ratios inside one run and the standard deviations before the absolute times.
+One process for `GeneratorBenchmarks`, `ForeignGeneratorBenchmarks` and the earlier `BuildCostBenchmarks` run; other builds and test runs shared the machine, so read the ratios inside one run and the standard deviations before the absolute times.
 
 To compare two builds of the generator in one run, point `IDS_BASELINE_GENERATOR` at another `NetEvolve.Ids.dll` (a build of the Roslyn 5.0 variant). The baseline is loaded into its own `AssemblyLoadContext`, and a `Generator` column (`Candidate`, `Baseline`) appears in `GeneratorBenchmarks` and `BuildCostBenchmarks`. Without the variable only `Candidate` runs. `GeneratorBenchmarks` also has a `Features` column: with `True`, every declaration has a `NormalizeInput` method, a `Validate` method and one `[IdInstance]`. The "Compare benchmarks" workflow (`.github/workflows/benchmark-compare.yml`, started manually) compares two commits on one hosted runner.
 
@@ -674,7 +676,8 @@ An assembly that requests three integrations (`EntityFramework`, `SystemTextJson
 
 ## Build cost (BuildCostBenchmarks)
 
-Measured with the full default job (candidate only), BenchmarkDotNet v0.15.8, in-process, .NET 11.0.1 (11.0.1, 11.0.126.57004), SDK 11.0.101, Intel Core Ultra 7 155H (22 logical cores), Windows 11, on 2026-12-21, at commit `66d7d91`.
+Measured with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET 11.0.1 (11.0.1, 11.0.126.57004), SDK 11.0.101, AMD EPYC 7763 (4 logical cores), Ubuntu 26.04.1 on a GitHub-hosted runner, on 2026-12-24, at commit `dafb865`.
+The rows are those of the current generator from a run of the "Compare benchmarks" workflow.
 `BuildCostBenchmarks` generates 50 synthetic IDs (`int`, `long`, `System.Guid`, `string` in turn) in several named configurations. The `Emit*` methods parse the generated source text again, as the compiler does in a build, and emit single-threaded (`concurrentBuild: false`), so the time adds up on a loaded machine. `Ratio` is against `EmitCoreOnly` and `GeneratorRunCoreOnly` respectively.
 
 - `GeneratorRunCoreOnly`: first generator run on a fresh driver with `[assembly: IdAutoGeneration(false)]`, the core only.
@@ -686,32 +689,32 @@ Measured with the full default job (candidate only), BenchmarkDotNet v0.15.8, in
 
 Only integrations whose library the benchmark process references can be generated, so the other integrations have no row.
 
-| Method               | Mean         | Error      | StdDev      | Ratio | Allocated   | Alloc Ratio |
-|--------------------- |-------------:|-----------:|------------:|------:|------------:|------------:|
-| EmitNone             |     3.822 ms |  0.0979 ms |   0.2839 ms | 0.004 |   729.09 KB |        0.02 |
-| EmitCoreOnly         |   938.180 ms | 61.4032 ms | 181.0488 ms | 1.040 | 43513.12 KB |        1.00 |
-| EmitEntityFramework  |   894.095 ms | 19.9154 ms |  58.4085 ms | 0.991 | 54816.43 KB |        1.26 |
-| EmitSystemTextJson   | 1,083.372 ms | 68.0160 ms | 192.9501 ms | 1.201 | 57889.64 KB |        1.33 |
-| EmitTypeConverter    | 1,085.824 ms | 64.3000 ms | 189.5900 ms | 1.204 | 52253.89 KB |        1.20 |
-| EmitAuto             | 1,106.180 ms | 58.7860 ms | 172.4091 ms | 1.226 | 70359.14 KB |        1.62 |
-|                      |              |            |             |       |             |             |
-| GeneratorRunCoreOnly |     9.498 ms |  0.5453 ms |   1.5821 ms |  1.03 |  3551.98 KB |        1.00 |
-| GeneratorRunAuto     |    13.387 ms |  0.4247 ms |   1.2523 ms |  1.45 |  6071.08 KB |        1.71 |
+| Method               | Mean       | Error     | StdDev    | Ratio | Allocated   | Alloc Ratio |
+|--------------------- |-----------:|----------:|----------:|------:|------------:|------------:|
+| EmitNone             |   1.231 ms | 0.0105 ms | 0.0093 ms | 0.005 |   709.11 KB |        0.03 |
+| EmitCoreOnly         | 226.875 ms | 0.7170 ms | 0.6356 ms | 1.000 | 27635.97 KB |        1.00 |
+| EmitEntityFramework  | 301.722 ms | 1.2337 ms | 1.1540 ms | 1.330 | 39060.89 KB |        1.41 |
+| EmitSystemTextJson   | 360.788 ms | 4.7353 ms | 4.1977 ms | 1.590 | 47980.52 KB |        1.74 |
+| EmitTypeConverter    | 309.027 ms | 2.5661 ms | 2.4004 ms | 1.362 | 36968.25 KB |        1.34 |
+| EmitAuto             | 435.459 ms | 2.3009 ms | 2.0397 ms | 1.919 | 59138.64 KB |        2.14 |
+|                      |            |           |           |       |             |             |
+| GeneratorRunCoreOnly |   3.929 ms | 0.0524 ms | 0.0464 ms |  1.00 |  2935.51 KB |        1.00 |
+| GeneratorRunAuto     |   4.589 ms | 0.0460 ms | 0.0408 ms |  1.17 |  5209.02 KB |        1.77 |
 
-A single integration adds 20-33 % allocation to the emit of the core, the default configuration 62 %. The standard deviation of the `Emit*` rows is up to 19 % of the mean, so their time ratios are not read as differences.
+A single integration adds 34-74 % allocation to the emit of the core, the default configuration 114 %. The standard deviation of the `Emit*` rows is up to 1 % of the mean.
 
-Run order: before the JIT warm-up, the case that ran first measured 2.3-2.6 times the time and up to 27 % more allocation than the identical generator running second, whichever name it had. With the warm-up the times are within 4 % in both orders, and the allocation differs by up to 13 % in `EmitCoreOnly` and by less than 1 % in the other rows.
+Run order: the same run also measured this build in the other role order. Between the two, the times differ by up to 1.2 % and the allocation by up to 0.3 %.
 
 Generated source (printed by the benchmark setup):
 
 | Configuration   | Generated trees | Generated source (characters) |
 |-----------------|----------------:|------------------------------:|
 | None            | 0               | 0                             |
-| CoreOnly        | 51              | 264,214                       |
-| EntityFramework | 102             | 341,074                       |
-| SystemTextJson  | 103             | 408,995                       |
-| TypeConverter   | 101             | 376,729                       |
-| Auto            | 155             | 492,663                       |
+| CoreOnly        | 51              | 257,295                       |
+| EntityFramework | 52              | 331,892                       |
+| SystemTextJson  | 53              | 391,572                       |
+| TypeConverter   | 51              | 359,658                       |
+| Auto            | 55              | 473,197                       |
 
 To reproduce:
 
@@ -720,6 +723,29 @@ dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*ForeignGeneratorBenchmarks*"
 dotnet run -c Release --project benchmarks/NetEvolve.Ids.Benchmarks -f net11.0 -- --filter "*BuildCostBenchmarks*"
 ```
+
+### Cost of normalization, validation and pre-set instances
+
+Commit `dafb865` against `837efaf` (before the three features), both generators in one process, run twice with swapped roles, on GitHub-hosted runners (2026-12-24). Each figure is the newer generator against the older one; two values are the two runs.
+
+IDs that use none of the features, 50 IDs (`BuildCostBenchmarks`):
+
+| Method | Time | Allocated |
+|---|---:|---:|
+| `GeneratorRunCoreOnly` | +4.9 % / +1.7 % | +0.9 % |
+| `GeneratorRunAuto` | +2.1 % / +2.9 % (about 0.1 ms) | +0.6 % |
+| `EmitAuto` | +0.6 % / +0.2 % | +0.3 % / +0.2 % |
+
+IDs that use all three, 50 IDs with `NormalizeInput`, `Validate` and one `[IdInstance]` each (`GeneratorBenchmarks`, `Runtime` references, current generator, without features → with features)[^features]:
+
+| Method | Time | Allocated |
+|---|---:|---:|
+| `ColdRun` | 3.1 ms → 4.8 / 4.7 ms | 5.0 MB → 6.6 MB |
+| `IncrementalRerunAfterUnrelatedEdit` | 0.85 / 0.83 ms → 2.0 / 2.1 ms | 353 KB → 748 / 747 KB |
+
+The features are not free for an ID that declares them: the first run takes about 1.5 times as long, a re-run after an edit about 2.4 times.
+
+[^features]: The declarations with features are also more source code, so part of the difference is not the generator's own work. The older generator, which ignores the methods and does not know the attribute, takes 4.5 / 4.4 ms (cold) and 2.2 ms (re-run) on the same source; against that, the current generator takes 6 % / 8 % longer and allocates 24 % more in the cold run.
 
 ### AllIntegrationsEmitBenchmarks
 
