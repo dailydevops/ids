@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Tests.Unit.Analyzers;
 
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -23,7 +24,8 @@ internal static class AnalyzerHarness
         string source,
         CancellationToken cancellationToken,
         IEnumerable<MetadataReference>? additionalReferences = null,
-        bool runGenerator = true
+        bool runGenerator = true,
+        IReadOnlyDictionary<string, string>? globalOptions = null
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -35,16 +37,18 @@ internal static class AnalyzerHarness
         );
         var updated = runGenerator ? GeneratorHarness.Run(compilation, cancellationToken).Compilation : compilation;
 
-        return await AnalyzeAsync(updated, cancellationToken);
+        return await AnalyzeAsync(updated, cancellationToken, globalOptions);
     }
 
     /// <summary>Runs every analyzer of the generator assembly on the compilation.</summary>
     public static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(
         Compilation compilation,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? globalOptions = null
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var options = globalOptions is null ? null : new AnalyzerOptions([], new Options(globalOptions));
         var analyzers = ImmutableArray.CreateRange(
             Assembly
                 .Load("NetEvolve.Ids")
@@ -59,11 +63,27 @@ internal static class AnalyzerHarness
                 // The shared compilation escalates warnings to errors; the analyzer severity must stay visible.
                 .WithOptions(compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default))
 #if ROSLYN4_4
-                .WithAnalyzers(analyzers, options: null, cancellationToken)
+                .WithAnalyzers(analyzers, options, cancellationToken)
 #else
                 // Obsolete with a token in newer versions.
-                .WithAnalyzers(analyzers)
+                .WithAnalyzers(analyzers, options)
 #endif
                 .GetAnalyzerDiagnosticsAsync(cancellationToken);
+    }
+
+    // The MSBuild properties a build makes visible to the compiler (`build_property.*`).
+    private sealed class Options(IReadOnlyDictionary<string, string> values) : AnalyzerConfigOptionsProvider
+    {
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(values);
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => GlobalOptions;
+
+        private sealed class Values(IReadOnlyDictionary<string, string> values) : AnalyzerConfigOptions
+        {
+            public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value) =>
+                values.TryGetValue(key, out value);
+        }
     }
 }

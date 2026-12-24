@@ -16,7 +16,7 @@ public class DiagnosticDocumentationTests
     {
         var ids = GetDescriptors().Select(d => d.Id).Order(StringComparer.Ordinal).ToArray();
 
-        _ = await Assert.That(ids).IsEquivalentTo(Enumerable.Range(1, 16).Select(i => $"NEID{i:0000}"));
+        _ = await Assert.That(ids).IsEquivalentTo(Enumerable.Range(1, 17).Select(i => $"NEID{i:0000}"));
     }
 
     [Test]
@@ -64,6 +64,7 @@ public class DiagnosticDocumentationTests
                 "NEID0013",
                 "NEID0015",
                 "NEID0016",
+                "NEID0017",
             ]);
 
         foreach (var descriptor in GetDescriptors())

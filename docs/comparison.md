@@ -91,7 +91,7 @@ For an ID and a value object that declare `NormalizeInput` and `Validate`[^vogen
 
 | Feature | NetEvolve.Ids | StronglyTypedId | Vogen |
 |---|---|---|---|
-| Analyzer rules | 16 | 4 | 35 |
+| Analyzer rules | 17 | 4 | 35 |
 | Code fixes | ✅ | ✅ | ✅ |
 | Consuming project | .NET 8+, C# 11+ | any target | any target, C# 6+ |
 | Minimum SDK | .NET SDK 8, full feature support with .NET 10 | .NET SDK 7 | not verified |

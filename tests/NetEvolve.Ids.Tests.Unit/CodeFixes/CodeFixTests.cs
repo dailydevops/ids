@@ -281,6 +281,48 @@ public class CodeFixTests
             GeneratorHarness.EfCoreReferences()
         );
 
+    [Test]
+    [Arguments(
+        "[Id<int>] public partial struct OrderId { }",
+        "[Id<int>] public partial struct OrderId : System.IFormattable { }"
+    )]
+    [Arguments(
+        "[Id<int>]\npublic partial struct OrderId : System.IComparable<int>\n{\n    public int CompareTo(int other) => 0;\n}",
+        "[Id<int>]\npublic partial struct OrderId : System.IComparable<int>, System.IFormattable\n{\n    public int CompareTo(int other) => 0;\n}"
+    )]
+    [Arguments(
+        "[Id<int>]\npublic partial struct OrderId\n{\n    private static string? Validate(int value) => null;\n}",
+        "[Id<int>]\npublic partial struct OrderId : System.IFormattable\n{\n    private static string? Validate(int value) => null;\n}"
+    )]
+    [Arguments(
+        "[Id<int>]\n[IdInstance(\"One\", 1)]\npublic partial struct OrderId { }",
+        "[Id<int>]\n[IdInstance(\"One\", 1)]\npublic partial struct OrderId : System.IFormattable { }"
+    )]
+    public Task RefitQueryId_DeclaresIFormattable(
+        string source,
+        string expected,
+        CancellationToken cancellationToken
+    ) => Fixes("NEID0017", source + RefitApi, expected + RefitApi, cancellationToken, [RefitStub.Reference()]);
+
+    [Test]
+    public Task RefitQueryId_FixAll_DeclaresItOnce(CancellationToken cancellationToken) =>
+        FixesAll(
+            "NEID0017",
+            [
+                "[Id<int>] partial struct OrderId { }",
+                "partial class Api { public interface IApi { [Refit.Get(\"/o\")] System.Threading.Tasks.Task A(OrderId a, OrderId b); [Refit.Get(\"/p\")] System.Threading.Tasks.Task B(OrderId c); } }",
+            ],
+            [
+                "[Id<int>] partial struct OrderId : System.IFormattable { }",
+                "partial class Api { public interface IApi { [Refit.Get(\"/o\")] System.Threading.Tasks.Task A(OrderId a, OrderId b); [Refit.Get(\"/p\")] System.Threading.Tasks.Task B(OrderId c); } }",
+            ],
+            cancellationToken,
+            [RefitStub.Reference()]
+        );
+
+    private const string RefitApi =
+        "\ninterface IApi { [Refit.Get(\"/o\")] System.Threading.Tasks.Task M(OrderId id); }";
+
     private static async Task Fixes(
         string id,
         string source,

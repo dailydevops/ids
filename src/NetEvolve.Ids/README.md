@@ -21,7 +21,7 @@ component only and adds no runtime dependency to the consuming project.
 - Newtonsoft.Json - opt-in with `[IdSupportNewtonsoftJson]`, IDs are written and read as their raw value, as property, collection element and dictionary key; brings the TypeConverter with it
 - Serilog - IDs are destructured as their raw value (`{@Order}`), registered with one call
 - Marten - an ID works as document identity without registration
-- Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body, with limits for query parameters
+- Refit - an ID works as route parameter, header value, member of a query collection and member of a JSON body; as query parameter with `: IFormattable` on the ID, which the analyzer asks for
 - OpenAPI - an ID has the schema of its raw type, with Microsoft.AspNetCore.OpenApi, NSwag and Swashbuckle
 - Dapper - a type handler per ID, registered with one call, for parameters and result columns
 - Layered solutions - the project that references an integration library requests it for the IDs of a referenced project with `[assembly: IdSupportEntityFramework<T>]` and its siblings
@@ -308,6 +308,7 @@ a code fix for the IDE; `dotnet format analyzers` applies the ones of NEID0006, 
 - [NEID0014](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0014.md) - Own constructor bypasses the hook
 - [NEID0015](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0015.md) - Value of an instance does not fit the backing type
 - [NEID0016](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0016.md) - Name of an instance cannot be used
+- [NEID0017](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0017.md) - ID is not sent as a Refit query value
 
 ### Integrations
 
@@ -1169,26 +1170,10 @@ public sealed class Order
 
 ### Refit
 
-Refit needs no integration and no registration for most places an ID appears. The integration tests run a Refit 18 client (the version pinned in `Directory.Packages.props`)
-(`RestService.For` with the `Refit.Reflection` package) against an in-memory handler for `int`, `long`, `Guid`, `Ulid`
-and `string` IDs and check the request that Refit sends:
-
-| Place | Result |
-|-------|--------|
-| Route parameter, `[Get("/items/{id}")]` | works, the raw value is in the path |
-| Header value, `[Header("X-Item-Id")]` | works, the raw value is the header value |
-| Query collection, `IEnumerable<TId>` with `CollectionFormat.Multi` or `CollectionFormat.Csv` | works, `ids=1&ids=2` and `ids=1%2C2` |
-| Member of a System.Text.Json request or response body | works, the ID is written and read as its raw value |
-| Query parameter, `Task Get(TId id)` | **not sent**, the request has no `id` entry |
-| Property of a query object, `[Query] Filter filter` | **not sent**, the other properties of the object are |
-| `[Query(Format = "N")]` on an ID | **not sent**, like any query parameter |
-
-The Refit source generator builds the query string while your project compiles. It cannot see the members that this
-generator adds to an ID, so it finds nothing to send for the ID and leaves it out without a warning. For a handwritten struct with the same members
-the generator emits one query entry per property, `Value=...&IsEmpty=...`, which is not the raw value either. Until that is resolved,
-pass the raw value for a query parameter, for example `id.Value`, or send the ID in the route, a header or a collection:
+Refit needs no integration and no registration. A query value is the one place that needs a declaration on the ID:
 
 ```csharp
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using NetEvolve.Ids;
@@ -1200,20 +1185,46 @@ public interface IOrderApi
     Task<Order> GetAsync(OrderId id);
 
     [Get("/orders")]
-    Task<Order[]> ListAsync([Query(CollectionFormat.Multi)] IEnumerable<OrderId> ids);
+    Task<Order[]> ByCustomerAsync(CustomerId customer);
 
     [Get("/orders")]
-    Task<Order[]> ByNumberAsync(int number); // pass id.Value, an ID as parameter is not sent
+    Task<Order[]> ListAsync([Query(CollectionFormat.Multi)] IEnumerable<OrderId> ids);
 }
 
 public sealed record Order(OrderId Id, string Name);
 
 [Id<int>]
 public readonly partial struct OrderId;
+
+[Id<Guid>]
+public readonly partial struct CustomerId : IFormattable; // sent as query value
 ```
 
-A client created with `RestService.ForGenerated`, which does not use reflection, was observed to reject a collection of IDs
-with a `NotSupportedException` and to need System.Text.Json type metadata for a body.
+The Refit source generator (Refit 14 and later) builds the request while your project compiles. It cannot see what this
+generator adds to an ID, so for a query value it finds nothing to send and leaves it out without an error. A base list
+that you write yourself is visible to it, and the generated part already implements `IFormattable`, so
+`: IFormattable` is all it takes. The analyzer rule
+[NEID0017](https://github.com/dailydevops/ids/blob/main/docs/rules/usage/neid0017.md) reports the places where this is
+missing, and its code fix adds it. An ID of a referenced project needs nothing.
+
+The integration tests run a Refit 18 client (the version pinned in `Directory.Packages.props`), with `RestService.For`
+and the `Refit.Reflection` package, against an in-memory handler for `int`, `long`, `Guid`, `Ulid` and `string` IDs and
+check the request that Refit sends:
+
+| Place | ID of the same project | With `: IFormattable` |
+|-------|------------------------|-----------------------|
+| Route parameter, `[Get("/items/{id}")]` | works | works |
+| Header value, `[Header("X-Item-Id")]` | works | works |
+| Member of a System.Text.Json request or response body | works | works |
+| Query collection, `IEnumerable<TId>` | works by reflection [^refit] | works |
+| Query parameter, `Task Get(TId id)` or `TId?` | **not sent** | works |
+| `[Query(Format = "N")]` on an ID | **not sent** | works |
+| Property of a query object, `[Query] Filter filter` | **not sent** | works |
+| Value of a dictionary, `IDictionary<string, TId>` | **not sent** | works |
+| Property of a form body, `[Body(BodySerializationMethod.UrlEncoded)]` | **not sent** | works |
+
+[^refit]: `RestService.ForGenerated`, which does not use reflection, was observed to reject the collection with a
+    `NotSupportedException` without the declaration. It also needs System.Text.Json type metadata for a body.
 
 ### IDs declared in a referenced project
 
