@@ -464,7 +464,7 @@ of related entities added in the same unit of work are resolved.
 ##### HiLo and sequences
 
 An `int` or `long` ID key also works with a HiLo sequence or a database sequence. Both are tested against SQL Server and
-PostgreSQL.
+PostgreSQL; MySQL has no sequences.
 
 `UseHiLo` is a provider method (`UseHiLo` of the SQL Server or the Npgsql package). It marks the key as generated on
 add by itself, so `.ValueGeneratedOnAdd()` is not needed. EF Core wraps the HiLo generator of the raw type in a

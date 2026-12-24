@@ -10,4 +10,5 @@ public enum Provider
 {
     SqlServer,
     PostgreSql,
+    MySql,
 }

@@ -21,6 +21,7 @@
   <ItemGroup Label="Provider integration tests">
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microting.EntityFrameworkCore.MySql" />
     <PackageReference Include="ByteAether.Ulid" />
     <PackageReference Include="Marten" />
     <PackageReference Include="Refit" />
@@ -31,6 +32,7 @@
     <PackageReference Include="Serilog" />
     <!-- Infrastructure only: starts the databases in containers, the tests themselves use TUnit. -->
     <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.MySql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
   <ItemGroup Label="Dapper type handler tests">
