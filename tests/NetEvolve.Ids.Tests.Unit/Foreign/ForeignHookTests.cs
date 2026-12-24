@@ -12,7 +12,9 @@ public class ForeignHookTests
 
     [Test]
     [Arguments("EntityFramework")]
+#if !ROSLYN4_4 // The generated Dapper registration needs C# 12.
     [Arguments("Dapper")]
+#endif
     public async Task HookWithOwnTryCreate_EmitsTheUncheckedAccess(
         string integration,
         CancellationToken cancellationToken
@@ -47,6 +49,7 @@ public class ForeignHookTests
 
     // A primary constructor is the constructor of the user: there is no unchecked one.
     [Test]
+    [SkipOnRoslyn44("a primary constructor needs C# 12")]
     public async Task HookWithPrimaryConstructor_CastsAsBefore(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
