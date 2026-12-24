@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using NetEvolve.Ids.Builders;
 using NetEvolve.Ids.Declarations;
+using NetEvolve.Ids.Infrastructure;
 using NetEvolve.Ids.Integration;
 
 /// <summary>
@@ -29,6 +30,12 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
 
     /// <summary>The property of NEID0013 that holds the return type of the hook.</summary>
     internal const string ReturnTypeProperty = "ReturnType";
+
+    /// <summary>
+    /// The property of NEID0015 and NEID0016 that holds the argument that replaces the marked one. A NEID0016 without it
+    /// marks a duplicate attribute, which the fix removes.
+    /// </summary>
+    internal const string ReplacementProperty = "Replacement";
 
     internal static readonly DiagnosticDescriptor CodeFixAvailable = new(
         "NEIDFIX",
@@ -134,6 +141,10 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
 
         // Only otherwise valid IDs get follow-up diagnostics about their hooks and IdSupport attributes.
         AnalyzeHooks(context, declaration, symbol, attributes.First);
+        if (attributes.Instances is { } instances)
+        {
+            MarkInstances(context, declaration, instances);
+        }
 
         if (attributes.ExplicitIntegrations is not { } requests)
         {
@@ -154,6 +165,62 @@ internal sealed class DeclarationAnalyzer : DiagnosticAnalyzer
                 );
             }
         }
+    }
+
+    // The generator reports NEID0015 and NEID0016; this only marks the arguments a code fix exists for.
+    private static void MarkInstances(
+        SymbolAnalysisContext context,
+        IdDeclaration declaration,
+        List<AttributeData> attributes
+    )
+    {
+        foreach (var instance in declaration.Instances.AsImmutableArray())
+        {
+            if (instance.ValueFix is not null)
+            {
+                Mark(
+                    context,
+                    DeclarationDiagnostics.InvalidInstanceValue,
+                    instance.ValueLocation,
+                    instance.ValueFix,
+                    attributes
+                );
+            }
+
+            if (instance.NameFix is not null || instance.NameError == InstanceNameError.Duplicate)
+            {
+                Mark(
+                    context,
+                    DeclarationDiagnostics.InvalidInstanceName,
+                    instance.NameLocation,
+                    instance.NameFix,
+                    attributes
+                );
+            }
+        }
+    }
+
+    // The attributes of one type can be spread over several files.
+    private static void Mark(
+        SymbolAnalysisContext context,
+        DiagnosticDescriptor rule,
+        SourceLocation location,
+        string? replacement,
+        List<AttributeData> attributes
+    )
+    {
+        var tree = attributes
+            .Select(static a => a.ApplicationSyntaxReference!.SyntaxTree)
+            .First(t => t.FilePath == location.FilePath);
+        var properties = ImmutableDictionary<string, string?>.Empty.Add(RuleProperty, rule.Id);
+        context.ReportDiagnostic(
+            Diagnostic.Create(
+                CodeFixAvailable,
+                Location.Create(tree, location.Span),
+                replacement is null ? properties : properties.Add(ReplacementProperty, replacement),
+                rule.Id
+            )
+        );
     }
 
     private static void AnalyzeHooks(

@@ -22,6 +22,32 @@ namespace NetEvolve.Ids
     [ExcludeFromCodeCoverage]
     internal sealed class IdAttribute<T> : global::System.Attribute { }
 
+    /// <summary>Declares a pre-set instance of the ID: a static property with the name <see cref="Name"/> that creates the value without <c>NormalizeInput</c> and <c>Validate</c>. Can be applied multiple times.</summary>
+    [global::Microsoft.CodeAnalysis.Embedded]
+    [global::System.AttributeUsage(global::System.AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
+    [GeneratedCode("NetEvolve.Ids", "{version}")]
+    [ExcludeFromCodeCoverage]
+    internal sealed class IdInstanceAttribute : global::System.Attribute
+    {
+        /// <summary>Initializes a new instance of the <see cref="IdInstanceAttribute"/> class.</summary>
+        /// <param name="name">The name of the member.</param>
+        /// <param name="value">The value as a constant; a <see cref="global::System.Guid"/> and a Ulid use their text.</param>
+        public IdInstanceAttribute(string name, object value)
+        {
+            Name = name;
+            Value = value;
+        }
+
+        /// <summary>Gets the name of the member.</summary>
+        public string Name { get; }
+
+        /// <summary>Gets the value.</summary>
+        public object Value { get; }
+
+        /// <summary>Gets or sets the XML documentation of the member.</summary>
+        public string? Description { get; set; }
+    }
+
     /// <summary>Assembly-level switch for the automatic generation of integrations. When <see langword="true"/>, the integrations for all referenced libraries are generated for every ID of the assembly; when <see langword="false"/>, only the core and the integrations requested with an <c>IdSupport*</c> attribute are generated.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]

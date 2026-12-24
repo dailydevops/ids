@@ -55,7 +55,8 @@ internal sealed class IdGenerator : IIncrementalGenerator
             var (declaration, settings) = pair;
             if (!DeclarationDiagnostics.Report(output, declaration))
             {
-                // Only otherwise valid IDs get follow-up diagnostics about their IdSupport attributes.
+                // Only otherwise valid IDs get follow-up diagnostics about their instances and IdSupport attributes.
+                DeclarationDiagnostics.ReportInstances(output, declaration);
                 DeclarationDiagnostics.ReportIntegrations(output, declaration, settings);
             }
         });

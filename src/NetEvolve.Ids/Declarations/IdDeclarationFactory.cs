@@ -23,7 +23,8 @@ internal static class IdDeclarationFactory
         bool HasOrleansSerializer,
         bool HasNewtonsoftJsonConverter,
         bool HasGeneratedCode,
-        bool HasExcludeFromCodeCoverage
+        bool HasExcludeFromCodeCoverage,
+        List<AttributeData>? Instances
     );
 
     /// <summary>
@@ -111,6 +112,7 @@ internal static class IdDeclarationFactory
         var hasNewtonsoftJsonConverter = false;
         var hasGeneratedCode = false;
         var hasExcludeFromCodeCoverage = false;
+        List<AttributeData>? instances = null;
         foreach (var candidate in symbol.GetAttributes())
         {
             var candidateClass = candidate.AttributeClass;
@@ -129,6 +131,10 @@ internal static class IdDeclarationFactory
                 {
                     (duplicates ??= []).Add(candidate.ApplicationSyntaxReference!);
                 }
+            }
+            else if (IsNamed(candidateClass, "NetEvolve.Ids", IdInstance.AttributeName))
+            {
+                (instances ??= []).Add(candidate);
             }
             else if (IsNamed(candidateClass, "System.Text.Json.Serialization", "JsonConverterAttribute"))
             {
@@ -177,7 +183,8 @@ internal static class IdDeclarationFactory
             hasOrleansSerializer,
             hasNewtonsoftJsonConverter,
             hasGeneratedCode,
-            hasExcludeFromCodeCoverage
+            hasExcludeFromCodeCoverage,
+            instances
         );
     }
 
@@ -204,7 +211,7 @@ internal static class IdDeclarationFactory
 
         // The model carries no location, so an edit that only moves the ID leaves it equal. Create adds the locations,
         // and only for what the diagnostics of the declaration need.
-        return new IdDeclaration(
+        var declaration = new IdDeclaration(
             symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
             new EquatableArray<ContainingType>(containingTypes.ToImmutable()),
             Escape(symbol.Name),
@@ -248,6 +255,13 @@ internal static class IdDeclarationFactory
                 && Hooks.Has(symbol, backingType, Hooks.Validate)
                 && !HasPrimaryConstructor(symbol, cancellationToken)
         );
+
+        return attributes.Instances is null || !declaration.BackingIsSupported || backingType.TypeKind == TypeKind.Error
+            ? declaration
+            : declaration with
+            {
+                Instances = IdInstance.Create(symbol, declaration, attributes.Instances, cancellationToken),
+            };
     }
 
     // The stored names are emitted as code, so a name that is a keyword keeps its escape; GeneratedSource.GetHintName removes it.

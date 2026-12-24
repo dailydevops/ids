@@ -33,6 +33,7 @@ using NetEvolve.Ids.Integration;
 /// <param name="HasGeneratedCodeAttribute">Whether any part of the declaration already carries <c>[GeneratedCode]</c>, so the generated part does not repeat it.</param>
 /// <param name="HasExcludeFromCodeCoverageAttribute">Whether any part of the declaration already carries <c>[ExcludeFromCodeCoverage]</c>, so the generated part does not repeat it.</param>
 /// <param name="HasNormalizeInput">Whether the ID has a <c>NormalizeInput</c> method, so the constructor calls it.</param>
+/// <param name="Instances">The <c>[IdInstance]</c> attributes, valid or not.</param>
 /// <param name="IsForeign">Whether the ID is declared in a referenced assembly and its integrations are requested through <c>[assembly: IdSupport…&lt;T&gt;]</c>. Its integration types are then emitted as non-nested types.</param>
 /// <param name="ReusedIntegrations">Foreign IDs only: integrations whose generated nested types the declaring assembly already contains, so the requesting assembly refers to them instead of emitting its own.</param>
 /// <param name="HasValidate">Whether the ID has a <c>Validate</c> method, so checked entry points can reject a value. For a foreign ID: whether it has any hook, as it may have this one.</param>
@@ -63,7 +64,8 @@ internal sealed record IdDeclaration(
     bool HasGeneratedCodeAttribute = false,
     bool HasExcludeFromCodeCoverageAttribute = false,
     bool HasNormalizeInput = false,
-    bool HasValidate = false
+    bool HasValidate = false,
+    EquatableArray<IdInstance> Instances = default
 )
 {
     /// <summary>Whether a hook exists, so database reads use a private constructor.</summary>
@@ -95,6 +97,9 @@ internal sealed record IdDeclaration(
                         .Select(static i => i with { Location = SourceLocation.None })
                         .ToImmutableArray()
                 ),
+                Instances = new EquatableArray<IdInstance>(
+                    Instances.AsImmutableArray().Select(static i => i.WithoutLocations()).ToImmutableArray()
+                ),
             };
 
     // A valid ID without IdSupport attributes is created without locations; there is nothing to strip.
@@ -102,5 +107,6 @@ internal sealed record IdDeclaration(
         ReferenceEquals(Location, SourceLocation.None)
         && ReferenceEquals(BackingTypeLocation, SourceLocation.None)
         && DuplicateAttributeLocations.AsImmutableArray().IsDefaultOrEmpty
-        && ExplicitIntegrations.AsImmutableArray().IsDefaultOrEmpty;
+        && ExplicitIntegrations.AsImmutableArray().IsDefaultOrEmpty
+        && Instances.AsImmutableArray().All(static i => i.IsValid);
 }

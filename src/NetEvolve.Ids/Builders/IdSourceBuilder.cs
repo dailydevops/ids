@@ -190,6 +190,7 @@ internal static class IdSourceBuilder
         );
         _ = Add("N:Empty", $"public static {name} Empty => default;");
         _ = Add("N:IsEmpty", $"public bool IsEmpty => {isEmpty};");
+        AddInstances(declaration, members);
         if (type == "global::System.Guid")
         {
             // Guid.CreateVersion7 exists from .NET 9; .NET 8 falls back to a random Guid.
@@ -466,6 +467,50 @@ internal static class IdSourceBuilder
         return members;
     }
 
+    // A property per valid [IdInstance]; it skips the hooks, so it uses the unchecked constructor where there is one.
+    private static void AddInstances(IdDeclaration declaration, List<string> members)
+    {
+        var name = declaration.Name;
+        foreach (var instance in declaration.Instances.AsImmutableArray())
+        {
+            if (instance.IsValid)
+            {
+                members.Add(
+                    $"{Summary(instance.Description)}public static {name} {IdDeclarationFactory.Escape(instance.Name)} => {UncheckedConstruction.Create(declaration, name, instance.Value!)};"
+                );
+            }
+        }
+    }
+
+    // The description as XML documentation: every kind of line break starts a new comment line, characters that XML
+    // cannot hold are dropped.
+    private static string Summary(string? description)
+    {
+        if (string.IsNullOrEmpty(description))
+        {
+            return string.Empty;
+        }
+
+        var text = new StringBuilder("/// <summary>\n/// ");
+        for (var i = 0; i < description!.Length; i++)
+        {
+            var c = description[i];
+            _ = c switch
+            {
+                '\r' when i + 1 < description.Length && description[i + 1] == '\n' => text,
+                '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' => text.Append("\n/// "),
+                '&' => text.Append("&amp;"),
+                '<' => text.Append("&lt;"),
+                '>' => text.Append("&gt;"),
+                _ when char.IsSurrogatePair(description, i) => text.Append(c).Append(description[++i]),
+                _ when char.IsSurrogate(c) || (c < ' ' && c != '\t') || c >= '\uFFFE' => text,
+                _ => text.Append(c),
+            };
+        }
+
+        return text.Append("\n/// </summary>\n").ToString();
+    }
+
     // Only for an ID with a hook: the constructor that skips it, TryCreate, and what Validate needs.
     private static void AddHookMembers(IdDeclaration declaration, bool validates, Func<string, string, bool> add)
     {
@@ -529,13 +574,7 @@ internal static class IdSourceBuilder
 
         const string NoInlining =
             "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
-        _ = add(
-            string.Empty,
-            $"""
-            // The one place that judges a value: every checked entry point comes here.
-            private static string? __ValidationError({type} value) => Validate(value);
-            """
-        );
+        AddValidationError(declaration, NoInlining, add);
         _ = add(
             string.Empty,
             $"""
@@ -561,6 +600,42 @@ internal static class IdSourceBuilder
             private static {name} __ThrowInvalidText(string? error) => throw new FormatException(error);
             """
         );
+    }
+
+    // The one place that judges a value: every checked entry point comes here. A pre-set value is valid too, but it is only
+    // compared once Validate has rejected, so a valid value costs no comparison.
+    private static void AddValidationError(IdDeclaration declaration, string noInlining, Func<string, string, bool> add)
+    {
+        var type = declaration.BackingType;
+        var presets = string.Join(
+            " || ",
+            declaration
+                .Instances.AsImmutableArray()
+                .Where(static instance => instance.IsValid)
+                .Select(static instance => $"value.Equals({instance.Value})")
+                .Distinct()
+        );
+        var judge =
+            presets.Length == 0
+                ? "Validate(value)"
+                : "Validate(value) is { } error ? __UnlessPreset(value, error) : null";
+        _ = add(
+            string.Empty,
+            $"""
+            // The one place that judges a value: every checked entry point comes here.
+            private static string? __ValidationError({type} value) => {judge};
+            """
+        );
+        if (presets.Length > 0)
+        {
+            _ = add(
+                string.Empty,
+                $"""
+                {noInlining}
+                private static string? __UnlessPreset({type} value, string error) => {presets} ? null : error;
+                """
+            );
+        }
     }
 
     // Matches the signature keys of IdDeclarationFactory: "@self" stands for the declaring type.

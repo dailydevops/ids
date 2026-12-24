@@ -19,4 +19,6 @@ NEID0011 | Usage | Info | ID is created inside an EF Core query
 NEID0012 | Usage | Error | Type is not an ID of a referenced assembly
 NEID0013 | Usage | Warning | Hook method has the wrong signature
 NEID0014 | Usage | Warning | Own constructor bypasses the hook
+NEID0015 | Usage | Error | Value of an instance does not fit the backing type
+NEID0016 | Usage | Error | Name of an instance cannot be used
 NEIDFIX | Usage | Hidden | Not a rule, marks the place of a code fix

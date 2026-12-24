@@ -97,6 +97,56 @@ internal static class DeclarationDiagnostics
         helpLinkUri: HelpLink("NEID0014")
     );
 
+    internal static readonly DiagnosticDescriptor InvalidInstanceValue = Create(
+        "NEID0015",
+        "Value of an instance does not fit the backing type",
+        "The value {0} of the instance '{1}' cannot be converted to '{2}'"
+    );
+
+    internal static readonly DiagnosticDescriptor InvalidInstanceName = Create(
+        "NEID0016",
+        "Name of an instance cannot be used",
+        "The name '{0}' cannot be used for an instance of '{1}', {2}"
+    );
+
+    /// <summary>
+    /// Reports the instances of an otherwise valid ID that are not generated. The rest of the ID is, so these rules are
+    /// not part of <see cref="DeclarationRules"/>.
+    /// </summary>
+    internal static void ReportInstances(SourceProductionContext context, IdDeclaration declaration)
+    {
+        foreach (var instance in declaration.Instances.AsImmutableArray())
+        {
+            if (instance.Value is null)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        InvalidInstanceValue,
+                        ToLocation(instance.ValueLocation),
+                        instance.WrittenValue,
+                        instance.Name,
+                        declaration.BackingType.Replace("global::", string.Empty)
+                    )
+                );
+            }
+
+            if (instance.NameError != InstanceNameError.None)
+            {
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        InvalidInstanceName,
+                        ToLocation(instance.NameLocation),
+                        instance.Name,
+                        declaration.Name,
+                        instance.NameError == InstanceNameError.Invalid
+                            ? "it is not a valid identifier"
+                            : "the name is already used"
+                    )
+                );
+            }
+        }
+    }
+
     /// <summary>Reports the diagnostics of the integration requests for IDs of referenced assemblies.</summary>
     internal static void ReportForeign(
         SourceProductionContext context,
