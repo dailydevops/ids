@@ -18,8 +18,19 @@ public partial class EfCoreCompiledModelTests
         [Id<int>] public partial struct OrderId;
         [Id<Guid>] public partial struct CustomerId;
 
+        // EF Core cannot scaffold the sentinel default(TId) of a string ID, so its properties set their own (see the README).
+        [Id<string>] public partial struct ProductId;
+
+        // The hooks reject "", so the sentinel has to be a valid value.
+        [Id<string>]
+        public partial struct SkuId
+        {
+            private static string NormalizeInput(string value) => value.ToUpperInvariant();
+
+            private static string? Validate(string value) => value.Length == 0 ? "A SKU must not be empty." : null;
+        }
+
         // With a hook, the converter reads through the private constructor.
-        // An int: EF Core 10 cannot scaffold the sentinel of a string ID, with or without a hook.
         [Id<int>]
         public partial struct CodeId
         {
@@ -39,14 +50,28 @@ public partial class EfCoreCompiledModelTests
             public CustomerId Id { get; set; }
         }
 
+        public sealed class Product
+        {
+            public ProductId Id { get; set; }
+            public SkuId Sku { get; set; }
+        }
+
         public sealed class ShopContext(DbContextOptions<ShopContext> options) : DbContext(options)
         {
             protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>
                 builder.ConfigureConsumerIds();
 
+            protected override void OnModelCreating(ModelBuilder builder)
+            {
+                _ = builder.Entity<Product>().Property(p => p.Id).HasSentinel(new ProductId(""));
+                _ = builder.Entity<Product>().Property(p => p.Sku).HasSentinel(new SkuId("unset"));
+            }
+
             public DbSet<Order> Orders => Set<Order>();
 
             public DbSet<Account> Accounts => Set<Account>();
+
+            public DbSet<Product> Products => Set<Product>();
         }
 
         // Design time only: the design-time services create the context through this factory.
@@ -81,6 +106,14 @@ public partial class EfCoreCompiledModelTests
                 _ = context.SaveChanges();
                 var found = context.Orders.Where(o => o.Id == id && o.Customer == customer).Single();
 
+                _ = context.Database.ExecuteSqlRaw("CREATE TABLE Products (Id TEXT PRIMARY KEY, Sku TEXT NOT NULL)");
+                var productId = new ProductId("p-1");
+                _ = context.Products.Add(new Product { Id = productId, Sku = new SkuId("abc") });
+                _ = context.SaveChanges();
+                context.ChangeTracker.Clear();
+                var product = context.Products.Single(p => p.Id == productId);
+                var strings = product.Id == productId && product.Sku.Value == "ABC";
+
                 // Stored values are read as they are: neither hook runs.
                 _ = context.Database.ExecuteSqlRaw("UPDATE Orders SET Code = 1, Number = 1");
                 context.ChangeTracker.Clear();
@@ -88,7 +121,7 @@ public partial class EfCoreCompiledModelTests
                 var asStored = stored.Code.Value == 1 && stored.Number.Value == 1;
 
                 Console.WriteLine(context.Model.GetType().FullName);
-                return compiled && asStored && generated && found.Id == id && found.Customer == customer ? 0 : 1;
+                return compiled && asStored && strings && generated && found.Id == id && found.Customer == customer ? 0 : 1;
             }
         }
         """;
