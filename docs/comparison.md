@@ -53,6 +53,20 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 | `New()` for `Guid` | ✅ `CreateVersion7()`, `NewGuid()` on .NET 8 | ✅ `NewGuid()` | 🟡 opt-in `FromNewGuid()` |
 | `New()` for `Ulid` | ✅ | ❌ | ❌ |
 
+### Validation and normalization
+
+For an ID and a value object that declare `NormalizeInput` and `Validate`[^vogen-read]:
+
+| Case | NetEvolve.Ids | Vogen |
+|---|---|---|
+| Entity Framework Core read | neither method runs, the stored value is returned | both run: an invalid stored value throws `ValueObjectValidationException`, another form is normalized |
+| Invalid value in the constructor or `From` | `ArgumentException` | `ValueObjectValidationException` |
+| Invalid value in `Parse` | `FormatException` | `ValueObjectValidationException` |
+| Invalid value in `TryParse`, `TryCreate` / `TryFrom` | `false` | `false` |
+| Invalid value in a JSON read | `JsonException` with the message of `Validate` | `JsonException` with the validation exception inside |
+
+[^vogen-read]: Vogen as read in the source that 8.0.7 generates for a struct with `Conversions.Default | Conversions.EfCoreValueConverter`.
+
 ### Integrations
 
 | Integration | NetEvolve.Ids | StronglyTypedId | Vogen |
@@ -89,7 +103,7 @@ Legend: ✅ supported, 🟡 partly or with conditions, ❌ not supported, "not v
 
 - **NetEvolve.Ids**: IDs of the supported backing types in .NET 8+ projects that use several integrations, picked up from the references.
 - **StronglyTypedId**: IDs that need custom generated code or custom backing types, or projects older than .NET 8.
-- **Vogen**: class or record types, pre-set instances, or wrapped types other than IDs.
+- **Vogen**: class or record types, or wrapped types other than IDs.
 
 ## Benchmarks
 

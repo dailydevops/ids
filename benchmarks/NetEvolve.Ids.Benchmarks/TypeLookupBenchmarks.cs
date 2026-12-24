@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 #pragma warning disable CA1515 // BenchmarkDotNet requires public benchmark classes
 /// <summary>
@@ -47,11 +48,7 @@ public class TypeLookupBenchmarks
             .Emit(stubStream);
         platform.Add(MetadataReference.CreateFromImage(stubStream.ToArray()));
 
-        var generator = (IIncrementalGenerator)
-            Activator.CreateInstance(
-                Assembly.Load("NetEvolve.Ids").GetType(GeneratorLoader.TypeName, throwOnError: true)!,
-                nonPublic: true
-            )!;
+        var generator = GeneratorLoader.Create(GeneratorLoader.Candidate);
         _ = CSharpGeneratorDriver
             .Create(generator.AsSourceGenerator())
             .RunGeneratorsAndUpdateCompilation(
@@ -74,8 +71,19 @@ public class TypeLookupBenchmarks
 
         var start = text.IndexOf("// The raw type of an ID", StringComparison.Ordinal);
         var end = text.IndexOf("internal sealed class IdSchemaTransformer", StringComparison.Ordinal);
+        // The lookup relies on the using directives of the file it is cut out of.
+        // Only the System ones: the others name libraries that the probe does not reference.
+        var usings = string.Concat(
+            extension
+                .GetRoot()
+                .DescendantNodes()
+                .OfType<UsingDirectiveSyntax>()
+                .Where(node => node.Name!.ToString().Contains("System", StringComparison.Ordinal))
+                .Select(node => node.ToFullString())
+        );
         var probe = CSharpSyntaxTree.ParseText(
-            "static class Probe {\n"
+            usings
+                + "static class Probe {\n"
                 + text[start..end]
                 + "\npublic static System.Type? Get(System.Type type) => GetRawType(type);\n}"
         );
