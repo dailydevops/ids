@@ -280,7 +280,7 @@ internal static class MessagePackFormatterSourceBuilder
     private static string Indent(string text, string prefix)
     {
         var source = new StringBuilder();
-        GeneratedSource.AppendIndented(source, prefix, text);
+        _ = GeneratedSource.AppendIndented(source, prefix, text);
         return source.ToString().TrimStart().TrimEnd('\n');
     }
 

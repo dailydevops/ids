@@ -119,6 +119,50 @@ public class GeneratedSourceTests
             IdSourceBuilder.Build(declaration, GuidKind.Auto, [SystemTextJsonSourceBuilder.Build(declaration)]);
     }
 
+    [Test]
+    public async Task Wrap_AllocatesNoSecondCopyOfTheBody(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var declaration = Declaration("Shop.Orders");
+        List<(string[] Usings, string Text)> sections = [([], string.Concat(Enumerable.Repeat("int X;\n", 10_000)))];
+        // The first run creates the static state, such as the text of the attributes.
+        var length = GeneratedSource.Wrap(declaration, sections).Length;
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        _ = GeneratedSource.Wrap(declaration, sections);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // The builder and the text of the file take about two copies (two bytes a char); the limit is two and a half. A copy
+        // of the body without the header makes it three.
+        _ = await Assert.That(allocated).IsLessThan(length * 5L);
+    }
+
+    [Test]
+    public async Task Wrap_NamespaceAndContainingTypeMentionConditionalTypes_EmitsTheirUsings()
+    {
+        // The directives follow what the file mentions, also where only the wrapping around the body mentions it.
+        var declaration = Declaration("Shop.Utf8.Models") with
+        {
+            ContainingTypes = new EquatableArray<ContainingType>([
+                new ContainingType("EqualityComparerHolder", "class", Accessibility.Public, true, 0),
+            ]),
+        };
+
+        var source = GeneratedSource.Wrap(
+            declaration,
+            [(["System.Text.Unicode=Utf8.", "System.Collections.Generic=EqualityComparer", "System=Tuple"], "int X;")]
+        );
+
+        _ = await Assert
+            .That(source)
+            .IsEqualTo(
+                GeneratedSource.Header
+                    + "using System.Text.Unicode;\nusing System.Collections.Generic;\n\n"
+                    + "namespace Shop.Utf8.Models\n{\n    public partial class EqualityComparerHolder\n    {\n"
+                    + "        int X;\n    }\n}\n"
+            );
+    }
+
     private static IdDeclaration Declaration(string? ns)
     {
         var location = new SourceLocation(string.Empty, default, default);
