@@ -204,6 +204,83 @@ public class IntegrationDetectionTests
     }
 
     [Test]
+    public async Task Detection_AssemblySwitchesOfAnotherNamespace_AreIgnored(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var settings = Detect(SwitchesOfAnotherNamespace(""), [], cancellationToken);
+
+        _ = await Assert.That(settings.AutoGeneration).IsTrue();
+        _ = await Assert.That(settings.GuidKind).IsEqualTo(GuidKind.Auto);
+    }
+
+    [Test]
+    public async Task Detection_AssemblySwitchesAfterThoseOfAnotherNamespace_AreApplied(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = SwitchesOfAnotherNamespace(
+            "[assembly: IdAutoGeneration(false)]\n[assembly: IdGuidGeneration(IdGuidKind.Version4)]\n"
+        );
+
+        var settings = Detect(source, [], cancellationToken);
+
+        _ = await Assert.That(settings.AutoGeneration).IsFalse();
+        _ = await Assert.That(settings.GuidKind).IsEqualTo(GuidKind.Version4);
+    }
+
+    [Test]
+    public async Task Detection_UnrelatedAssemblyAttributes_AllocateNothingPerAttribute(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        const int count = 1000;
+        var none = Create("", [], cancellationToken);
+        var many = Create(
+            string.Concat(
+                Enumerable
+                    .Range(0, count)
+                    .Select(i => $"[assembly: System.Reflection.AssemblyMetadata(\"{i}\", \"\")]\n")
+            ),
+            [],
+            cancellationToken
+        );
+
+        var additional = Measure(many) - Measure(none);
+
+        // Rendering the full name of an attribute class takes more than a hundred bytes, twice per attribute.
+        _ = await Assert.That(additional).IsLessThan(count * 16L);
+
+        long Measure(Compilation compilation)
+        {
+            // The first run binds the attributes and loads the symbols; the minimum leaves out unrelated noise.
+            _ = IntegrationDetector.Detect(compilation, cancellationToken);
+            var min = long.MaxValue;
+            for (var round = 0; round < 5; round++)
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                _ = IntegrationDetector.Detect(compilation, cancellationToken);
+                min = Math.Min(min, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+
+            return min;
+        }
+    }
+
+    private static string SwitchesOfAnotherNamespace(string switches) =>
+        "[assembly: Other.IdAutoGeneration(false)]\n[assembly: Other.IdGuidGeneration(1)]\n"
+        + switches
+        + """
+            namespace Other
+            {
+                sealed class IdAutoGenerationAttribute(bool enabled) : System.Attribute { }
+                sealed class IdGuidGenerationAttribute(int kind) : System.Attribute { }
+            }
+            """;
+
+    [Test]
     public async Task Pipeline_UnrelatedEdit_LeavesDetectionCachedOrUnchanged(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
