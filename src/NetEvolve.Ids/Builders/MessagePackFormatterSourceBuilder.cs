@@ -27,13 +27,17 @@ internal static class MessagePackFormatterSourceBuilder
     /// <summary>The registration for MessagePack 4.</summary>
     internal const string FactoryHintName = "IdMessagePackFormatterFactories.g.cs";
 
-    private static readonly string[] _usings3 =
+    private static readonly GeneratedSource.Using[] _usings3 =
     [
         "MessagePack=MessagePack",
         "MessagePack.Formatters=IMessagePackFormatter<",
     ];
 
-    private static readonly string[] _usings4 = ["MessagePack=MessagePack", "SerializerFoundation=IWriteBuffer"];
+    private static readonly GeneratedSource.Using[] _usings4 =
+    [
+        "MessagePack=MessagePack",
+        "SerializerFoundation=IWriteBuffer",
+    ];
 
     private static readonly string _optionsHeader = GeneratedSource.CreateFixedHeader(
         "MessagePack",
@@ -118,7 +122,7 @@ internal static class MessagePackFormatterSourceBuilder
         });
     }
 
-    internal static (string[] Usings, string Text) Build(
+    internal static (GeneratedSource.Using[] Usings, string Text) Build(
         IdDeclaration declaration,
         MessagePackShape shape = MessagePackShape.V3
     ) =>

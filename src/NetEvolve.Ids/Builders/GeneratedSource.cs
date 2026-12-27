@@ -37,6 +37,29 @@ internal static class GeneratedSource
         return plus < 0 ? version : version.Substring(0, plus);
     }
 
+    /// <summary>
+    /// One entry of the directives of a file, parsed once from its text: a namespace, or <c>Namespace=Type1,Type2</c> for
+    /// a namespace that the file needs only where it mentions one of the types.
+    /// </summary>
+    internal readonly struct Using
+    {
+        private Using(string entry)
+        {
+            var separator = entry.IndexOf('=');
+            Namespace = separator < 0 ? entry : entry.Substring(0, separator);
+            Types = separator < 0 ? null : entry.Substring(separator + 1).Split(',');
+        }
+
+        /// <summary>The namespace of the directive.</summary>
+        internal string Namespace { get; }
+
+        /// <summary>The types one of which the file has to mention; <see langword="null"/> if it always needs the namespace.</summary>
+        internal string[]? Types { get; }
+
+        /// <summary>Parses <paramref name="entry"/>.</summary>
+        public static implicit operator Using(string entry) => new(entry);
+    }
+
     /// <summary>Which attributes <see cref="AppendIndented"/> adds while it appends a text.</summary>
     internal enum Marking
     {
@@ -118,7 +141,7 @@ internal static class GeneratedSource
     /// Wraps <paramref name="sections"/>, the partial declarations of the integrations of one ID, in one file: in the
     /// namespace and containing types of <paramref name="declaration"/>, behind one header with the directives of all.
     /// </summary>
-    internal static string Wrap(IdDeclaration declaration, List<(string[] Usings, string Text)> sections) =>
+    internal static string Wrap(IdDeclaration declaration, List<(Using[] Usings, string Text)> sections) =>
         Wrap(
             declaration,
             Usings([], sections),
@@ -128,11 +151,28 @@ internal static class GeneratedSource
         );
 
     /// <summary><paramref name="usings"/> followed by the entries of every section.</summary>
-    internal static string[] Usings(string[] usings, List<(string[] Usings, string Text)> sections) =>
-        [.. usings, .. sections.SelectMany(static section => section.Usings)];
+    internal static Using[] Usings(Using[] usings, List<(Using[] Usings, string Text)> sections)
+    {
+        var count = usings.Length;
+        foreach (var section in sections)
+        {
+            count += section.Usings.Length;
+        }
+
+        var result = new Using[count];
+        usings.CopyTo(result, 0);
+        var offset = usings.Length;
+        foreach (var section in sections)
+        {
+            section.Usings.CopyTo(result, offset);
+            offset += section.Usings.Length;
+        }
+
+        return result;
+    }
 
     /// <summary>The length of the text of all sections.</summary>
-    internal static int Length(List<(string[] Usings, string Text)> sections) =>
+    internal static int Length(List<(Using[] Usings, string Text)> sections) =>
         sections.Sum(static section => section.Text.Length + 1);
 
     /// <summary>
@@ -142,7 +182,7 @@ internal static class GeneratedSource
     internal static bool AppendSections(
         StringBuilder source,
         string prefix,
-        List<(string[] Usings, string Text)> sections
+        List<(Using[] Usings, string Text)> sections
     )
     {
         var marked = false;
@@ -160,7 +200,7 @@ internal static class GeneratedSource
     }
 
     /// <summary>Whether the text of one of the sections holds <paramref name="token"/>.</summary>
-    internal static bool Mentions(List<(string[] Usings, string Text)> sections, string token)
+    internal static bool Mentions(List<(Using[] Usings, string Text)> sections, string token)
     {
         foreach (var section in sections)
         {
@@ -192,19 +232,19 @@ internal static class GeneratedSource
 
     /// <summary>
     /// The file header followed by one <see langword="using"/> directive per entry of <paramref name="usings"/>, so the
-    /// emitted code can use simple names. An entry is a namespace, or <c>Namespace=Type1,Type2</c> for a namespace that
-    /// the file needs only where <paramref name="body"/> mentions one of the types, as an unused directive is a
-    /// diagnostic of its own. A name that a type of the consuming code could shadow (<see cref="Type"/>,
-    /// <see cref="Guid"/>) and the ID itself stay fully qualified.
+    /// emitted code can use simple names. A <see cref="Using"/> with types is written only where
+    /// <paramref name="body"/> mentions one of them, as an unused directive is a diagnostic of its own. A name that a
+    /// type of the consuming code could shadow (<see cref="Type"/>, <see cref="Guid"/>) and the ID itself stay fully
+    /// qualified.
     /// </summary>
-    internal static string CreateHeader(string body, params string[] usings) =>
+    internal static string CreateHeader(string body, params Using[] usings) =>
         CreateHeader(token => body.IndexOf(token, StringComparison.Ordinal) >= 0, usings);
 
     /// <summary>
-    /// <see cref="CreateHeader(string, string[])"/> for a body that is not one string: <paramref name="mentions"/> says
+    /// <see cref="CreateHeader(string, Using[])"/> for a body that is not one string: <paramref name="mentions"/> says
     /// whether it holds a term.
     /// </summary>
-    internal static string CreateHeader(Func<string, bool> mentions, string[] usings)
+    internal static string CreateHeader(Func<string, bool> mentions, Using[] usings)
     {
         var header = new StringBuilder(Header);
         var emitted = new HashSet<string>(StringComparer.Ordinal);
@@ -218,18 +258,17 @@ internal static class GeneratedSource
 
         foreach (var entry in usings)
         {
-            var separator = entry.IndexOf('=');
-            if (separator < 0)
+            if (entry.Types is null)
             {
-                Use(entry);
+                Use(entry.Namespace);
                 continue;
             }
 
-            foreach (var type in entry.Substring(separator + 1).Split(','))
+            foreach (var type in entry.Types)
             {
                 if (mentions(type))
                 {
-                    Use(entry.Substring(0, separator));
+                    Use(entry.Namespace);
                     break;
                 }
             }
@@ -258,7 +297,7 @@ internal static class GeneratedSource
     /// </summary>
     internal static string Wrap(
         IdDeclaration declaration,
-        string[] usings,
+        Using[] usings,
         int bodyLength,
         Func<StringBuilder, string, (bool GeneratedCode, bool Coverage)> writeBody,
         Func<string, bool> bodyMentions
