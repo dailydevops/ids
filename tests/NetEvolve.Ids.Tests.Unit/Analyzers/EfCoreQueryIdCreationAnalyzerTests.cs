@@ -1,6 +1,9 @@
 namespace NetEvolve.Ids.Tests.Unit.Analyzers;
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
+using NetEvolve.Ids.Analyzers;
 using NetEvolve.Ids.Tests.Unit.Generator;
 
 public class EfCoreQueryIdCreationAnalyzerTests
@@ -112,5 +115,39 @@ public class EfCoreQueryIdCreationAnalyzerTests
         );
 
         _ = await Assert.That(diagnostics.Count(d => d.Id == Id)).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments("c.Orders.Where(o => true)", true)]
+    [Arguments("c.Orders.Single(o => true)", true)]
+    [Arguments("c.Orders.AsNoTracking()", false)]
+    [Arguments("new[] { new Order() }.Where(o => true)", false)]
+    [Arguments("string.Concat(\"a\", \"b\")", false)]
+    public async Task HasExpressionParameter_IsTrueOnlyForExpressionTreeOperators(
+        string call,
+        bool expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var compilation = GeneratorHarness.CreateCompilation(
+            "AnalyzerTests",
+            Header.Replace("[Id<int>] partial struct OrderId { }", "struct OrderId { }", StringComparison.Ordinal)
+                + $"class Q {{ void F(Ctx c) {{ var r = {call}; }} }}",
+            GeneratorHarness.EfCoreReferences(),
+            cancellationToken
+        );
+        var tree = compilation.SyntaxTrees.Single();
+        var root = await tree.GetRootAsync(cancellationToken);
+        var syntax = root.DescendantNodes().OfType<VariableDeclaratorSyntax>().Last().Initializer!.Value;
+        var invocation = (IInvocationOperation)
+            compilation.GetSemanticModel(tree).GetOperation(syntax, cancellationToken)!;
+
+        var result = EfCoreQueryIdCreationAnalyzer.HasExpressionParameter(
+            invocation.TargetMethod,
+            compilation.GetTypeByMetadataName("System.Linq.Expressions.Expression`1")!
+        );
+
+        _ = await Assert.That(result).IsEqualTo(expected);
     }
 }
