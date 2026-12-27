@@ -224,7 +224,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
         NSwagSchemaSourceBuilder.Register(context, allResolvedModels);
         SwashbuckleSchemaSourceBuilder.Register(context, allResolvedModels);
         DapperTypeHandlerSourceBuilder.Register(context, allResolvedModels);
-        JsonSchemaSourceBuilder.Register(context, allResolvedModels);
+        JsonSchemaSourceBuilder.Register(context, allResolvedModels, generationSettings);
         MessagePackFormatterSourceBuilder.Register(context, allResolvedModels);
         OrleansCodecSourceBuilder.Register(context, allResolvedModels);
         SerilogDestructuringSourceBuilder.Register(context, allResolvedModels);
