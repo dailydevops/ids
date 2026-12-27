@@ -130,7 +130,8 @@ internal static class IntegrationDetector
         foreach (var attribute in compilation.Assembly.GetAttributes())
         {
             if (
-                attribute.AttributeClass?.ToDisplayString() == GuidGenerationAttributeName
+                attribute.AttributeClass is { Name: "IdGuidGenerationAttribute" } guidClass
+                && guidClass.ToDisplayString() == GuidGenerationAttributeName
                 && attribute.ConstructorArguments.Length == 1
                 && attribute.ConstructorArguments[0].Value is int kind
             )
@@ -182,7 +183,8 @@ internal static class IntegrationDetector
         foreach (var attribute in compilation.Assembly.GetAttributes())
         {
             if (
-                attribute.AttributeClass?.ToDisplayString() == AutoGenerationAttributeName
+                attribute.AttributeClass is { Name: "IdAutoGenerationAttribute" } autoClass
+                && autoClass.ToDisplayString() == AutoGenerationAttributeName
                 && attribute.ConstructorArguments.Length == 1
                 && attribute.ConstructorArguments[0].Value is bool enabled
             )
