@@ -57,7 +57,7 @@ internal static class GeneratedSource
     internal static string AnnotateTypes(string source)
     {
         var result = new StringBuilder(source.Length + 512);
-        AppendIndented(result, string.Empty, source, Marking.Types);
+        _ = AppendIndented(result, string.Empty, source, Marking.Types);
         // AppendIndented ends every line, the last one too.
         return result.ToString(0, result.Length - 1);
     }
@@ -119,8 +119,12 @@ internal static class GeneratedSource
     /// namespace and containing types of <paramref name="declaration"/>, behind one header with the directives of all.
     /// </summary>
     internal static string Wrap(IdDeclaration declaration, List<(string[] Usings, string Text)> sections) =>
-        Wrap(declaration, Usings([], sections), Length(sections), (source, prefix) =>
-            AppendSections(source, prefix, sections)
+        Wrap(
+            declaration,
+            Usings([], sections),
+            Length(sections),
+            (source, prefix) => AppendSections(source, prefix, sections) ? (true, true) : (false, false),
+            token => Mentions(sections, token)
         );
 
     /// <summary><paramref name="usings"/> followed by the entries of every section.</summary>
@@ -135,12 +139,13 @@ internal static class GeneratedSource
     /// Appends every section behind <paramref name="prefix"/> with the attributes of <see cref="Marking.Types"/>, a blank
     /// line between two sections.
     /// </summary>
-    internal static void AppendSections(
+    internal static bool AppendSections(
         StringBuilder source,
         string prefix,
         List<(string[] Usings, string Text)> sections
     )
     {
+        var marked = false;
         for (var i = 0; i < sections.Count; i++)
         {
             if (i > 0)
@@ -148,8 +153,24 @@ internal static class GeneratedSource
                 _ = source.Append('\n');
             }
 
-            AppendIndented(source, prefix, sections[i].Text, Marking.Types);
+            marked |= AppendIndented(source, prefix, sections[i].Text, Marking.Types);
         }
+
+        return marked;
+    }
+
+    /// <summary>Whether the text of one of the sections holds <paramref name="token"/>.</summary>
+    internal static bool Mentions(List<(string[] Usings, string Text)> sections, string token)
+    {
+        foreach (var section in sections)
+        {
+            if (section.Text.IndexOf(token, StringComparison.Ordinal) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The file header followed by one <see langword="using"/> directive per namespace, all of which the file needs.</summary>
@@ -176,7 +197,14 @@ internal static class GeneratedSource
     /// diagnostic of its own. A name that a type of the consuming code could shadow (<see cref="Type"/>,
     /// <see cref="Guid"/>) and the ID itself stay fully qualified.
     /// </summary>
-    internal static string CreateHeader(string body, params string[] usings)
+    internal static string CreateHeader(string body, params string[] usings) =>
+        CreateHeader(token => body.IndexOf(token, StringComparison.Ordinal) >= 0, usings);
+
+    /// <summary>
+    /// <see cref="CreateHeader(string, string[])"/> for a body that is not one string: <paramref name="mentions"/> says
+    /// whether it holds a term.
+    /// </summary>
+    internal static string CreateHeader(Func<string, bool> mentions, string[] usings)
     {
         var header = new StringBuilder(Header);
         var emitted = new HashSet<string>(StringComparer.Ordinal);
@@ -199,7 +227,7 @@ internal static class GeneratedSource
 
             foreach (var type in entry.Substring(separator + 1).Split(','))
             {
-                if (body.Contains(type, StringComparison.Ordinal))
+                if (mentions(type))
                 {
                     Use(entry.Substring(0, separator));
                     break;
@@ -207,12 +235,12 @@ internal static class GeneratedSource
             }
         }
 
-        if (body.Contains("[GeneratedCode(", StringComparison.Ordinal))
+        if (mentions("[GeneratedCode("))
         {
             Use(GeneratedCodeNamespace);
         }
 
-        if (body.Contains(ExcludeFromCodeCoverage, StringComparison.Ordinal))
+        if (mentions(ExcludeFromCodeCoverage))
         {
             Use(CoverageNamespace);
         }
@@ -224,13 +252,16 @@ internal static class GeneratedSource
     /// Wraps the declaration that <paramref name="writeBody"/> appends, in the namespace and containing types of
     /// <paramref name="declaration"/>. The callback receives the builder and the indentation of the declaration and
     /// writes it complete with that indentation and a trailing line feed, through <see cref="AppendIndented"/> with at
-    /// least <see cref="Marking.Types"/>, so the attributes are written with the text instead of added afterwards.
+    /// least <see cref="Marking.Types"/>, so the attributes are written with the text instead of added afterwards. The callback
+    /// returns which of the two attributes it wrote, and <paramref name="bodyMentions"/> says whether the pieces it appends
+    /// hold a term, so the header is inserted without a copy of the body to search.
     /// </summary>
     internal static string Wrap(
         IdDeclaration declaration,
         string[] usings,
         int bodyLength,
-        Action<StringBuilder, string> writeBody
+        Func<StringBuilder, string, (bool GeneratedCode, bool Coverage)> writeBody,
+        Func<string, bool> bodyMentions
     )
     {
         // The body is indented a few levels at most; the slack covers the indentation and the wrapping.
@@ -266,7 +297,7 @@ internal static class GeneratedSource
         }
 
         var bodyPrefix = new string(' ', indent * 4);
-        writeBody(source, bodyPrefix);
+        var written = writeBody(source, bodyPrefix);
 
         while (indent > 0)
         {
@@ -274,22 +305,49 @@ internal static class GeneratedSource
             _ = source.Append(' ', indent * 4).Append("}\n");
         }
 
-        var text = source.ToString();
-        return CreateHeader(text, usings) + text;
+        // The same answer as a search in the finished text: what the body holds, the wrapping, and the attributes written with it.
+        bool Mentions(string token)
+        {
+            if (
+                bodyMentions(token)
+                || (ns is not null && ns.IndexOf(token, StringComparison.Ordinal) >= 0)
+                || (written.GeneratedCode && GeneratedCode.IndexOf(token, StringComparison.Ordinal) >= 0)
+                || (written.Coverage && ExcludeFromCodeCoverage.IndexOf(token, StringComparison.Ordinal) >= 0)
+            )
+            {
+                return true;
+            }
+
+            if (!declaration.IsForeign)
+            {
+                foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
+                {
+                    if (containingType.Name.IndexOf(token, StringComparison.Ordinal) >= 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        return source.Insert(0, CreateHeader(Mentions, usings)).ToString();
     }
 
     /// <summary>
     /// Appends <paramref name="text"/> line by line, each non-empty line behind <paramref name="prefix"/> and followed
     /// by a line feed, without splitting the text, and adds the attributes that <paramref name="marking"/> selects on lines
-    /// of their own.
+    /// of their own. Returns whether it added them.
     /// </summary>
-    internal static void AppendIndented(
+    internal static bool AppendIndented(
         StringBuilder source,
         string prefix,
         string text,
         Marking marking = Marking.None
     )
     {
+        var marked = false;
         var start = 0;
         while (true)
         {
@@ -305,6 +363,7 @@ internal static class GeneratedSource
 
                 if (IsCompleteTypeDeclaration(text, code, stop))
                 {
+                    marked = true;
                     _ = source.Append(prefix).Append(text, start, code - start).Append(GeneratedCode).Append('\n');
                     _ = source
                         .Append(prefix)
@@ -322,7 +381,7 @@ internal static class GeneratedSource
             _ = source.Append('\n');
             if (end < 0)
             {
-                return;
+                return marked;
             }
 
             start = end + 1;

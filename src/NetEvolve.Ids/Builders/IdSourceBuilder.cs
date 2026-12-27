@@ -47,40 +47,68 @@ internal static class IdSourceBuilder
             length += text.Length + 1;
         }
 
-        return GeneratedSource.Wrap(declaration, GeneratedSource.Usings(_usings, sections), length, (source, prefix) =>
+        bool Mentions(string token)
         {
-            // The attributes go once on this declaration, the first of the ID in the file, as neither allows multiple uses.
-            // The other partial declarations and every member are covered by them; so are the members of the user, but
-            // an attribute that the user wrote on the ID is not repeated (CS0579).
-            if (!declaration.HasGeneratedCodeAttribute)
+            if (header.IndexOf(token, StringComparison.Ordinal) >= 0 || GeneratedSource.Mentions(sections, token))
             {
-                _ = source.Append(prefix).Append(GeneratedSource.GeneratedCode).Append('\n');
+                return true;
             }
 
-            if (!declaration.HasExcludeFromCodeCoverageAttribute)
+            foreach (var member in members)
             {
-                _ = source.Append(prefix).Append(GeneratedSource.ExcludeFromCodeCoverage).Append('\n');
-            }
-
-            GeneratedSource.AppendIndented(source, prefix, header, GeneratedSource.Marking.Types);
-            var memberPrefix = $"{prefix}    ";
-            for (var i = 0; i < members.Count; i++)
-            {
-                if (i > 0)
+                if (member.IndexOf(token, StringComparison.Ordinal) >= 0)
                 {
-                    _ = source.Append('\n');
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return GeneratedSource.Wrap(
+            declaration,
+            GeneratedSource.Usings(_usings, sections),
+            length,
+            (source, prefix) =>
+            {
+                var generatedCode = !declaration.HasGeneratedCodeAttribute;
+                var coverage = !declaration.HasExcludeFromCodeCoverageAttribute;
+                // The attributes go once on this declaration, the first of the ID in the file, as neither allows multiple uses.
+                // The other partial declarations and every member are covered by them; so are the members of the user, but
+                // an attribute that the user wrote on the ID is not repeated (CS0579).
+                if (generatedCode)
+                {
+                    _ = source.Append(prefix).Append(GeneratedSource.GeneratedCode).Append('\n');
                 }
 
-                GeneratedSource.AppendIndented(source, memberPrefix, members[i]);
-            }
+                if (coverage)
+                {
+                    _ = source.Append(prefix).Append(GeneratedSource.ExcludeFromCodeCoverage).Append('\n');
+                }
 
-            _ = source.Append(prefix).Append("}\n");
-            if (sections.Count > 0)
-            {
-                _ = source.Append('\n');
-                GeneratedSource.AppendSections(source, prefix, sections);
-            }
-        });
+                var marked = GeneratedSource.AppendIndented(source, prefix, header, GeneratedSource.Marking.Types);
+                var memberPrefix = $"{prefix}    ";
+                for (var i = 0; i < members.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        _ = source.Append('\n');
+                    }
+
+                    _ = GeneratedSource.AppendIndented(source, memberPrefix, members[i]);
+                }
+
+                _ = source.Append(prefix).Append("}\n");
+                if (sections.Count > 0)
+                {
+                    _ = source.Append('\n');
+                    marked |= GeneratedSource.AppendSections(source, prefix, sections);
+                }
+
+                return (generatedCode || marked, coverage || marked);
+            },
+            Mentions
+        );
     }
 
     private static List<string> BuildMembers(IdDeclaration declaration, GuidKind guidKind, out string header)
