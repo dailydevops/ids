@@ -26,17 +26,14 @@ internal static class SerilogDestructuringSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels,
+        IncrementalValueProvider<string> assemblyName
     )
     {
         var typeNames = resolvedModels
             .Where(static resolved => resolved.IsValid && resolved.Integrations.HasFlag(Integrations.Serilog))
             .Select(static (resolved, _) => GeneratedSource.GetTypeName(resolved.Declaration))
             .Collect();
-
-        var assemblyName = context.CompilationProvider.Select(
-            static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
-        );
 
         var registrations = typeNames.Combine(assemblyName).WithTrackingName(TrackingNames.SerilogDestructuring);
 

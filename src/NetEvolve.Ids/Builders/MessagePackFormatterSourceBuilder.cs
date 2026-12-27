@@ -62,7 +62,8 @@ internal static class MessagePackFormatterSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels,
+        IncrementalValueProvider<string> assemblyName
     )
     {
         var models = resolvedModels
@@ -81,10 +82,6 @@ internal static class MessagePackFormatterSourceBuilder
                     )
             )
             .Collect();
-
-        var assemblyName = context.CompilationProvider.Select(
-            static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
-        );
 
         var registrations = models.Combine(assemblyName).WithTrackingName(TrackingNames.MessagePackFormatters);
 

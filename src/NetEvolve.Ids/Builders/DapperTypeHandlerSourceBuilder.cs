@@ -139,17 +139,14 @@ internal static class DapperTypeHandlerSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels,
+        IncrementalValueProvider<string> assemblyName
     )
     {
         var typeNames = resolvedModels
             .Where(static resolved => resolved.IsValid && resolved.Integrations.HasFlag(Integrations.Dapper))
             .Select(static (resolved, _) => GeneratedSource.GetOwnerName(resolved.Declaration, Integrations.Dapper))
             .Collect();
-
-        var assemblyName = context.CompilationProvider.Select(
-            static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
-        );
 
         var registrations = typeNames.Combine(assemblyName).WithTrackingName(TrackingNames.DapperTypeHandlers);
 

@@ -27,7 +27,8 @@ internal static class OpenApiSchemaSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels,
+        IncrementalValueProvider<string> assemblyName
     )
     {
         var entries = resolvedModels
@@ -40,10 +41,6 @@ internal static class OpenApiSchemaSourceBuilder
                     )
             )
             .Collect();
-
-        var assemblyName = context.CompilationProvider.Select(
-            static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
-        );
 
         var schemas = entries.Combine(assemblyName).WithTrackingName(TrackingNames.OpenApiSchemas);
 

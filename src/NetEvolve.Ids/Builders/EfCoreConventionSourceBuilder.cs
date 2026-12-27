@@ -30,7 +30,8 @@ internal static class EfCoreConventionSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels,
+        IncrementalValueProvider<string> assemblyName
     )
     {
         var typeNames = resolvedModels
@@ -44,10 +45,6 @@ internal static class EfCoreConventionSourceBuilder
                     )
             )
             .Collect();
-
-        var assemblyName = context.CompilationProvider.Select(
-            static (compilation, _) => ToIdentifier(compilation.AssemblyName)
-        );
 
         var conventions = typeNames.Combine(assemblyName).WithTrackingName(TrackingNames.Conventions);
 
