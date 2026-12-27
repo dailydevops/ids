@@ -275,8 +275,8 @@ public class IntegrationDetectionTests
         + """
             namespace Other
             {
-                sealed class IdAutoGenerationAttribute(bool enabled) : System.Attribute { }
-                sealed class IdGuidGenerationAttribute(int kind) : System.Attribute { }
+                sealed class IdAutoGenerationAttribute : System.Attribute { public IdAutoGenerationAttribute(bool enabled) { } }
+                sealed class IdGuidGenerationAttribute : System.Attribute { public IdGuidGenerationAttribute(int kind) { } }
             }
             """;
 
