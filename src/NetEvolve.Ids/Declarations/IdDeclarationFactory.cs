@@ -211,6 +211,8 @@ internal static class IdDeclarationFactory
         var isUlid = IsUlid(backingType);
         var (isPartial, declaresMembers) = Inspect(symbol, cancellationToken);
 
+        var (hasNormalizeInput, hasValidate) = GetHooks(symbol, backingType, declaresMembers, cancellationToken);
+
         // The model carries no location, so an edit that only moves the ID leaves it equal. Create adds the locations,
         // and only for what the diagnostics of the declaration need.
         var declaration = new IdDeclaration(
@@ -250,12 +252,8 @@ internal static class IdDeclarationFactory
             attributes.HasNewtonsoftJsonConverter,
             HasGeneratedCodeAttribute: attributes.HasGeneratedCode,
             HasExcludeFromCodeCoverageAttribute: attributes.HasExcludeFromCodeCoverage,
-            HasNormalizeInput: declaresMembers
-                && Hooks.Has(symbol, backingType, Hooks.NormalizeInput)
-                && !HasPrimaryConstructor(symbol, cancellationToken),
-            HasValidate: declaresMembers
-                && Hooks.Has(symbol, backingType, Hooks.Validate)
-                && !HasPrimaryConstructor(symbol, cancellationToken)
+            HasNormalizeInput: hasNormalizeInput,
+            HasValidate: hasValidate
         );
 
         return attributes.Instances is null || !declaration.BackingIsSupported || backingType.TypeKind == TypeKind.Error
@@ -448,6 +446,22 @@ internal static class IdDeclarationFactory
         }
 
         return (isPartial, declaresMembers);
+    }
+
+    /// <summary>Which hooks the generated code calls: none for an ID with a primary constructor.</summary>
+    internal static (bool NormalizeInput, bool Validate) GetHooks(
+        INamedTypeSymbol symbol,
+        ITypeSymbol backingType,
+        bool declaresMembers,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var normalizeInput = declaresMembers && Hooks.Has(symbol, backingType, Hooks.NormalizeInput);
+        var validate = declaresMembers && Hooks.Has(symbol, backingType, Hooks.Validate);
+        return (normalizeInput || validate) && !HasPrimaryConstructor(symbol, cancellationToken)
+            ? (normalizeInput, validate)
+            : (false, false);
     }
 
     // A primary constructor is the constructor of the user, and every other one has to call it: no private constructor,
