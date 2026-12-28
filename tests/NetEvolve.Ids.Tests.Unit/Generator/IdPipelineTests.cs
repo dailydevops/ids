@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Tests.Unit.Generator;
 
 using System.Collections.Immutable;
+using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using NetEvolve.Ids.Declarations;
@@ -138,6 +139,27 @@ public class IdPipelineTests
         _ = await Assert.That(first).IsNotEqualTo(new EquatableArray<string>(["a", "c"]));
         _ = await Assert.That(first).IsNotEqualTo(new EquatableArray<string>(["a"]));
         _ = await Assert.That(default(EquatableArray<string>)).IsEqualTo(new EquatableArray<string>([]));
+        _ = await Assert
+            .That(default(EquatableArray<string>).GetHashCode())
+            .IsEqualTo(new EquatableArray<string>([]).GetHashCode());
+    }
+
+    // The builder of the containing types is only worth its allocation for a nested ID. An empty array and a default one
+    // compare equal, so only the wrapped array tells whether one was built.
+    [Test]
+    public async Task Model_WithoutContainingType_WrapsNoArray(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var model = Discover("using NetEvolve.Ids;\n[Id<int>] partial struct OrderId;", cancellationToken).Single();
+
+        var array =
+            (ImmutableArray<ContainingType>)
+                typeof(EquatableArray<ContainingType>)
+                    .GetField("_array", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .GetValue(model.ContainingTypes)!;
+
+        _ = await Assert.That(array.IsDefault).IsTrue();
+        _ = await Assert.That(model.ContainingTypes).IsEqualTo(new EquatableArray<ContainingType>([]));
     }
 
     [Test]
