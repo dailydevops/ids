@@ -73,6 +73,46 @@ public class EfCoreQueryIdCreationAnalyzerTests
     }
 
     [Test]
+    [Arguments("c.Orders.Where(a => c.Orders.Any(b => b.Id == new OrderId(1)))", "new OrderId(1)")]
+    [Arguments("c.Orders.Select(a => c.Orders.Count(b => b.Id == (OrderId)1))", "(OrderId)1")]
+    [Arguments("c.Orders.Any(a => c.Orders.Where(b => b.Id == new OrderId(1)).Any())", "new OrderId(1)")]
+    [Arguments("c.Orders.Where(a => c.Orders.Any(b => c.Orders.Any(d => d.Id == new OrderId(1))))", "new OrderId(1)")]
+    [Arguments("from a in c.Orders where c.Orders.Any(b => b.Id == new OrderId(1)) select a", "new OrderId(1)")]
+    [Arguments(
+        "c.Orders.Where(a => c.Orders.Any(b => b.Id == new OrderId(1)) && a.Id == new OrderId(2))",
+        "new OrderId(1)",
+        "new OrderId(2)"
+    )]
+    [Arguments(
+        "c.Orders.Where(a => c.Orders.Any(b => b.Id == new OrderId(1) || c.Orders.Any(d => d.Id == new OrderId(2))))",
+        "new OrderId(1)",
+        "new OrderId(2)"
+    )]
+    public async Task IdCreatedInNestedQuery_ReportsEachCreationOnce(
+        string query,
+        string first,
+        string? second = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = Header + $"class Q {{ void F(Ctx c) {{ var r = {query}; }} }}";
+
+        var diagnostics = await AnalyzerHarness.RunAsync(
+            source,
+            cancellationToken,
+            GeneratorHarness.EfCoreReferences()
+        );
+
+        var actual = diagnostics.Where(d => d.Id == Id).Select(d => d.Location.SourceSpan.Start).Order().ToArray();
+        var expected = new[] { first, second }
+            .OfType<string>()
+            .Select(text => source.IndexOf(text, StringComparison.Ordinal))
+            .ToArray();
+        _ = await Assert.That(actual).IsEquivalentTo(expected);
+    }
+
+    [Test]
     public async Task EfCoreNotReferenced_ReportsNothing(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -90,7 +90,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
             var (declaration, integrationsToGenerate, isValid, messagePackShape, guidKind) = resolved;
             if (isValid)
             {
-                var sections = new List<(string[] Usings, string Text)>();
+                var sections = new List<(GeneratedSource.Using[] Usings, string Text)>();
                 // Both libraries declare JsonConverter, so a file with both writes their types fully qualified.
                 var qualifyJson =
                     integrationsToGenerate.HasFlag(Integrations.SystemTextJson)
@@ -179,7 +179,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
 
             // One file per foreign ID, like a local ID. Newtonsoft.Json is not generated for a foreign ID, so the names of
             // System.Text.Json stay short.
-            var sections = new List<(string[] Usings, string Text)>();
+            var sections = new List<(GeneratedSource.Using[] Usings, string Text)>();
             if (emit.HasFlag(Integrations.EntityFramework))
             {
                 sections.Add(EfCoreSourceBuilder.Build(declaration));

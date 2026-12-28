@@ -5,9 +5,12 @@ using NetEvolve.Ids.Declarations;
 /// <summary>Renders the nested Entity Framework Core <c>ValueConverter</c> of an ID from its model.</summary>
 internal static class EfCoreSourceBuilder
 {
-    private static readonly string[] _usings = ["Microsoft.EntityFrameworkCore.Storage.ValueConversion=ValueConverter"];
+    private static readonly GeneratedSource.Using[] _usings =
+    [
+        "Microsoft.EntityFrameworkCore.Storage.ValueConversion=ValueConverter",
+    ];
 
-    internal static (string[] Usings, string Text) Build(IdDeclaration declaration) =>
+    internal static (GeneratedSource.Using[] Usings, string Text) Build(IdDeclaration declaration) =>
         (_usings, BuildStruct(declaration));
 
     private static string BuildStruct(IdDeclaration declaration)

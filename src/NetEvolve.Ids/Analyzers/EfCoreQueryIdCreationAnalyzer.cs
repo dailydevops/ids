@@ -52,19 +52,14 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
     private static void Analyze(OperationAnalysisContext context, INamedTypeSymbol dbSet, INamedTypeSymbol expression)
     {
         var invocation = (IInvocationOperation)context.Operation;
-        if (!IsDbSetQuery(invocation, dbSet))
+        if (!IsDbSetQuery(invocation, dbSet) || IsInsideDbSetQuery(invocation, dbSet, expression))
         {
             return;
         }
 
         foreach (var argument in invocation.Arguments)
         {
-            if (
-                !SymbolEqualityComparer.Default.Equals(
-                    (argument.Parameter?.Type as INamedTypeSymbol)?.OriginalDefinition,
-                    expression
-                )
-            )
+            if (!IsExpression(argument, expression))
             {
                 continue;
             }
@@ -79,6 +74,31 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
                 }
             }
         }
+    }
+
+    private static bool IsExpression(IArgumentOperation argument, INamedTypeSymbol expression) =>
+        SymbolEqualityComparer.Default.Equals(
+            (argument.Parameter?.Type as INamedTypeSymbol)?.OriginalDefinition,
+            expression
+        );
+
+    // The outer query reports every creation in its expression trees, those of the nested queries included.
+    private static bool IsInsideDbSetQuery(IOperation operation, INamedTypeSymbol dbSet, INamedTypeSymbol expression)
+    {
+        for (var current = operation; current.Parent is { } parent; current = parent)
+        {
+            if (
+                current is IArgumentOperation argument
+                && parent is IInvocationOperation outer
+                && IsExpression(argument, expression)
+                && IsDbSetQuery(outer, dbSet)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ponytail: follows the call chain from the DbSet only; an IQueryable held in a local or parameter is not
