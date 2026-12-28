@@ -5,7 +5,7 @@ using NetEvolve.Ids.Declarations;
 /// <summary>Renders the nested System.Text.Json converter of an ID from its model.</summary>
 internal static class SystemTextJsonSourceBuilder
 {
-    private static readonly string[] _usings =
+    private static readonly GeneratedSource.Using[] _usings =
     [
         "System=Tuple",
         "System.Globalization=CultureInfo,NumberStyles",
@@ -15,7 +15,7 @@ internal static class SystemTextJsonSourceBuilder
     ];
 
     // With Newtonsoft.Json in the same file the types of the library are written fully qualified: both declare JsonConverter.
-    private static readonly string[] _qualifiedUsings =
+    private static readonly GeneratedSource.Using[] _qualifiedUsings =
     [
         "System=Tuple",
         "System.Globalization=CultureInfo,NumberStyles",
@@ -24,8 +24,10 @@ internal static class SystemTextJsonSourceBuilder
     /// <summary>The section of the converter in the file of the ID.</summary>
     /// <param name="declaration">The ID.</param>
     /// <param name="qualified">Writes the types of System.Text.Json fully qualified instead of importing its namespaces.</param>
-    internal static (string[] Usings, string Text) Build(IdDeclaration declaration, bool qualified = false) =>
-        (qualified ? _qualifiedUsings : _usings, BuildStruct(declaration, qualified));
+    internal static (GeneratedSource.Using[] Usings, string Text) Build(
+        IdDeclaration declaration,
+        bool qualified = false
+    ) => (qualified ? _qualifiedUsings : _usings, BuildStruct(declaration, qualified));
 
     // The built-in converters of the framework are reachable without reflection, which keeps the generated code free of
     // trim and AOT warnings. Ulid has none and falls back to the options lookup, which the framework annotates.
