@@ -565,6 +565,60 @@ public class IntegrationDetectionTests
         _ = await Assert.That(offending).IsEmpty();
     }
 
+    private const string SchemaExporter =
+        "namespace System.Text.Json.Schema { public sealed class JsonSchemaExporterOptions { } }";
+
+    [Test]
+    public async Task Detect_ExporterInSystemTextJsonReference_HasJsonSchemaExporter(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var reference = GeneratorHarness.CreateReference("System.Text.Json", SchemaExporter, cancellationToken);
+
+        var settings = Detect("", [reference], cancellationToken);
+
+        _ = await Assert.That(settings.HasJsonSchemaExporter).IsTrue();
+    }
+
+    [Test]
+    public async Task Detect_ExporterOnlyInSource_HasJsonSchemaExporter(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var reference = GeneratorHarness.CreateReference("System.Text.Json", "", cancellationToken);
+
+        var settings = IntegrationDetector.Detect(
+            GeneratorHarness.CreateCompilation("Synthetic", SchemaExporter, [reference], cancellationToken),
+            cancellationToken
+        );
+
+        _ = await Assert.That(settings.HasJsonSchemaExporter).IsTrue();
+    }
+
+    [Test]
+    public async Task Detect_NoExporter_HasNoJsonSchemaExporter(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        // The type counts only in the reference of that name.
+        MetadataReference[] references =
+        [
+            GeneratorHarness.CreateReference("System.Text.Json", "", cancellationToken),
+            GeneratorHarness.CreateReference("Other", SchemaExporter, cancellationToken),
+        ];
+
+        var settings = Detect("", references, cancellationToken);
+
+        _ = await Assert.That(settings.HasJsonSchemaExporter).IsFalse();
+    }
+
+    [Test]
+    public async Task Equals_DifferentJsonSchemaExporter_NotEqual()
+    {
+        var without = new IntegrationSettings(Integrations.SystemTextJson, true);
+
+        _ = await Assert.That(without with { HasJsonSchemaExporter = true }).IsNotEqualTo(without);
+    }
+
     private static CompilationReference Reference(string source) => GeneratorHarness.CreateReference(source);
 
     private static CSharpCompilation Create(

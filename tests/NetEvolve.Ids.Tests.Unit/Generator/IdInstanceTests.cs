@@ -94,6 +94,51 @@ public class IdInstanceTests
             .IsEqualTo(3);
     }
 
+    // The exact text, so the way it is built can change without changing a character of the output. The bytes are in the
+    // order of Guid.ToByteArray and of the Ulid, two lower case digits each, including a leading zero.
+    [Test]
+    [Arguments(
+        "System.Guid",
+        "fedcba98-7654-3210-0f1e-2d3c4b5a6978",
+        "new global::System.Guid",
+        "0x98, 0xba, 0xdc, 0xfe, 0x54, 0x76, 0x10, 0x32, 0x0f, 0x1e, 0x2d, 0x3c, 0x4b, 0x5a, 0x69, 0x78"
+    )]
+    [Arguments(
+        Ulid,
+        "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "global::ByteAether.Ulid.Ulid.New",
+        "0x01, 0x56, 0x3e, 0x3a, 0xb5, 0xd3, 0xd6, 0x76, 0x4c, 0x61, 0xef, 0xb9, 0x93, 0x02, 0xbd, 0x5b"
+    )]
+    public async Task ByteInstance_HasTheExactExpression(
+        string backing,
+        string text,
+        string create,
+        string bytes,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = $$"""
+            using NetEvolve.Ids;
+            [Id<{{backing}}>]
+            [IdInstance("Instance", "{{text}}")]
+            public partial struct OrderId { }
+            """;
+        var (_, driver) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation("ByteExpression", source, UlidReference(), cancellationToken),
+            cancellationToken
+        );
+
+        var generated = driver
+            .GetRunResult()
+            .GeneratedTrees.Single(t => t.FilePath.EndsWith("OrderId.Id.g.cs", StringComparison.Ordinal))
+            .ToString();
+
+        _ = await Assert
+            .That(generated)
+            .Contains($"{create}((global::System.ReadOnlySpan<byte>)new byte[] {{ {bytes} }})");
+    }
+
     // The generator parses the text itself; the library is the reference.
     [Test]
     [Arguments("00000000000000000000000000")]

@@ -25,12 +25,13 @@ internal static class JsonSchemaSourceBuilder
         "System.Text.Json.Serialization.Metadata"
     );
 
-    private const string ExporterOptionsMetadataName = "System.Text.Json.Schema.JsonSchemaExporterOptions";
+    internal const string ExporterOptionsMetadataName = "System.Text.Json.Schema.JsonSchemaExporterOptions";
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
         IncrementalValuesProvider<ResolvedDeclaration> resolvedModels,
-        IncrementalValueProvider<string> assemblyName
+        IncrementalValueProvider<string> assemblyName,
+        IncrementalValueProvider<IntegrationSettings> settings
     )
     {
         var entries = resolvedModels
@@ -51,9 +52,7 @@ internal static class JsonSchemaSourceBuilder
             .Collect();
 
         // JsonSchemaExporter exists since .NET 9; the System.Text.Json of earlier frameworks has no such type.
-        var hasExporter = context.CompilationProvider.Select(
-            static (compilation, cancellationToken) => HasExporter(compilation, cancellationToken)
-        );
+        var hasExporter = settings.Select(static (current, _) => current.HasJsonSchemaExporter);
 
         var schemas = entries.Combine(assemblyName).Combine(hasExporter).WithTrackingName(TrackingNames.JsonSchemas);
 
@@ -68,23 +67,6 @@ internal static class JsonSchemaSourceBuilder
 
             output.AddSource(HintName, Build(ids, identifier));
         });
-    }
-
-    private static bool HasExporter(Compilation compilation, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
-        {
-            if (
-                assembly.Name == "System.Text.Json"
-                && assembly.GetTypeByMetadataName(ExporterOptionsMetadataName) is not null
-            )
-            {
-                return true;
-            }
-        }
-
-        return compilation.Assembly.GetTypeByMetadataName(ExporterOptionsMetadataName) is not null;
     }
 
     internal static string Build(ImmutableArray<IdSchemaEntry> ids, string assemblyIdentifier)
