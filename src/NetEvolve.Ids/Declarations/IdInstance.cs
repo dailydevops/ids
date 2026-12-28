@@ -2,6 +2,7 @@ namespace NetEvolve.Ids.Declarations;
 
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -242,8 +243,19 @@ internal sealed record IdInstance(
 
     // Constant bytes are static data of the assembly: nothing is allocated, and unlike the constructor with eleven numbers
     // the JIT folds the value.
-    private static string BytesExpression(string create, byte[] bytes) =>
-        $"{create}((global::System.ReadOnlySpan<byte>)new byte[] {{ {string.Join(", ", bytes.Select(static b => $"0x{b:x2}"))} }})";
+    // One builder, so no string per byte: the transform runs again for every ID on every change of the compilation.
+    private static string BytesExpression(string create, byte[] bytes)
+    {
+        const string Hex = "0123456789abcdef";
+        var text = new StringBuilder(create.Length + 64 + (bytes.Length * 6));
+        _ = text.Append(create).Append("((global::System.ReadOnlySpan<byte>)new byte[] { ");
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            _ = text.Append(i == 0 ? "0x" : ", 0x").Append(Hex[bytes[i] >> 4]).Append(Hex[bytes[i] & 15]);
+        }
+
+        return text.Append(" })").ToString();
+    }
 
     // 26 characters of Crockford's base32, 130 bits of which the first two are zero. The generator has no reference to
     // the Ulid library; the bytes are data in the assembly, nothing is parsed or allocated at run time.
