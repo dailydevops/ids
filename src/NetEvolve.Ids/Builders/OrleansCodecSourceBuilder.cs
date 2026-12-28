@@ -46,7 +46,7 @@ internal static class OrleansCodecSourceBuilder
         });
     }
 
-    private static readonly string[] _usings =
+    private static readonly GeneratedSource.Using[] _usings =
     [
         "System.Buffers=IBufferWriter",
         "Orleans.Serialization.Buffers=Writer<,Reader<",
@@ -55,7 +55,7 @@ internal static class OrleansCodecSourceBuilder
         "Orleans.Serialization.WireProtocol=Field field",
     ];
 
-    internal static (string[] Usings, string Text) Build(IdDeclaration declaration) =>
+    internal static (GeneratedSource.Using[] Usings, string Text) Build(IdDeclaration declaration) =>
         (_usings, BuildStruct(declaration));
 
     private static string BuildStruct(IdDeclaration declaration)
