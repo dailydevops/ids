@@ -196,13 +196,15 @@ internal static class IdDeclarationFactory
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var containingTypes = ImmutableArray.CreateBuilder<ContainingType>();
+        ImmutableArray<ContainingType>.Builder? containingTypes = null;
         for (var parent = symbol.ContainingType; parent is not null; parent = parent.ContainingType)
         {
-            containingTypes.Add(CreateContainingType(parent, cancellationToken));
+            (containingTypes ??= ImmutableArray.CreateBuilder<ContainingType>()).Add(
+                CreateContainingType(parent, cancellationToken)
+            );
         }
 
-        containingTypes.Reverse();
+        containingTypes?.Reverse();
 
         var backingType = attributes.First.AttributeClass!.TypeArguments[0];
         var backingTypeName = backingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -215,7 +217,7 @@ internal static class IdDeclarationFactory
         // and only for what the diagnostics of the declaration need.
         var declaration = new IdDeclaration(
             symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
-            new EquatableArray<ContainingType>(containingTypes.ToImmutable()),
+            containingTypes is null ? default : new EquatableArray<ContainingType>(containingTypes.ToImmutable()),
             Escape(symbol.Name),
             symbol.DeclaredAccessibility,
             GetKeyword(symbol),

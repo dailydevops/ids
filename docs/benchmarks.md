@@ -674,6 +674,11 @@ An assembly that requests three integrations (`EntityFramework`, `SystemTextJson
 | IncrementalRerunAfterUnrelatedEdit | Candidate | 10.502 ms | 0.4971 ms | 1.434 ms |   1.33 MB |
 | IncrementalRerunAfterRequestShift  | Candidate |  6.158 ms | 0.6593 ms | 1.944 ms |   1.38 MB |
 
+### EfCoreQueryAnalyzerBenchmarks
+
+The action of the NEID0011 analyzer, one call for each of the invocations of a source with 30 classes of 10 methods each. `IDS_BASELINE_GENERATOR` adds a second build of `NetEvolve.Ids.dll` to compare with, as for the generator benchmarks.
+Figures: see the pull request that added it.
+
 ## Build cost (BuildCostBenchmarks)
 
 Measured with the full default job, BenchmarkDotNet v0.15.8, in-process, .NET 11.0.1 (11.0.1, 11.0.126.57004), SDK 11.0.101, AMD EPYC 7763 (4 logical cores), Ubuntu 26.04.1 on a GitHub-hosted runner, on 2026-12-24, at commit `dafb865`.

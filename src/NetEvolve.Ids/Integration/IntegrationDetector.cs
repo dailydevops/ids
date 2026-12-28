@@ -2,6 +2,7 @@ namespace NetEvolve.Ids.Integration;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Builders;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Infrastructure;
 
@@ -68,6 +69,7 @@ internal static class IntegrationDetector
         cancellationToken.ThrowIfCancellationRequested();
         var detected = Integrations.None;
         var hasMessagePack4 = false;
+        var hasJsonSchemaExporter = false;
 
         // One pass over the references, comparing names only.
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
@@ -79,6 +81,15 @@ internal static class IntegrationDetector
             )
             {
                 hasMessagePack4 = true;
+            }
+
+            if (
+                !hasJsonSchemaExporter
+                && assembly.Name == "System.Text.Json"
+                && assembly.GetTypeByMetadataName(JsonSchemaSourceBuilder.ExporterOptionsMetadataName) is not null
+            )
+            {
+                hasJsonSchemaExporter = true;
             }
 
             foreach (var (integration, metadataName, homeAssemblies, accept) in _wellKnownTypes)
@@ -113,6 +124,11 @@ internal static class IntegrationDetector
             shape = SupportsAllowsRefStruct(compilation) ? MessagePackShape.V4AllowsRefStruct : MessagePackShape.V4;
         }
 
+        hasJsonSchemaExporter =
+            hasJsonSchemaExporter
+            || compilation.Assembly.GetTypeByMetadataName(JsonSchemaSourceBuilder.ExporterOptionsMetadataName)
+                is not null;
+
         return new IntegrationSettings(
             detected,
             IsAutoGenerationEnabled(compilation),
@@ -120,7 +136,8 @@ internal static class IntegrationDetector
                 IdDeclarationFactory.GetExplicitIntegrations(compilation.Assembly, cancellationToken)
             ),
             shape,
-            GetGuidKind(compilation)
+            GetGuidKind(compilation),
+            hasJsonSchemaExporter
         );
     }
 
