@@ -124,7 +124,10 @@ public class GeneratedSourceTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         var declaration = Declaration("Shop.Orders");
-        List<(string[] Usings, string Text)> sections = [([], string.Concat(Enumerable.Repeat("int X;\n", 10_000)))];
+        List<(GeneratedSource.Using[] Usings, string Text)> sections =
+        [
+            ([], string.Concat(Enumerable.Repeat("int X;\n", 10_000))),
+        ];
         // The first run creates the static state, such as the text of the attributes.
         var length = GeneratedSource.Wrap(declaration, sections).Length;
 
@@ -161,6 +164,38 @@ public class GeneratedSourceTests
                     + "namespace Shop.Utf8.Models\n{\n    public partial class EqualityComparerHolder\n    {\n"
                     + "        int X;\n    }\n}\n"
             );
+    }
+
+    [Test]
+    public async Task CreateHeader_ConditionalEntries_AllocateNoMoreThanPlainNamespaces(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        // The same directives, once by plain entries and once by conditional ones, which are parsed once, not per file.
+        GeneratedSource.Using[] plain = ["System", "System.Linq", "System.Text"];
+        GeneratedSource.Using[] conditional =
+        [
+            "System=Int32,Guid",
+            "System.Linq=Enumerable,Queryable",
+            "System.Text=Rune,Encoding",
+        ];
+        // The first run creates the static state.
+        _ = Allocated(plain);
+        _ = Allocated(conditional);
+
+        var (expectedHeader, expectedBytes) = Allocated(plain);
+        var (header, bytes) = Allocated(conditional);
+
+        _ = await Assert.That(header).IsEqualTo(expectedHeader);
+        _ = await Assert.That(bytes).IsLessThanOrEqualTo(expectedBytes);
+
+        static (string Header, long Bytes) Allocated(GeneratedSource.Using[] usings)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var header = GeneratedSource.CreateHeader(static _ => true, usings);
+            return (header, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
     }
 
     private static IdDeclaration Declaration(string? ns)
