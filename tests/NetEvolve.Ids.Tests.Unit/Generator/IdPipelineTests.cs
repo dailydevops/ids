@@ -628,7 +628,7 @@ public class IdPipelineTests
         return (driver, compilation);
     }
 
-    private static List<IdDeclaration> Discover(string source, CancellationToken cancellationToken)
+    internal static List<IdDeclaration> Discover(string source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var compilation = GeneratorHarness.CreateCompilation("Synthetic", source, cancellationToken: cancellationToken);
