@@ -19,7 +19,7 @@ internal static class IdSourceBuilder
         "ulong",
     ];
 
-    private static readonly string[] _usings =
+    private static readonly GeneratedSource.Using[] _usings =
     [
         "System",
         "System.Buffers=OperationStatus",
@@ -36,7 +36,7 @@ internal static class IdSourceBuilder
     internal static string Build(
         IdDeclaration declaration,
         GuidKind guidKind = GuidKind.Auto,
-        List<(string[] Usings, string Text)>? sections = null
+        List<(GeneratedSource.Using[] Usings, string Text)>? sections = null
     )
     {
         sections ??= [];

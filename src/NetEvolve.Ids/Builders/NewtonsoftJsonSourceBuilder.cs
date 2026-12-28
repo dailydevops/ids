@@ -6,15 +6,22 @@ using NetEvolve.Ids.Integration;
 /// <summary>Renders the nested Newtonsoft.Json converter of an ID from its model.</summary>
 internal static class NewtonsoftJsonSourceBuilder
 {
-    private static readonly string[] _usings = ["System.Globalization=CultureInfo", "Newtonsoft.Json=JsonConverter"];
+    private static readonly GeneratedSource.Using[] _usings =
+    [
+        "System.Globalization=CultureInfo",
+        "Newtonsoft.Json=JsonConverter",
+    ];
 
     // With System.Text.Json in the same file the types of the library are written fully qualified: both declare JsonConverter.
-    private static readonly string[] _qualifiedUsings = ["System.Globalization=CultureInfo"];
+    private static readonly GeneratedSource.Using[] _qualifiedUsings = ["System.Globalization=CultureInfo"];
 
     /// <summary>The section of the converter in the file of the ID.</summary>
     /// <param name="declaration">The ID.</param>
     /// <param name="qualified">Writes the types of Newtonsoft.Json fully qualified instead of importing its namespace.</param>
-    internal static (string[] Usings, string Text) Build(IdDeclaration declaration, bool qualified = false) =>
+    internal static (GeneratedSource.Using[] Usings, string Text) Build(
+        IdDeclaration declaration,
+        bool qualified = false
+    ) =>
         (
             qualified ? _qualifiedUsings : _usings,
             BuildStruct(declaration, qualified ? "global::Newtonsoft.Json." : string.Empty)

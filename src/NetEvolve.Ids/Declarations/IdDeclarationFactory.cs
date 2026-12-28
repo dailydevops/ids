@@ -465,31 +465,72 @@ internal static class IdDeclarationFactory
     // Accessors and compiler-generated members are skipped. Methods (including constructors and operators) are keyed
     // by name and parameter types, everything else (fields, properties, events, nested types) by name, because a
     // name can only be declared once across those kinds. The declaring type itself is written as "@self".
-    private static ImmutableArray<string> GetDeclaredMembers(INamedTypeSymbol symbol) =>
-        symbol
-            .GetMembers()
-            .Where(static member =>
-                !member.IsImplicitlyDeclared && member is not IMethodSymbol { AssociatedSymbol: not null }
-            )
-            .Select(member => member is IMethodSymbol method ? GetMethodKey(symbol, method) : $"N:{member.Name}")
-            .Distinct()
-            .ToImmutableArray();
-
-    private static string GetMethodKey(INamedTypeSymbol self, IMethodSymbol method)
+    private static ImmutableArray<string> GetDeclaredMembers(INamedTypeSymbol symbol)
     {
-        var arity = method.Arity == 0 ? string.Empty : $"`{method.Arity}";
-        var parameters = string.Join(
-            ",",
-            method.Parameters.Select(parameter => GetRefPrefix(parameter.RefKind) + GetTypeKey(self, parameter.Type))
-        );
-        var returns =
-            method.MethodKind == MethodKind.Conversion ? $":{GetTypeKey(self, method.ReturnType)}" : string.Empty;
+        var members = symbol.GetMembers();
+        var result = ImmutableArray.CreateBuilder<string>(members.Length);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var text = new System.Text.StringBuilder();
+        foreach (var member in members)
+        {
+            if (member.IsImplicitlyDeclared || member is IMethodSymbol { AssociatedSymbol: not null })
+            {
+                continue;
+            }
+
+            var key = member is IMethodSymbol method
+                ? GetMethodKey(symbol, method, text)
+                : string.Concat("N:", member.Name);
+            if (seen.Add(key))
+            {
+                result.Add(key);
+            }
+        }
+
+        return result.ToImmutable();
+    }
+
+    // The builder is shared by all methods of one type and cleared here.
+    private static string GetMethodKey(INamedTypeSymbol self, IMethodSymbol method, System.Text.StringBuilder text)
+    {
+        _ = text.Clear().Append("M:");
 
         // The name of an explicit implementation depends on how the interface was written, so build it from the symbol.
-        var name = method.ExplicitInterfaceImplementations.FirstOrDefault() is { } implemented
-            ? $"{implemented.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.{implemented.Name}"
-            : method.Name;
-        return $"M:{name}{arity}({parameters}){returns}";
+        if (method.ExplicitInterfaceImplementations is { Length: > 0 } implementations)
+        {
+            _ = text.Append(implementations[0].ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
+                .Append('.')
+                .Append(implementations[0].Name);
+        }
+        else
+        {
+            _ = text.Append(method.Name);
+        }
+
+        if (method.Arity != 0)
+        {
+            _ = text.Append('`').Append(method.Arity);
+        }
+
+        _ = text.Append('(');
+        var parameters = method.Parameters;
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            if (i > 0)
+            {
+                _ = text.Append(',');
+            }
+
+            _ = text.Append(GetRefPrefix(parameters[i].RefKind)).Append(GetTypeKey(self, parameters[i].Type));
+        }
+
+        _ = text.Append(')');
+        if (method.MethodKind == MethodKind.Conversion)
+        {
+            _ = text.Append(':').Append(GetTypeKey(self, method.ReturnType));
+        }
+
+        return text.ToString();
     }
 
     private static string GetRefPrefix(RefKind kind) =>
@@ -504,5 +545,24 @@ internal static class IdDeclarationFactory
     private static string GetTypeKey(INamedTypeSymbol self, ITypeSymbol type) =>
         SymbolEqualityComparer.Default.Equals(type, self)
             ? "@self"
-            : type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            // The keyword of a special type is a constant, so nothing is rendered for it.
+            : type.SpecialType switch
+            {
+                SpecialType.System_Object => "object",
+                SpecialType.System_Boolean => "bool",
+                SpecialType.System_Char => "char",
+                SpecialType.System_Byte => "byte",
+                SpecialType.System_SByte => "sbyte",
+                SpecialType.System_Int16 => "short",
+                SpecialType.System_UInt16 => "ushort",
+                SpecialType.System_Int32 => "int",
+                SpecialType.System_UInt32 => "uint",
+                SpecialType.System_Int64 => "long",
+                SpecialType.System_UInt64 => "ulong",
+                SpecialType.System_Single => "float",
+                SpecialType.System_Double => "double",
+                SpecialType.System_Decimal => "decimal",
+                SpecialType.System_String => "string",
+                _ => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            };
 }
