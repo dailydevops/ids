@@ -52,7 +52,11 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
     private static void Analyze(OperationAnalysisContext context, INamedTypeSymbol dbSet, INamedTypeSymbol expression)
     {
         var invocation = (IInvocationOperation)context.Operation;
-        if (!IsDbSetQuery(invocation, dbSet) || IsInsideDbSetQuery(invocation, dbSet, expression))
+        if (
+            !HasExpressionParameter(invocation.TargetMethod, expression)
+            || !IsDbSetQuery(invocation, dbSet)
+            || IsInsideDbSetQuery(invocation, dbSet, expression)
+        )
         {
             return;
         }
@@ -77,10 +81,7 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
     }
 
     private static bool IsExpression(IArgumentOperation argument, INamedTypeSymbol expression) =>
-        SymbolEqualityComparer.Default.Equals(
-            (argument.Parameter?.Type as INamedTypeSymbol)?.OriginalDefinition,
-            expression
-        );
+        IsExpression(argument.Parameter, expression);
 
     // The outer query reports every creation in its expression trees, those of the nested queries included.
     private static bool IsInsideDbSetQuery(IOperation operation, INamedTypeSymbol dbSet, INamedTypeSymbol expression)
@@ -124,6 +125,23 @@ internal sealed class EfCoreQueryIdCreationAnalyzer : DiagnosticAnalyzer
 
         return false;
     }
+
+    // A diagnostic needs an Expression<T> argument, and this check is cheaper than the walk along the call chain.
+    internal static bool HasExpressionParameter(IMethodSymbol method, INamedTypeSymbol expression)
+    {
+        foreach (var parameter in method.Parameters)
+        {
+            if (IsExpression(parameter, expression))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsExpression(IParameterSymbol? parameter, INamedTypeSymbol expression) =>
+        SymbolEqualityComparer.Default.Equals((parameter?.Type as INamedTypeSymbol)?.OriginalDefinition, expression);
 
     private static IOperation Unwrap(IOperation operation)
     {

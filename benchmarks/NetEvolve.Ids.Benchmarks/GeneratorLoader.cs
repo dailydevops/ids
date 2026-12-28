@@ -24,14 +24,17 @@ internal static class GeneratorLoader
 
     internal static IIncrementalGenerator Create(string name)
     {
-        var assembly =
-            name == Baseline
-                ? new AssemblyLoadContext(Baseline).LoadFromAssemblyPath(
-                    Path.GetFullPath(Environment.GetEnvironmentVariable(BaselineVariable)!)
-                )
-                : Assembly.Load("NetEvolve.Ids");
+        var assembly = Load(name);
         // By name: the code fix providers of the assembly need Roslyn workspaces, so not every type of it loads.
         return (IIncrementalGenerator)
             Activator.CreateInstance(assembly.GetType(TypeName, throwOnError: true)!, nonPublic: true)!;
     }
+
+    /// <summary>The assembly of the candidate, or of the baseline in its own load context.</summary>
+    internal static Assembly Load(string name) =>
+        name == Baseline
+            ? new AssemblyLoadContext(Baseline).LoadFromAssemblyPath(
+                Path.GetFullPath(Environment.GetEnvironmentVariable(BaselineVariable)!)
+            )
+            : Assembly.Load("NetEvolve.Ids");
 }
