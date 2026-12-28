@@ -18,7 +18,8 @@ internal static class SystemTextJsonRegistrationSourceBuilder
 
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels
+        IncrementalValuesProvider<ResolvedDeclaration> resolvedModels,
+        IncrementalValueProvider<string> assemblyName
     )
     {
         var typeNames = resolvedModels
@@ -32,10 +33,6 @@ internal static class SystemTextJsonRegistrationSourceBuilder
                 static (resolved, _) => GeneratedSource.GetOwnerName(resolved.Declaration, Integrations.SystemTextJson)
             )
             .Collect();
-
-        var assemblyName = context.CompilationProvider.Select(
-            static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
-        );
 
         var registrations = typeNames.Combine(assemblyName).WithTrackingName(TrackingNames.JsonConverters);
 

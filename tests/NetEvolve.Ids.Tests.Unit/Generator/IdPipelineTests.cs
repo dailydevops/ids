@@ -187,6 +187,34 @@ public class IdPipelineTests
     }
 
     [Test]
+    public async Task Pipeline_SharedFiles_CombineWithOneAssemblyNameStep(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (driver, _) = Start(cancellationToken);
+        var steps = driver.GetRunResult().Results.Single().TrackedSteps;
+
+        // Each of these steps combines its IDs (first input) with the assembly name (second input). The JSON schema step
+        // combines that pair with another input, so the name is one level further up.
+        var names = new[]
+        {
+            TrackingNames.Conventions,
+            TrackingNames.JsonConverters,
+            TrackingNames.OpenApiSchemas,
+            TrackingNames.NSwagSchemas,
+            TrackingNames.SwashbuckleSchemas,
+            TrackingNames.DapperTypeHandlers,
+            TrackingNames.MessagePackFormatters,
+            TrackingNames.SerilogDestructuring,
+        }
+            .Select(name => steps[name].Single().Inputs[1].Source)
+            .Append(steps[TrackingNames.JsonSchemas].Single().Inputs[0].Source.Inputs[1].Source)
+            .ToList();
+
+        _ = await Assert.That(names.Select(step => step.Outputs.Single().Value)).All(value => value is "Synthetic");
+        _ = await Assert.That(names.Distinct().Count()).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Pipeline_UnrelatedEdit_LeavesAllStepsCachedOrUnchanged(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

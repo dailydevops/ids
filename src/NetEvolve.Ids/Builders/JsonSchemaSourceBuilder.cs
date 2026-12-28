@@ -30,6 +30,7 @@ internal static class JsonSchemaSourceBuilder
     internal static void Register(
         IncrementalGeneratorInitializationContext context,
         IncrementalValuesProvider<ResolvedDeclaration> resolvedModels,
+        IncrementalValueProvider<string> assemblyName,
         IncrementalValueProvider<IntegrationSettings> settings
     )
     {
@@ -52,10 +53,6 @@ internal static class JsonSchemaSourceBuilder
 
         // JsonSchemaExporter exists since .NET 9; the System.Text.Json of earlier frameworks has no such type.
         var hasExporter = settings.Select(static (current, _) => current.HasJsonSchemaExporter);
-
-        var assemblyName = context.CompilationProvider.Select(
-            static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
-        );
 
         var schemas = entries.Combine(assemblyName).Combine(hasExporter).WithTrackingName(TrackingNames.JsonSchemas);
 

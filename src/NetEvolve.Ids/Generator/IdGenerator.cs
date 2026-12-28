@@ -218,15 +218,20 @@ internal sealed class IdGenerator : IIncrementalGenerator
             .SelectMany(static (pair, _) => pair.Left.AddRange(pair.Right))
             .WithTrackingName(TrackingNames.AllResolvedModels);
 
-        EfCoreConventionSourceBuilder.Register(context, allResolvedModels);
-        SystemTextJsonRegistrationSourceBuilder.Register(context, allResolvedModels);
-        OpenApiSchemaSourceBuilder.Register(context, allResolvedModels);
-        NSwagSchemaSourceBuilder.Register(context, allResolvedModels);
-        SwashbuckleSchemaSourceBuilder.Register(context, allResolvedModels);
-        DapperTypeHandlerSourceBuilder.Register(context, allResolvedModels);
-        JsonSchemaSourceBuilder.Register(context, allResolvedModels, generationSettings);
-        MessagePackFormatterSourceBuilder.Register(context, allResolvedModels);
+        // One node for all shared files: the name is turned into an identifier once per change of the compilation.
+        var assemblyName = context.CompilationProvider.Select(
+            static (compilation, _) => EfCoreConventionSourceBuilder.ToIdentifier(compilation.AssemblyName)
+        );
+
+        EfCoreConventionSourceBuilder.Register(context, allResolvedModels, assemblyName);
+        SystemTextJsonRegistrationSourceBuilder.Register(context, allResolvedModels, assemblyName);
+        OpenApiSchemaSourceBuilder.Register(context, allResolvedModels, assemblyName);
+        NSwagSchemaSourceBuilder.Register(context, allResolvedModels, assemblyName);
+        SwashbuckleSchemaSourceBuilder.Register(context, allResolvedModels, assemblyName);
+        DapperTypeHandlerSourceBuilder.Register(context, allResolvedModels, assemblyName);
+        JsonSchemaSourceBuilder.Register(context, allResolvedModels, assemblyName, generationSettings);
+        MessagePackFormatterSourceBuilder.Register(context, allResolvedModels, assemblyName);
         OrleansCodecSourceBuilder.Register(context, allResolvedModels);
-        SerilogDestructuringSourceBuilder.Register(context, allResolvedModels);
+        SerilogDestructuringSourceBuilder.Register(context, allResolvedModels, assemblyName);
     }
 }
