@@ -268,6 +268,14 @@ internal static class IdDeclarationFactory
     internal static string Escape(string name) =>
         SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : $"@{name}";
 
+    internal static SourceLocation ToSourceLocation(SyntaxReference reference, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var span = reference.Span;
+        var lineSpan = reference.SyntaxTree.GetLineSpan(span, cancellationToken);
+        return new SourceLocation(lineSpan.Path, span, lineSpan.Span);
+    }
+
     internal static SourceLocation ToSourceLocation(SyntaxNode node)
     {
         var location = node.GetLocation();
@@ -377,9 +385,7 @@ internal static class IdDeclarationFactory
                 && attribute.ApplicationSyntaxReference is { } reference
             )
             {
-                result.Add(
-                    new ExplicitIntegration(integration, ToSourceLocation(reference.GetSyntax(cancellationToken)))
-                );
+                result.Add(new ExplicitIntegration(integration, ToSourceLocation(reference, cancellationToken)));
             }
         }
 

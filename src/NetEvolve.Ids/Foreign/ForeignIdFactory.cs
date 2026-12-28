@@ -64,7 +64,7 @@ internal static class ForeignIdFactory
                     integration,
                     type.ToDisplayString(),
                     declaration,
-                    IdDeclarationFactory.ToSourceLocation(reference.GetSyntax(cancellationToken))
+                    IdDeclarationFactory.ToSourceLocation(reference, cancellationToken)
                 )
             );
         }
