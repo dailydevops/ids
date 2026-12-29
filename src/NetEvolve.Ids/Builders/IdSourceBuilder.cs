@@ -24,6 +24,7 @@ internal static class IdSourceBuilder
         "System",
         "System.Buffers=OperationStatus",
         "System.Collections.Generic=EqualityComparer",
+        "System.Diagnostics=DebuggerDisplay,DebuggerStepThrough,DebuggerNonUserCode",
         "System.Diagnostics.CodeAnalysis=NotNullWhen",
         "System.Text=Encoding.",
         "System.Text.Unicode=Utf8.",
@@ -483,8 +484,24 @@ internal static class IdSourceBuilder
         _ = Add($"M:op_Explicit(@self):{type}", $"public static explicit operator {type}({name} id) => id._value;");
 
         var formattable = $"IUtf8SpanParsable<{name}>, IFormattable,\n    ISpanFormattable, IUtf8SpanFormattable";
+        // An attribute of the user wins; a second one would be CS0579. DebuggerDisplay reads a field, which needs no function
+        // evaluation, so the value shows in a dump as well. The other two make the debugger step over the ID; on the type
+        // they cost one attribute each instead of one per member, and cover the members of the user as well.
+        const string Display = "[DebuggerDisplay(\"{_value}\")]\n";
+        const string StepThrough = "[DebuggerStepThrough]\n";
+        const string NonUserCode = "[DebuggerNonUserCode]\n";
+        var debugger = declaration
+            is {
+                HasDebuggerDisplayAttribute: false,
+                HasDebuggerStepThroughAttribute: false,
+                HasDebuggerNonUserCodeAttribute: false
+            }
+            ? Display + StepThrough + NonUserCode
+            : (declaration.HasDebuggerDisplayAttribute ? string.Empty : Display)
+                + (declaration.HasDebuggerStepThroughAttribute ? string.Empty : StepThrough)
+                + (declaration.HasDebuggerNonUserCodeAttribute ? string.Empty : NonUserCode);
         header = $$"""
-            {{GeneratedSource.GetAccessibility(
+            {{debugger}}{{GeneratedSource.GetAccessibility(
                 declaration.Accessibility
             )}}readonly partial struct {{name}} : IEquatable<{{name}}>,
                 IComparable<{{name}}>, IComparable,

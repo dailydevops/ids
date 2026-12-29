@@ -38,6 +38,9 @@ using NetEvolve.Ids.Integration;
 /// <param name="ReusedIntegrations">Foreign IDs only: integrations whose generated nested types the declaring assembly already contains, so the requesting assembly refers to them instead of emitting its own.</param>
 /// <param name="HasValidate">Whether the ID has a <c>Validate</c> method, so checked entry points can reject a value. For a foreign ID: whether it has a hook and the generated <c>TryCreate</c>, as it may have this one.</param>
 /// <param name="UncheckedMarkers">Foreign IDs only: the number of <c>ValueTuple</c> parameters of the unchecked constructor, zero without a hook.</param>
+/// <param name="HasDebuggerDisplayAttribute">Whether any part of the declaration already carries <c>[DebuggerDisplay]</c>, so the generated part does not repeat it.</param>
+/// <param name="HasDebuggerStepThroughAttribute">Whether any part of the declaration already carries <c>[DebuggerStepThrough]</c>, so the generated part does not repeat it.</param>
+/// <param name="HasDebuggerNonUserCodeAttribute">Whether any part of the declaration already carries <c>[DebuggerNonUserCode]</c>, so the generated part does not repeat it.</param>
 internal sealed record IdDeclaration(
     string? Namespace,
     EquatableArray<ContainingType> ContainingTypes,
@@ -67,7 +70,10 @@ internal sealed record IdDeclaration(
     bool HasNormalizeInput = false,
     bool HasValidate = false,
     EquatableArray<IdInstance> Instances = default,
-    int UncheckedMarkers = 0
+    int UncheckedMarkers = 0,
+    bool HasDebuggerDisplayAttribute = false,
+    bool HasDebuggerStepThroughAttribute = false,
+    bool HasDebuggerNonUserCodeAttribute = false
 )
 {
     /// <summary>Whether a hook exists, so database reads use a private constructor.</summary>

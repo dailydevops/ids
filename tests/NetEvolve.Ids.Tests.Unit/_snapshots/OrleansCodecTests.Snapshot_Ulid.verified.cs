@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Buffers;
 using Orleans.Serialization.Buffers;
@@ -17,6 +18,9 @@ namespace Shop
 {
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
+    [DebuggerDisplay("{_value}")]
+    [DebuggerStepThrough]
+    [DebuggerNonUserCode]
     public readonly partial struct OrderId : IEquatable<OrderId>,
         IComparable<OrderId>, IComparable,
         IParsable<OrderId>, ISpanParsable<OrderId>,

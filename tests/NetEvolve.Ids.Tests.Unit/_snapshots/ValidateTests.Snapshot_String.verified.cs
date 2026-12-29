@@ -5,6 +5,7 @@
 
 using System;
 using System.Buffers;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Unicode;
@@ -14,6 +15,9 @@ namespace Shop
 {
     [GeneratedCode("NetEvolve.Ids", "{version}")]
     [ExcludeFromCodeCoverage]
+    [DebuggerDisplay("{_value}")]
+    [DebuggerStepThrough]
+    [DebuggerNonUserCode]
     internal readonly partial struct Code : IEquatable<Code>,
         IComparable<Code>, IComparable,
         IParsable<Code>, ISpanParsable<Code>,
