@@ -1386,6 +1386,10 @@ Contributions are welcome! Please read the [Contributing Guidelines](https://git
 - **Issues**: Report bugs or request features on [GitHub Issues](https://github.com/dailydevops/ids/issues)
 - **Documentation**: Read the full documentation at [https://github.com/dailydevops/ids](https://github.com/dailydevops/ids)
 
+## Further reading
+
+- [Why an OrderId Is Not a Guid: Strongly Typed IDs in .NET](https://daily-devops.net/posts/strongly-typed-ids-1-primitive-obsession/): the problem this package solves
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](https://github.com/dailydevops/ids/blob/main/LICENSE) file for details.
