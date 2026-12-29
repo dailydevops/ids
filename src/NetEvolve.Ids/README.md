@@ -270,6 +270,19 @@ struct count as generated code too**, so analyzers that skip generated code and 
 logic that must stay analyzed and covered in a separate type. An attribute you already apply to the ID yourself is not
 repeated; the other one is still added.
 
+### Debugger support
+
+The generated part of the struct carries `[DebuggerDisplay("{_value}")]`, so the debugger shows the raw value by reading
+the field. This needs no call of `ToString`, so the value also shows in a memory dump. A `[DebuggerDisplay]` you apply to
+the ID yourself is not repeated.
+
+The type declaration also carries `[DebuggerStepThrough]` and `[DebuggerNonUserCode]`: the debugger steps over the
+members of the ID instead of into them, and "Just My Code" treats them as code that is not yours. Both stand once on
+the type, because one attribute per generated member costs measurable compile time. As with the generated code marking,
+attributes on a part apply to the whole struct: **the members and hooks you write in the same struct (`NormalizeInput`,
+`Validate`) are stepped over too**. Keep logic that you want to step through in a separate type. An attribute you
+already apply to the ID yourself is not repeated; the others are still added.
+
 ### Supported backing types
 
 `string`, `byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `System.Guid` and `ByteAether.Ulid.Ulid`.

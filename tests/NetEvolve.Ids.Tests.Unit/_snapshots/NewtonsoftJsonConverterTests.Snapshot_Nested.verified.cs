@@ -4,6 +4,7 @@
 #nullable disable warnings
 
 using System;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Newtonsoft.Json;
 using System.CodeDom.Compiler;
@@ -14,6 +15,9 @@ namespace Shop
     {
         [GeneratedCode("NetEvolve.Ids", "{version}")]
         [ExcludeFromCodeCoverage]
+        [DebuggerDisplay("{_value}")]
+        [DebuggerStepThrough]
+        [DebuggerNonUserCode]
         internal readonly partial struct OrderId : IEquatable<OrderId>,
             IComparable<OrderId>, IComparable,
             IParsable<OrderId>, ISpanParsable<OrderId>,

@@ -24,6 +24,9 @@ internal static class IdDeclarationFactory
         bool HasNewtonsoftJsonConverter,
         bool HasGeneratedCode,
         bool HasExcludeFromCodeCoverage,
+        bool HasDebuggerDisplay,
+        bool HasDebuggerStepThrough,
+        bool HasDebuggerNonUserCode,
         List<AttributeData>? Instances
     );
 
@@ -112,6 +115,9 @@ internal static class IdDeclarationFactory
         var hasNewtonsoftJsonConverter = false;
         var hasGeneratedCode = false;
         var hasExcludeFromCodeCoverage = false;
+        var hasDebuggerDisplay = false;
+        var hasDebuggerStepThrough = false;
+        var hasDebuggerNonUserCode = false;
         List<AttributeData>? instances = null;
         foreach (var candidate in symbol.GetAttributes())
         {
@@ -164,6 +170,18 @@ internal static class IdDeclarationFactory
             {
                 hasExcludeFromCodeCoverage = true;
             }
+            else if (IsNamed(candidateClass, "System.Diagnostics", "DebuggerDisplayAttribute"))
+            {
+                hasDebuggerDisplay = true;
+            }
+            else if (IsNamed(candidateClass, "System.Diagnostics", "DebuggerStepThroughAttribute"))
+            {
+                hasDebuggerStepThrough = true;
+            }
+            else if (IsNamed(candidateClass, "System.Diagnostics", "DebuggerNonUserCodeAttribute"))
+            {
+                hasDebuggerNonUserCode = true;
+            }
             else if (
                 TryGetIntegration(candidateClass, 0, out var integration)
                 && candidate.ApplicationSyntaxReference is { } reference
@@ -184,6 +202,9 @@ internal static class IdDeclarationFactory
             hasNewtonsoftJsonConverter,
             hasGeneratedCode,
             hasExcludeFromCodeCoverage,
+            hasDebuggerDisplay,
+            hasDebuggerStepThrough,
+            hasDebuggerNonUserCode,
             instances
         );
     }
@@ -253,7 +274,10 @@ internal static class IdDeclarationFactory
             HasGeneratedCodeAttribute: attributes.HasGeneratedCode,
             HasExcludeFromCodeCoverageAttribute: attributes.HasExcludeFromCodeCoverage,
             HasNormalizeInput: hasNormalizeInput,
-            HasValidate: hasValidate
+            HasValidate: hasValidate,
+            HasDebuggerDisplayAttribute: attributes.HasDebuggerDisplay,
+            HasDebuggerStepThroughAttribute: attributes.HasDebuggerStepThrough,
+            HasDebuggerNonUserCodeAttribute: attributes.HasDebuggerNonUserCode
         );
 
         return attributes.Instances is null || !declaration.BackingIsSupported || backingType.TypeKind == TypeKind.Error
