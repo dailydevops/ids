@@ -280,8 +280,12 @@ The type declaration also carries `[DebuggerStepThrough]` and `[DebuggerNonUserC
 members of the ID instead of into them, and "Just My Code" treats them as code that is not yours. Both stand once on
 the type, because one attribute per generated member costs measurable compile time. As with the generated code marking,
 attributes on a part apply to the whole struct: **the members and hooks you write in the same struct (`NormalizeInput`,
-`Validate`) are stepped over too**. Keep logic that you want to step through in a separate type. An attribute you
-already apply to the ID yourself is not repeated; the others are still added.
+`Validate`) are stepped over too**, and with "Just My Code" turned on a breakpoint inside them is not bound and never
+hit. To stop there, turn "Just My Code" off in the debugger, or keep the logic in a separate type and call it from the
+hook. An attribute you already apply to the ID yourself is not repeated; the others are still added.
+
+Verified with netcoredbg 3.2.0 on .NET 10: with "Just My Code" turned off, a breakpoint in a hook is hit, while a step
+into the ID still steps over it.
 
 ### Supported backing types
 
