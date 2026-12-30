@@ -7,8 +7,6 @@
     <PackageReleaseNotes>$(PackageProjectUrl)/releases</PackageReleaseNotes>
     <PackageTags>dotnet;csharp;roslyn;source-generator;strongly-typed-ids;strongly-typed;ids;value-objects;efcore;system-text-json;openapi;nativeaot</PackageTags>
     <CopyrightYearStart>2026</CopyrightYearStart>
-
-    <DisableRecommendedPackage>Meziantou.Analyzer</DisableRecommendedPackage>
   </PropertyGroup>
   <PropertyGroup>
     <!-- Workaround, until https://github.com/GitTools/GitVersion/pull/4206 is released -->
