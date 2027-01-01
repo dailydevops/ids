@@ -13,7 +13,7 @@ public partial class OrleansReadmeTests
     public async Task Readme_OrleansBlocks_BuildAgainstTheRealPackages(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var readme = Path.Combine(Path.GetDirectoryName(NativeAotTests.Metadata("GeneratorProject"))!, "README.md");
+        var readme = Path.Combine(Path.GetDirectoryName(Consumer.Metadata("GeneratorProject"))!, "README.md");
         var blocks = CodeBlock()
             .Matches(await File.ReadAllTextAsync(readme, cancellationToken))
             .Select(match => match.Groups["code"].Value)
@@ -42,10 +42,10 @@ public partial class OrleansReadmeTests
                         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                       </PropertyGroup>
                       <ItemGroup>
-                        <PackageReference Include="Microsoft.Orleans.Server" Version="{NativeAotTests.Metadata(
+                        <PackageReference Include="Microsoft.Orleans.Server" Version="{Consumer.Metadata(
                         "OrleansVersion"
                     )}" />
-                        <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssemblies")}" />
+                        <Analyzer Include="{Consumer.Metadata("GeneratorVariantAssemblies")}" />
                       </ItemGroup>
                     </Project>
                     """,
@@ -53,9 +53,9 @@ public partial class OrleansReadmeTests
                 );
                 await File.WriteAllTextAsync(Path.Combine(consumer, "Block.cs"), block, cancellationToken);
 
-                var (exitCode, log) = await NativeAotTests.RunAsync(
+                var (exitCode, log) = await Consumer.RunAsync(
                     "dotnet",
-                    ["build", consumer, "--configuration", NativeAotTests.Metadata("Configuration")],
+                    ["build", consumer, "--configuration", Consumer.Metadata("Configuration")],
                     cancellationToken
                 );
 

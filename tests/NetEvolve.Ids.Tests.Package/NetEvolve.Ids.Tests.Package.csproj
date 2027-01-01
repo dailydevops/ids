@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The checked projects bring their own SDK and target framework, a second run would repeat the same check. -->
+    <TargetFrameworks>net10.0</TargetFrameworks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/Consumer.cs" Link="Consumer.cs" />
+    <!-- Build order only: the test packs with no-build. -->
+    <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="check.sh" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="GeneratorProject" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../src/NetEvolve.Ids/NetEvolve.Ids.csproj'))" />
+    <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
+  </ItemGroup>
+</Project>

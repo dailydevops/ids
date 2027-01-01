@@ -8,8 +8,8 @@ public class GeneratorTests
     [Test]
     public async Task Generator_IsBuiltAgainstRoslynVariant_OfTargetFramework()
     {
-        // net10.0 runs the tests against the Roslyn 5.0 variant, net11.0 against the Roslyn 5.6 variant, unless the build
-        // names another one with the RoslynTestVariant property.
+        // net10.0 runs the tests against the Roslyn 5.0 variant, net11.0 against the Roslyn 5.6 variant, unless the
+        // project names another one with the RoslynTestVariant property.
         var requested = typeof(GeneratorTests)
             .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .SingleOrDefault(attribute => attribute.Key == "RoslynTestVariant")

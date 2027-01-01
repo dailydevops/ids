@@ -1,0 +1,7 @@
+<Project>
+  <!-- The unit tests, run against the Roslyn 4.4 build of the generator. -->
+  <PropertyGroup>
+    <RoslynTestVariant>4_4</RoslynTestVariant>
+  </PropertyGroup>
+  <Import Project="../NetEvolve.Ids.Tests.Unit/NetEvolve.Ids.Tests.Unit.csproj" />
+</Project>

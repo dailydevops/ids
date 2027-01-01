@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="../Shared/Consumer.cs" Link="Consumer.cs" />
+    <!-- Build order only: the published applications load the generator from its output folder. -->
+    <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The generator and NetEvolve.CodeBuilder.dll next to it. -->
+    <AssemblyMetadata
+      Include="GeneratorVariantAssemblies"
+      Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../src/NetEvolve.Ids/bin/NetEvolve.Ids.Roslyn5_0/$(Configuration)/netstandard2.0/*.dll'))"
+    />
+    <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
+    <!-- The MessagePack application restores the package with the version this repository pins. -->
+    <AssemblyMetadata Include="MessagePackVersion" Value="@(PackageVersion->WithMetadataValue('Identity', 'MessagePack')->'%(Version)')" />
+  </ItemGroup>
+</Project>
