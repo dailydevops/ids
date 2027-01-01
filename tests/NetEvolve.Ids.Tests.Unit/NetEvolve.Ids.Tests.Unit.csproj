@@ -5,8 +5,12 @@
     <_RoslynVariant Condition=" '$(TargetFramework)' == 'net11.0' ">5_6</_RoslynVariant>
     <_RoslynApiVersion Condition=" '$(TargetFramework)' == 'net11.0' ">5.6.*</_RoslynApiVersion>
   </PropertyGroup>
-  <!-- CI runs the suite against older variants as well, for example with -p:RoslynTestVariant=4_4. -->
+  <!-- The NetEvolve.Ids.Tests.Roslyn* projects set RoslynTestVariant and import this file: the same tests against an older
+       variant, on one target framework. The assembly name keeps the access to the internals of the generator. -->
   <PropertyGroup Condition=" '$(RoslynTestVariant)' != '' ">
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <AssemblyName>NetEvolve.Ids.Tests.Unit</AssemblyName>
+    <RootNamespace>NetEvolve.Ids.Tests.Unit</RootNamespace>
     <_RoslynVariant>$(RoslynTestVariant)</_RoslynVariant>
     <_RoslynApiVersion>$(RoslynTestVariant.Replace('_', '.')).*</_RoslynApiVersion>
   </PropertyGroup>
@@ -20,6 +24,7 @@
     <PackageReference Update="Verify.SourceGenerators" VersionOverride="$(_Verify44Version)" />
   </ItemGroup>
   <ItemGroup Condition=" '$(RoslynTestVariant)' != '' ">
+    <Compile Include="$(MSBuildThisFileDirectory)**/*.cs" Exclude="$(MSBuildThisFileDirectory)obj/**;$(MSBuildThisFileDirectory)bin/**;$(MSBuildThisFileDirectory)_snapshots/**" LinkBase="Unit" />
     <AssemblyMetadata Include="RoslynTestVariant" Value="$(RoslynTestVariant)" />
   </ItemGroup>
   <ItemGroup>

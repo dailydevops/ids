@@ -1,4 +1,4 @@
-namespace NetEvolve.Ids.Tests.Integration;
+namespace NetEvolve.Ids.Tests.NativeAot;
 
 using System.Text.RegularExpressions;
 
@@ -77,8 +77,8 @@ public partial class MessagePackNativeAotTests
                     <EnableAotAnalyzer>true</EnableAotAnalyzer>
                   </PropertyGroup>
                   <ItemGroup>
-                    <PackageReference Include="MessagePack" Version="{NativeAotTests.Metadata("MessagePackVersion")}" />
-                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssemblies")}" />
+                    <PackageReference Include="MessagePack" Version="{Consumer.Metadata("MessagePackVersion")}" />
+                    <Analyzer Include="{Consumer.Metadata("GeneratorVariantAssemblies")}" />
                   </ItemGroup>
                 </Project>
                 """,
@@ -86,13 +86,13 @@ public partial class MessagePackNativeAotTests
             );
             await File.WriteAllTextAsync(Path.Combine(consumer, "Program.cs"), Program, cancellationToken);
 
-            var (publishExitCode, publishLog) = await NativeAotTests.RunAsync(
+            var (publishExitCode, publishLog) = await Consumer.RunAsync(
                 "dotnet",
                 [
                     "publish",
                     consumer,
                     "--configuration",
-                    NativeAotTests.Metadata("Configuration"),
+                    Consumer.Metadata("Configuration"),
                     "--output",
                     Path.Combine(consumer, "out"),
                 ],
@@ -105,7 +105,7 @@ public partial class MessagePackNativeAotTests
             _ = await Assert.That(publishLog).DoesNotMatch(TrimOrAotWarning());
             _ = await Assert.That(publishExitCode).IsEqualTo(0).Because(publishLog);
 
-            var (runExitCode, runLog) = await NativeAotTests.RunAsync(
+            var (runExitCode, runLog) = await Consumer.RunAsync(
                 Path.Combine(consumer, "out", "Consumer"),
                 [],
                 cancellationToken

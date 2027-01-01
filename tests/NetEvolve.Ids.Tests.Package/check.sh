@@ -2,8 +2,13 @@
 # Installs the packed NetEvolve.Ids package into a net8.0 project built with the .NET 8 SDK and a net9.0 project built
 # with the .NET 9 SDK, builds both without warnings and runs them. Then it adds a redundant attribute to both and
 # expects NEID0008 from the analyzer of the package, without an analyzer load problem (CS8032, AD0001).
+# PackageInstallTests packs the package and runs this script.
 # Usage: check.sh <folder with the .nupkg>. Needs the .NET 8 and .NET 9 SDKs.
 set -euo pipefail
+
+# dotnet test passes the paths of its own SDK on, which the older SDKs would load instead of their own files. The
+# coverage profiler has nothing to measure in them either.
+unset MSBuildSDKsPath MSBuildExtensionsPath DOTNET_HOST_PATH CORECLR_ENABLE_PROFILING
 
 feed=$(cd "$1" && pwd)
 package=("$feed"/NetEvolve.Ids.*.nupkg)

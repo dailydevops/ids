@@ -42,6 +42,10 @@
     <File Path="tests/Directory.Build.props" />
     <Project Path="tests/NetEvolve.Ids.Xample.Domain/NetEvolve.Ids.Xample.Domain.csproj" />
     <Project Path="tests/NetEvolve.Ids.Tests.Integration/NetEvolve.Ids.Tests.Integration.csproj" />
+    <Project Path="tests/NetEvolve.Ids.Tests.NativeAot/NetEvolve.Ids.Tests.NativeAot.csproj" />
+    <Project Path="tests/NetEvolve.Ids.Tests.Package/NetEvolve.Ids.Tests.Package.csproj" />
+    <Project Path="tests/NetEvolve.Ids.Tests.Roslyn4_4/NetEvolve.Ids.Tests.Roslyn4_4.csproj" />
+    <Project Path="tests/NetEvolve.Ids.Tests.Roslyn4_12/NetEvolve.Ids.Tests.Roslyn4_12.csproj" />
     <Project Path="tests/NetEvolve.Ids.Tests.Unit/NetEvolve.Ids.Tests.Unit.csproj" />
   </Folder>
 </Solution>

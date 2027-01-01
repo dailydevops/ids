@@ -9,7 +9,8 @@ internal static class ModuleInitializer
     public static void Initialize()
     {
         VerifySourceGenerators.Initialize();
-        Verifier.UseProjectRelativeDirectory("_snapshots");
+        // The Roslyn variant projects share the snapshots of this project.
+        Verifier.UseProjectRelativeDirectory("../NetEvolve.Ids.Tests.Unit/_snapshots");
         // The version of the generator changes with every build; the snapshots must not.
         VerifierSettings.ScrubLinesWithReplace(line =>
             Regex.Replace(line, "(GeneratedCode\\(\"NetEvolve\\.Ids\", \")[^\"]*", "$1{version}")

@@ -117,11 +117,13 @@ dotnet test
 dotnet test --project tests/NetEvolve.Ids.Tests.Unit
 
 # Run the unit tests against an older Roslyn build of the generator
-dotnet test --project tests/NetEvolve.Ids.Tests.Unit -f net10.0 -p:RoslynTestVariant=4_4
+dotnet test --project tests/NetEvolve.Ids.Tests.Roslyn4_4
 
-# Install the packed package with the .NET 8 and .NET 9 SDKs, build and run
-dotnet pack src/NetEvolve.Ids/NetEvolve.Ids.csproj -c Release -o artifacts/package
-tests/PackageCheck/check.sh artifacts/package
+# Publish and run applications with NativeAOT (needs the native toolchain)
+dotnet test --project tests/NetEvolve.Ids.Tests.NativeAot
+
+# Install the packed package with the .NET 8 and .NET 9 SDKs, build and run (skipped if an SDK is missing)
+dotnet test --project tests/NetEvolve.Ids.Tests.Package
 ```
 
 ### Running Benchmarks

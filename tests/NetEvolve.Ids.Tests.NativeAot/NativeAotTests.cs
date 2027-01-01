@@ -1,7 +1,5 @@
-namespace NetEvolve.Ids.Tests.Integration;
+namespace NetEvolve.Ids.Tests.NativeAot;
 
-using System.Diagnostics;
-using System.Reflection;
 using System.Text.RegularExpressions;
 
 // There is no EF Core scenario here on purpose. EF Core documents NativeAOT with precompiled queries as experimental
@@ -116,7 +114,7 @@ public partial class NativeAotTests
                     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                   </PropertyGroup>
                   <ItemGroup>
-                    <Analyzer Include="{Metadata("GeneratorVariantAssemblies")}" />
+                    <Analyzer Include="{Consumer.Metadata("GeneratorVariantAssemblies")}" />
                   </ItemGroup>
                 </Project>
                 """,
@@ -124,13 +122,13 @@ public partial class NativeAotTests
             );
             await File.WriteAllTextAsync(Path.Combine(consumer, "Program.cs"), Program, cancellationToken);
 
-            var (publishExitCode, publishLog) = await RunAsync(
+            var (publishExitCode, publishLog) = await Consumer.RunAsync(
                 "dotnet",
                 [
                     "publish",
                     consumer,
                     "--configuration",
-                    Metadata("Configuration"),
+                    Consumer.Metadata("Configuration"),
                     "--output",
                     Path.Combine(consumer, "out"),
                 ],
@@ -140,7 +138,11 @@ public partial class NativeAotTests
             _ = await Assert.That(publishLog).DoesNotMatch(TrimOrAotWarning());
             _ = await Assert.That(publishExitCode).IsEqualTo(0);
 
-            var (runExitCode, _) = await RunAsync(Path.Combine(consumer, "out", "Consumer"), [], cancellationToken);
+            var (runExitCode, _) = await Consumer.RunAsync(
+                Path.Combine(consumer, "out", "Consumer"),
+                [],
+                cancellationToken
+            );
 
             _ = await Assert.That(runExitCode).IsEqualTo(0);
         }
@@ -152,32 +154,4 @@ public partial class NativeAotTests
 
     [GeneratedRegex(@"\bIL[23]\d{3}\b")]
     private static partial Regex TrimOrAotWarning();
-
-    internal static async Task<(int ExitCode, string Log)> RunAsync(
-        string fileName,
-        string[] arguments,
-        CancellationToken cancellationToken
-    )
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var process = Process.Start(
-            new ProcessStartInfo(fileName, arguments)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-            }
-        )!;
-        // Both streams are read, so the log of a failed run carries the errors that tools print to stderr.
-        var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var error = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        return (process.ExitCode, await output + await error);
-    }
-
-    internal static string Metadata(string key) =>
-        typeof(NativeAotTests)
-            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => attribute.Key == key)
-            .Value!;
 }

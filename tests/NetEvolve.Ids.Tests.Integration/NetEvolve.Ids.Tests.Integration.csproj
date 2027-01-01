@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../Shared/Consumer.cs" Link="Consumer.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Build order only: the packaging tests pack with no-build. -->
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
@@ -63,7 +66,7 @@
     <!-- The generated consumers load this build of the generator and NetEvolve.CodeBuilder.dll next to it. A project reference would restore and build the shared project again from every consumer, in parallel. -->
     <AssemblyMetadata Include="GeneratorVariantAssemblies" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '$(VariantOutput)/*.dll'))" />
     <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
-    <!-- The MessagePack application of the NativeAOT test restores the package with the version this repository pins. -->
+    <!-- The MessagePack README blocks restore the package with the version this repository pins. -->
     <AssemblyMetadata Include="MessagePackVersion" Value="@(PackageVersion->WithMetadataValue('Identity', 'MessagePack')->'%(Version)')" />
     <!-- The Orleans README blocks restore the package with the version this repository pins. -->
     <AssemblyMetadata Include="OrleansVersion" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Orleans.Server')->'%(Version)')" />
