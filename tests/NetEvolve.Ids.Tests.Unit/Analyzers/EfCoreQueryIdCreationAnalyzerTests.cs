@@ -59,6 +59,7 @@ public class EfCoreQueryIdCreationAnalyzerTests
     [Arguments("var r = c.Orders.ToList().Where(o => o.Id == new OrderId(v));")]
     [Arguments("var r = new[] { new Order() }.Where(o => o.Id == new OrderId(v));")]
     [Arguments("var r = new[] { new Order() }.AsQueryable().Where(o => o.Id == new OrderId(v));")]
+    [Arguments("var r = Enumerable.Empty<Order>().AsQueryable().Where(o => o.Id == new OrderId(v));")]
     [Arguments("var x = new OrderId(v);")]
     [Arguments("System.Func<Order, bool> p = o => o.Id == new OrderId(v);")]
     public async Task IdOutsideQueryExpression_ReportsNothing(string body, CancellationToken cancellationToken)

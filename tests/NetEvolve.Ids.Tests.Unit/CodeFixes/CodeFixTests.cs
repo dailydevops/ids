@@ -1,6 +1,8 @@
 namespace NetEvolve.Ids.Tests.Unit.CodeFixes;
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
 using NetEvolve.Ids.Tests.Unit.Generator;
 
 public class CodeFixTests
@@ -81,6 +83,63 @@ public class CodeFixTests
 #else
         Fixes("NEID0002", "[Id<int>] partial record OrderId;", "[Id<int>] partial struct OrderId;", cancellationToken);
 #endif
+
+    [Test]
+    public async Task NotPlainStruct_SemicolonBodyInCSharp11_GetsBraces(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var solution = CodeFixHarness.CreateSolution(null, Using + "[Id<int>] partial record OrderId; // end");
+        solution = solution.WithProjectParseOptions(
+            solution.ProjectIds.Single(),
+            new CSharpParseOptions(LanguageVersion.CSharp11)
+        );
+
+        var changed = await CodeFixHarness.FixAsync(solution, "NEID0002", cancellationToken);
+
+        await AssertFixed(
+            changed,
+            "NEID0002",
+            [Using + "[Id<int>] partial struct OrderId { } // end"],
+            cancellationToken
+        );
+    }
+
+    // The type is not partial yet, which is a rule and a fix of its own.
+    [Test]
+    public async Task NotPlainStruct_SealedRightBeforeTheKeyword_KeepsTheComment(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var solution = CodeFixHarness.CreateSolution(null, Using + "[Id<int>]\n// own\nsealed class OrderId { }");
+
+        var changed = await CodeFixHarness.FixAsync(solution, "NEID0002", cancellationToken);
+
+        _ = await Assert
+            .That((await CodeFixHarness.GetSourcesAsync(changed, cancellationToken))[0])
+            .IsEqualTo(Using + "[Id<int>]\n// own\nstruct OrderId { }");
+    }
+
+    // An IDE can ask for the fixes of a diagnostic whose code changed in the meantime.
+    [Test]
+    [Arguments("NEID0001", "[Id<int>] struct OrderId { }")]
+    [Arguments("NEID0002", "[Id<int>] partial class OrderId { }")]
+    [Arguments("NEID0006", "[Id<int>] partial struct OrderId { }\nclass D { OrderId M() => default; }")]
+    public async Task OutdatedDiagnostic_OffersNoFix(string id, string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var solution = CodeFixHarness.CreateSolution(null, $"{Using}{source}\nclass C {{ object? N() => null; }}");
+        var diagnostic = (await CodeFixHarness.GetDiagnosticsAsync(solution, cancellationToken)).First(d => d.Id == id);
+        var tree = (await solution.Projects.Single().Documents.Single().GetSyntaxTreeAsync(cancellationToken))!;
+        var start = (await tree.GetTextAsync(cancellationToken))
+            .ToString()
+            .LastIndexOf("null", StringComparison.Ordinal);
+        var outdated = Diagnostic.Create(
+            diagnostic.Descriptor,
+            Location.Create(tree, new TextSpan(start, "null".Length)),
+            diagnostic.Properties
+        );
+
+        _ = await Assert.That(await CodeFixHarness.GetActionsAsync(solution, outdated, cancellationToken)).IsEmpty();
+    }
 
     [Test]
     public Task NotPlainStruct_SplitType_ChangesEveryPart(CancellationToken cancellationToken) =>

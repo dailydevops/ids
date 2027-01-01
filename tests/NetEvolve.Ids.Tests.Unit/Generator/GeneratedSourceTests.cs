@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Builders;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Generator;
@@ -124,9 +125,10 @@ public class GeneratedSourceTests
     {
         cancellationToken.ThrowIfCancellationRequested();
         var declaration = Declaration("Shop.Orders");
-        List<(GeneratedSource.Using[] Usings, string Text)> sections =
+        var body = string.Concat(Enumerable.Repeat("int X;\n", 10_000));
+        List<(GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write)> sections =
         [
-            ([], string.Concat(Enumerable.Repeat("int X;\n", 10_000))),
+            ([], source => source.AppendLines(body)),
         ];
         // The first run creates the static state, such as the text of the attributes.
         var length = GeneratedSource.Wrap(declaration, sections).Length;
@@ -153,7 +155,12 @@ public class GeneratedSourceTests
 
         var source = GeneratedSource.Wrap(
             declaration,
-            [(["System.Text.Unicode=Utf8.", "System.Collections.Generic=EqualityComparer", "System=Tuple"], "int X;")]
+            [
+                (
+                    ["System.Text.Unicode=Utf8.", "System.Collections.Generic=EqualityComparer", "System=Tuple"],
+                    static source => source.AppendLine("int X;")
+                ),
+            ]
         );
 
         _ = await Assert
@@ -196,6 +203,17 @@ public class GeneratedSourceTests
             var header = GeneratedSource.CreateHeader(static _ => true, usings);
             return (header, GC.GetAllocatedBytesForCurrentThread() - before);
         }
+    }
+
+    [Test]
+    public async Task EquatableArray_EqualsAnObject_ComparesTheItems()
+    {
+        var array = new EquatableArray<string>(["A", "B"]);
+
+        _ = await Assert.That(array.Equals((object)new EquatableArray<string>(["A", "B"]))).IsTrue();
+        _ = await Assert.That(array.Equals((object)new EquatableArray<string>(["A", "C"]))).IsFalse();
+        _ = await Assert.That(array.Equals((object)new EquatableArray<string>(["A"]))).IsFalse();
+        _ = await Assert.That(array.Equals("A")).IsFalse();
     }
 
     private static IdDeclaration Declaration(string? ns)

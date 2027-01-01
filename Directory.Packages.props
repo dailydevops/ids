@@ -60,6 +60,7 @@
     <PackageVersion Include="FastEndpoints" Version="9.0.0" />
     <PackageVersion Include="MessagePack" Version="4.1.2" />
     <PackageVersion Include="Microsoft.Orleans.Server" Version="10.4.2" />
+    <PackageVersion Include="NetEvolve.CodeBuilder" Version="2.0.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.8.0" />

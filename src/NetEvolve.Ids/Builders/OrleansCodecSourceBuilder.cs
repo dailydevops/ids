@@ -3,6 +3,7 @@ namespace NetEvolve.Ids.Builders;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Generator;
 using NetEvolve.Ids.Integration;
@@ -55,22 +56,32 @@ internal static class OrleansCodecSourceBuilder
         "Orleans.Serialization.WireProtocol=Field field",
     ];
 
-    internal static (GeneratedSource.Using[] Usings, string Text) Build(IdDeclaration declaration) =>
-        (_usings, BuildStruct(declaration));
+    internal static (GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write) Build(
+        IdDeclaration declaration
+    ) => (_usings, source => Write(source, declaration));
 
-    private static string BuildStruct(IdDeclaration declaration)
+    private static void Write(CSharpCodeBuilder source, IdDeclaration declaration)
     {
         var name = GeneratedSource.GetReference(declaration);
         var type = declaration.BackingType;
         var accessibility = GeneratedSource.GetAccessibility(declaration.Accessibility);
         var declared = declaration.DeclaredMembers.AsImmutableArray();
 
+        _ = source.AppendLines(
+            $$"""
+            {{GeneratedSource.GetTypeHeader(declaration)}}
+            {
+            """
+        );
+
         // A nested type of the same name declared by the user wins; the registration then refers to it.
-        var codec = declared.Contains("N:OrleansCodec")
-            ? string.Empty
-            : $$"""
+        var writesCodec = !declared.Contains("N:OrleansCodec");
+        if (writesCodec)
+        {
+            _ = source.AppendLines(
+                $$"""
                     /// <summary>Writes and reads <see cref="{{name}}"/> with the codec of its raw value, so the bytes equal those of the raw value.</summary>
-                    {{accessibility}}sealed class OrleansCodec : IFieldCodec<{{name}}>
+                    {{GeneratedSource.Marks}}{{accessibility}}sealed class OrleansCodec : IFieldCodec<{{name}}>
                     {
                         private readonly IFieldCodec<{{type}}> _raw;
 
@@ -88,24 +99,29 @@ internal static class OrleansCodecSourceBuilder
                         public {{name}} ReadValue<TInput>(ref Reader<TInput> reader, Field field) =>
                             new {{name}}(_raw.ReadValue(ref reader, field));
                     }
-                """;
+                """
+            );
+        }
 
-        var copier = declared.Contains("N:OrleansCopier")
-            ? string.Empty
-            : $$"""
+        if (!declared.Contains("N:OrleansCopier"))
+        {
+            if (writesCodec)
+            {
+                _ = source.AppendLine();
+            }
+
+            _ = source.AppendLines(
+                $$"""
                     /// <summary>An ID is immutable, so the copy is the value itself.</summary>
-                    {{accessibility}}sealed class OrleansCopier : IDeepCopier<{{name}}>
+                    {{GeneratedSource.Marks}}{{accessibility}}sealed class OrleansCopier : IDeepCopier<{{name}}>
                     {
                         public {{name}} DeepCopy({{name}} input, CopyContext context) => input;
                     }
-                """;
+                """
+            );
+        }
 
-        var header = $$"""
-            {{GeneratedSource.GetTypeHeader(declaration)}}
-            {
-            """;
-        var members = string.Join("\n\n", new[] { codec, copier }.Where(static m => m.Length > 0));
-        return members.Length == 0 ? $"{header}\n}}" : $"{header}\n{members}\n}}";
+        _ = source.AppendLines("}");
     }
 
     private static readonly string _manifestHeader = GeneratedSource.CreateFixedHeader(
@@ -114,7 +130,7 @@ internal static class OrleansCodecSourceBuilder
 
     internal static string BuildManifest(ImmutableArray<string> typeNames)
     {
-        var source = new StringBuilder(_manifestHeader);
+        var source = GeneratedSource.NewBuilder(_manifestHeader);
         _ = source.Append(
             """
             [assembly: TypeManifestProvider(typeof(global::NetEvolve.Ids.IdOrleansTypeManifestProvider))]

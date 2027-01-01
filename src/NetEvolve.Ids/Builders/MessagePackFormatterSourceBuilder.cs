@@ -3,6 +3,7 @@ namespace NetEvolve.Ids.Builders;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Generator;
 using NetEvolve.Ids.Integration;
@@ -119,15 +120,15 @@ internal static class MessagePackFormatterSourceBuilder
         });
     }
 
-    internal static (GeneratedSource.Using[] Usings, string Text) Build(
+    internal static (GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write) Build(
         IdDeclaration declaration,
         MessagePackShape shape = MessagePackShape.V3
     ) =>
         shape is MessagePackShape.V4 or MessagePackShape.V4AllowsRefStruct
-            ? (_usings4, BuildStruct4(declaration, shape == MessagePackShape.V4AllowsRefStruct))
-            : (_usings3, BuildStruct(declaration));
+            ? (_usings4, source => Write4(source, declaration, shape == MessagePackShape.V4AllowsRefStruct))
+            : (_usings3, source => Write3(source, declaration));
 
-    private static string BuildStruct4(IdDeclaration declaration, bool allowsRefStruct)
+    private static void Write4(CSharpCodeBuilder source, IdDeclaration declaration, bool allowsRefStruct)
     {
         var name = GeneratedSource.GetReference(declaration);
         var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
@@ -139,15 +140,18 @@ internal static class MessagePackFormatterSourceBuilder
         var attribute = declaration.IsForeign
             ? string.Empty
             : $"[MessagePackFormatter(typeof({name}.MessagePackFormatter<,>))]\n";
-        var header = $$"""
+        _ = source.AppendLines(
+            $$"""
             {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
             {
-            """;
+            """
+        );
 
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
         if (declaration.DeclaredMembers.AsImmutableArray().Contains("N:MessagePackFormatter"))
         {
-            return $"{header}\n}}";
+            _ = source.AppendLines("}");
+            return;
         }
 
         var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
@@ -203,20 +207,21 @@ internal static class MessagePackFormatterSourceBuilder
                 """;
         }
 
-        return $$"""
-            {{header}}
+        _ = source.AppendLines(
+            $$"""
                 /// <summary>Reads and writes <see cref="{{name}}"/> as its raw value, exactly like the backing type.</summary>
-                {{accessibility}}sealed class MessagePackFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, {{name}}>
+                {{GeneratedSource.Marks}}{{accessibility}}sealed class MessagePackFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, {{name}}>
                     where TWriteBuffer : struct, IWriteBuffer{{refStruct}}
                     where TReadBuffer : struct, IReadBuffer{{refStruct}}
                 {
                     {{Indent(members + validated, "        ")}}
                 }
             }
-            """;
+            """
+        );
     }
 
-    private static string BuildStruct(IdDeclaration declaration)
+    private static void Write3(CSharpCodeBuilder source, IdDeclaration declaration)
     {
         var name = GeneratedSource.GetReference(declaration);
         var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
@@ -227,10 +232,12 @@ internal static class MessagePackFormatterSourceBuilder
         var attribute = declaration.IsForeign
             ? string.Empty
             : $"[MessagePackFormatter(typeof({name}.MessagePackFormatter))]\n";
-        var header = $$"""
+        _ = source.AppendLines(
+            $$"""
             {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
             {
-            """;
+            """
+        );
 
         var create = declaration.HasValidate ? "__FromRaw" : $"new {name}";
         var validated = declaration.HasValidate
@@ -258,11 +265,12 @@ internal static class MessagePackFormatterSourceBuilder
         }
 
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
-        var formatter = declaration.DeclaredMembers.AsImmutableArray().Contains("N:MessagePackFormatter")
-            ? string.Empty
-            : $$"""
+        if (!declaration.DeclaredMembers.AsImmutableArray().Contains("N:MessagePackFormatter"))
+        {
+            _ = source.AppendLines(
+                $$"""
                     /// <summary>Reads and writes <see cref="{{name}}"/> as its raw value, exactly like the backing type.</summary>
-                    {{accessibility}}sealed class MessagePackFormatter : IMessagePackFormatter<{{name}}>
+                    {{GeneratedSource.Marks}}{{accessibility}}sealed class MessagePackFormatter : IMessagePackFormatter<{{name}}>
                     {
                         public void Serialize(
                             ref MessagePackWriter writer,
@@ -273,21 +281,20 @@ internal static class MessagePackFormatterSourceBuilder
                         public {{name}} Deserialize(ref MessagePackReader reader, {{options}} options) =>
                             {{read}};{{validated}}
                     }
-                """;
+                """
+            );
+        }
 
-        return formatter.Length == 0 ? $"{header}\n}}" : $"{header}\n{formatter}\n}}";
+        _ = source.AppendLines("}");
     }
 
-    private static string Indent(string text, string prefix)
-    {
-        var source = new StringBuilder();
-        _ = GeneratedSource.AppendIndented(source, prefix, text);
-        return source.ToString().TrimStart().TrimEnd('\n');
-    }
+    // Indents every line but the first and the empty ones.
+    private static string Indent(string text, string prefix) =>
+        text.Replace("\n", $"\n{prefix}").Replace($"\n{prefix}\n", "\n\n");
 
     internal static string BuildRegistration(ImmutableArray<string> typeNames, string assemblyIdentifier)
     {
-        var source = new StringBuilder(_optionsHeader);
+        var source = GeneratedSource.NewBuilder(_optionsHeader);
         _ = source
             .Append(
                 """
@@ -363,7 +370,7 @@ internal static class MessagePackFormatterSourceBuilder
         bool allowsRefStruct
     )
     {
-        var source = new StringBuilder(_factoryHeader);
+        var source = GeneratedSource.NewBuilder(_factoryHeader);
         _ = source
             .Append(
                 """

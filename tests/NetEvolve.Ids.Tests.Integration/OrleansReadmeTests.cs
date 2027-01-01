@@ -45,7 +45,7 @@ public partial class OrleansReadmeTests
                         <PackageReference Include="Microsoft.Orleans.Server" Version="{NativeAotTests.Metadata(
                         "OrleansVersion"
                     )}" />
-                        <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssembly")}" />
+                        <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssemblies")}" />
                       </ItemGroup>
                     </Project>
                     """,

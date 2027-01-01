@@ -120,4 +120,20 @@ public class DeclarationAnalyzerTests
 
         return (driver.GetRunResult().Diagnostics, await AnalyzerHarness.AnalyzeAsync(updated, cancellationToken));
     }
+
+    // The compiler rejects the attribute there, and the generator does not read such a type either.
+    [Test]
+    [Arguments("[Id<int>] public enum OrderId { }")]
+    [Arguments("[Id<int>] public delegate void OrderId();")]
+    public async Task IdAttributeOnATypeWithoutMembers_ReportsNothing(
+        string source,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var diagnostics = await AnalyzerHarness.RunAsync($"using NetEvolve.Ids;\n{source}", cancellationToken);
+
+        _ = await Assert.That(diagnostics.Where(d => d.Id.StartsWith("NEID", StringComparison.Ordinal))).IsEmpty();
+    }
 }

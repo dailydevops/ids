@@ -14,7 +14,7 @@ public class PackageLayoutTests
 
     private static string[] _entries = [];
     private static string _nuspec = string.Empty;
-    private static Dictionary<string, string> _roslynReferences = [];
+    private static Dictionary<string, (string Roslyn, Version? Memory)> _references = [];
     private static string[] _consumerAnalyzers = [];
     private static string[] _olderCompilerConsumerAnalyzers = [];
 
@@ -51,17 +51,17 @@ public class PackageLayoutTests
                 using var reader = new StreamReader(await nuspec.OpenAsync(cancellationToken));
                 _nuspec = await reader.ReadToEndAsync(cancellationToken);
 
-                var roslynReferences = new Dictionary<string, string>(StringComparer.Ordinal);
+                var references = new Dictionary<string, (string Roslyn, Version? Memory)>(StringComparer.Ordinal);
                 foreach (
                     var assembly in package.Entries.Where(entry =>
-                        entry.FullName.EndsWith(".dll", StringComparison.Ordinal)
+                        entry.FullName.EndsWith($"/{PackageId}.dll", StringComparison.Ordinal)
                     )
                 )
                 {
-                    roslynReferences[assembly.FullName] = await ReadRoslynReferenceAsync(assembly, cancellationToken);
+                    references[assembly.FullName] = await ReadReferencesAsync(assembly, cancellationToken);
                 }
 
-                _roslynReferences = roslynReferences;
+                _references = references;
             }
 
             var packageVersion = Path.GetFileNameWithoutExtension(packagePath)[(PackageId.Length + 1)..];
@@ -97,18 +97,29 @@ public class PackageLayoutTests
     [Arguments("5.6")]
     public async Task Package_ContainsGeneratorAssembly_BuiltAgainstRoslynVersionOfItsFolder(string roslynVersion)
     {
-        var found = _roslynReferences.TryGetValue(
+        var found = _references.TryGetValue(
             $"analyzers/dotnet/roslyn{roslynVersion}/cs/{PackageId}.dll",
             out var reference
         );
 
         _ = await Assert.That(found).IsTrue();
-        _ = await Assert.That(reference).IsEqualTo(roslynVersion);
+        _ = await Assert.That(reference.Roslyn).IsEqualTo(roslynVersion);
+        // The compiler finds the dependency of the generator only next to it.
+        _ = await Assert
+            .That(_entries)
+            .Contains($"analyzers/dotnet/roslyn{roslynVersion}/cs/NetEvolve.CodeBuilder.dll");
     }
 
     [Test]
-    public async Task Package_ContainsOnlyRoslynVersionedGeneratorAssemblies() =>
-        await Assert.That(_roslynReferences).Count().IsEqualTo(7);
+    public async Task Package_ContainsOnlyRoslynVersionedGeneratorAssemblies()
+    {
+        _ = await Assert.That(_references).Count().IsEqualTo(7);
+        // Two assemblies per folder, nothing else: no Roslyn and no framework assembly.
+        _ = await Assert
+            .That(_entries.Where(entry => entry.EndsWith(".dll", StringComparison.Ordinal)))
+            .Count()
+            .IsEqualTo(14);
+    }
 
     [Test]
     public async Task Consumer_BuiltWithCurrentSdk_LoadsExactlyOneRoslynVersionedGenerator() =>
@@ -117,6 +128,17 @@ public class PackageLayoutTests
     [Test]
     public async Task Consumer_BuiltWithCompilerOlderThanRoslyn5_6_LoadsRoslyn5_0Generator() =>
         await Assert.That(_olderCompilerConsumerAnalyzers.Single()).Contains("/analyzers/dotnet/roslyn5.0/cs/");
+
+    [Test]
+    public async Task Package_Roslyn4Generators_ReferenceTheSystemMemoryOfTheirCompiler()
+    {
+        // The compilers of the .NET Framework before Roslyn 5.0 supply System.Memory 4.0.1.2; a generator that references a
+        // newer one does not load there.
+        foreach (var (path, reference) in _references.Where(entry => entry.Value.Roslyn[0] == '4'))
+        {
+            _ = await Assert.That(reference.Memory).IsEqualTo(new Version(4, 0, 1, 2)).Because(path);
+        }
+    }
 
     [Test]
     public async Task Package_ContainsNoLibFolder() =>
@@ -165,7 +187,7 @@ public class PackageLayoutTests
         XDocument.Parse(_nuspec).Descendants().SingleOrDefault(element => element.Name.LocalName == name)?.Value;
 
     // Major.Minor of the Microsoft.CodeAnalysis assembly the packed generator was compiled against.
-    private static async Task<string> ReadRoslynReferenceAsync(
+    private static async Task<(string Roslyn, Version? Memory)> ReadReferencesAsync(
         ZipArchiveEntry assembly,
         CancellationToken cancellationToken
     )
@@ -181,10 +203,10 @@ public class PackageLayoutTests
         buffer.Position = 0;
         using var portableExecutable = new PEReader(buffer);
         var metadata = portableExecutable.GetMetadataReader();
-        return metadata
+        var references = metadata
             .AssemblyReferences.Select(metadata.GetAssemblyReference)
-            .Single(reference => metadata.GetString(reference.Name) == "Microsoft.CodeAnalysis")
-            .Version.ToString(2);
+            .ToDictionary(reference => metadata.GetString(reference.Name), reference => reference.Version);
+        return (references["Microsoft.CodeAnalysis"].ToString(2), references.GetValueOrDefault("System.Memory"));
     }
 
     // Builds a synthetic consumer of the packed package with the SDK that runs the tests, warnings as errors,

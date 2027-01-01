@@ -30,5 +30,7 @@
     <!-- Runs the generator on this project, so the benchmarks use generated IDs. The assembly is referenced as well,
          so the generator benchmarks can load the generator type by reflection and drive it directly. -->
     <ProjectReference Include="../../src/NetEvolve.Ids/NetEvolve.Ids.Roslyn5_0.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    <!-- The generator runs in this process: the build of its dependency that ships with it, not the one of this target framework. -->
+    <Reference Include="NetEvolve.CodeBuilder" HintPath="../../src/NetEvolve.Ids/bin/NetEvolve.Ids.Roslyn5_0/$(Configuration)/netstandard2.0/NetEvolve.CodeBuilder.dll" />
   </ItemGroup>
 </Project>

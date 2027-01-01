@@ -1,8 +1,10 @@
 namespace NetEvolve.Ids.Builders;
 
+using System.Buffers;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Integration;
 
@@ -20,6 +22,9 @@ internal static class GeneratedSource
 
     /// <summary>Excludes a member from code coverage; not valid on fields.</summary>
     internal const string ExcludeFromCodeCoverage = "[ExcludeFromCodeCoverage]";
+
+    /// <summary>Both attributes for a nested type that the generator emits completely itself, to be followed by its declaration.</summary>
+    internal static readonly string Marks = $"{GeneratedCode}\n    {ExcludeFromCodeCoverage}\n    ";
 
     private const string GeneratedCodeNamespace = "System.CodeDom.Compiler";
     private const string CoverageNamespace = "System.Diagnostics.CodeAnalysis";
@@ -60,29 +65,15 @@ internal static class GeneratedSource
         public static implicit operator Using(string entry) => new(entry);
     }
 
-    /// <summary>Which attributes <see cref="AppendIndented"/> adds while it appends a text.</summary>
-    internal enum Marking
-    {
-        /// <summary>None, the text is only indented.</summary>
-        None,
-
-        /// <summary>
-        /// Both attributes on every class and struct declaration that is not <see langword="partial"/>, that is on every
-        /// type the generator emits completely itself. A partial type, the ID, is left alone: its attributes are written once by IdSourceBuilder.
-        /// </summary>
-        Types,
-    }
-
     /// <summary>
-    /// <paramref name="source"/> with both attributes on every type the generator emits completely itself, see
-    /// <see cref="Marking.Types"/>.
+    /// <paramref name="source"/> with both attributes on every class and struct declaration that is not
+    /// <see langword="partial"/>, that is on every type the generator emits completely itself.
     /// </summary>
     internal static string AnnotateTypes(string source)
     {
-        var result = new StringBuilder(source.Length + 512);
-        _ = AppendIndented(result, string.Empty, source, Marking.Types);
-        // AppendIndented ends every line, the last one too.
-        return result.ToString(0, result.Length - 1);
+        var result = NewBuilder(string.Empty);
+        AppendAnnotated(result, source.AsSpan());
+        return result.ToStringAndClear();
     }
 
     private static readonly string[] _typeModifiers =
@@ -98,119 +89,144 @@ internal static class GeneratedSource
     ];
 
     /// <summary>
-    /// Whether the line <paramref name="text"/>[<paramref name="start"/>..<paramref name="stop"/>), whose leading white
-    /// space is skipped, is modifiers separated by single spaces followed by <see langword="class"/> or
-    /// <see langword="struct"/>.
+    /// Whether <paramref name="line"/>, without leading white space, is modifiers separated by single spaces followed by
+    /// <see langword="class"/> or <see langword="struct"/>.
     /// </summary>
-    private static bool IsCompleteTypeDeclaration(string text, int start, int stop)
+    private static bool IsCompleteTypeDeclaration(ReadOnlySpan<char> line)
     {
         while (true)
         {
-            var space = text.IndexOf(' ', start, stop - start);
-            var end = space < 0 ? stop : space;
-            if (IsWord(text, start, end, "class") || IsWord(text, start, end, "struct"))
+            var space = line.IndexOf(' ');
+            var word = space < 0 ? line : line.Slice(0, space);
+            if (word.SequenceEqual("class".AsSpan()) || word.SequenceEqual("struct".AsSpan()))
             {
                 return true;
             }
 
-            var modifier = false;
-            foreach (var word in _typeModifiers)
+            var isModifier = false;
+            foreach (var modifier in _typeModifiers)
             {
-                modifier |= IsWord(text, start, end, word);
+                isModifier |= word.SequenceEqual(modifier.AsSpan());
             }
 
-            if (!modifier || space < 0)
+            if (!isModifier || space < 0)
             {
                 return false;
             }
 
-            start = space + 1;
+            line = line.Slice(space + 1);
         }
     }
 
-    private static bool IsWord(string text, int start, int end, string word) =>
-        end - start == word.Length && string.CompareOrdinal(text, start, word, 0, word.Length) == 0;
+    /// <summary>A builder for generated code that starts with <paramref name="text"/>. It takes its buffer from a pool.</summary>
+    internal static CSharpCodeBuilder NewBuilder(string text) =>
+        new CSharpCodeBuilder(16384) { NewLine = "\n" }.Append(text);
 
-    private static bool StartsWith(string text, int start, int stop, string value) =>
-        stop - start >= value.Length && string.CompareOrdinal(text, start, value, 0, value.Length) == 0;
-
-    /// <summary><see cref="StringBuilder.ToString()"/> with <see cref="AnnotateTypes"/> applied.</summary>
-    internal static string ToGeneratedString(this StringBuilder source) => AnnotateTypes(source.ToString());
-
-    /// <summary>
-    /// Wraps <paramref name="sections"/>, the partial declarations of the integrations of one ID, in one file: in the
-    /// namespace and containing types of <paramref name="declaration"/>, behind one header with the directives of all.
-    /// </summary>
-    internal static string Wrap(IdDeclaration declaration, List<(Using[] Usings, string Text)> sections) =>
-        Wrap(
-            declaration,
-            Usings([], sections),
-            Length(sections),
-            (source, prefix) => AppendSections(source, prefix, sections) ? (true, true) : (false, false),
-            token => Mentions(sections, token)
-        );
-
-    /// <summary><paramref name="usings"/> followed by the entries of every section.</summary>
-    internal static Using[] Usings(Using[] usings, List<(Using[] Usings, string Text)> sections)
+    /// <summary>The text of <paramref name="source"/> with <see cref="AnnotateTypes"/> applied; clears the builder.</summary>
+    internal static string ToGeneratedString(this CSharpCodeBuilder source)
     {
-        var count = usings.Length;
-        foreach (var section in sections)
-        {
-            count += section.Usings.Length;
-        }
-
-        var result = new Using[count];
-        usings.CopyTo(result, 0);
-        var offset = usings.Length;
-        foreach (var section in sections)
-        {
-            section.Usings.CopyTo(result, offset);
-            offset += section.Usings.Length;
-        }
-
-        return result;
+        // The unfinished text is read from a pooled copy: a string of it would be garbage at once.
+        var length = source.Length;
+        var text = ArrayPool<char>.Shared.Rent(length);
+        source.CopyTo(text);
+        _ = source.Clear();
+        AppendAnnotated(source, text.AsSpan(0, length));
+        ArrayPool<char>.Shared.Return(text);
+        return source.ToStringAndClear();
     }
 
-    /// <summary>The length of the text of all sections.</summary>
-    internal static int Length(List<(Using[] Usings, string Text)> sections) =>
-        sections.Sum(static section => section.Text.Length + 1);
+    private static void AppendAnnotated(CSharpCodeBuilder source, ReadOnlySpan<char> text)
+    {
+        while (true)
+        {
+            var end = text.IndexOf('\n');
+            var line = end < 0 ? text : text.Slice(0, end);
+            var code = line.TrimStart();
+            if (IsCompleteTypeDeclaration(code))
+            {
+                var indent = line.Length - code.Length;
+                _ = source.Append(' ', indent).AppendLine(GeneratedCode);
+                _ = source.Append(' ', indent).AppendLine(ExcludeFromCodeCoverage);
+            }
+
+            _ = source.Append(line);
+            if (end < 0)
+            {
+                return;
+            }
+
+            _ = source.AppendLine();
+            text = text.Slice(end + 1);
+        }
+    }
 
     /// <summary>
-    /// Appends every section behind <paramref name="prefix"/> with the attributes of <see cref="Marking.Types"/>, a blank
-    /// line between two sections.
+    /// Wraps <paramref name="sections"/>, the partial declarations of one ID, in one file: in the namespace and containing
+    /// types of <paramref name="declaration"/>, behind one header with the directives of all. Every section writes straight
+    /// into the builder of the file, which indents the lines, so no part of the text exists twice.
     /// </summary>
-    internal static bool AppendSections(
-        StringBuilder source,
-        string prefix,
-        List<(Using[] Usings, string Text)> sections
+    internal static string Wrap(
+        IdDeclaration declaration,
+        List<(Using[] Usings, Action<CSharpCodeBuilder> Write)> sections
     )
     {
-        var marked = false;
+        var source = NewBuilder(string.Empty);
+
+        var depth = 0;
+        // The types of a foreign ID live in a holder class of their own, not in the ID.
+        var ns = declaration.IsForeign ? ForeignNamespace : declaration.Namespace;
+        if (ns is not null)
+        {
+            _ = source.Append("namespace ").AppendLine(ns).Append('{');
+            depth++;
+        }
+
+        foreach (
+            var containingType in declaration.IsForeign
+                ? ImmutableArray<ContainingType>.Empty
+                : declaration.ContainingTypes.AsImmutableArray()
+        )
+        {
+            _ = source
+                .Append(GetAccessibility(containingType.Accessibility))
+                .Append("partial ")
+                .Append(containingType.Keyword)
+                .Append(' ')
+                .AppendLine(containingType.Name)
+                .Append('{');
+            depth++;
+        }
+
         for (var i = 0; i < sections.Count; i++)
         {
+            // A blank line between two sections.
             if (i > 0)
             {
-                _ = source.Append('\n');
+                _ = source.AppendLine();
             }
 
-            marked |= AppendIndented(source, prefix, sections[i].Text, Marking.Types);
+            sections[i].Write(source);
         }
 
-        return marked;
+        while (depth-- > 0)
+        {
+            _ = source.Append('}');
+        }
+
+        return source
+            .Insert(0, CreateHeader(source, [.. sections.SelectMany(static section => section.Usings)]))
+            .ToStringAndClear();
     }
 
-    /// <summary>Whether the text of one of the sections holds <paramref name="token"/>.</summary>
-    internal static bool Mentions(List<(Using[] Usings, string Text)> sections, string token)
+    // The header for the finished text of source, which is searched in a pooled copy: a string of it would be garbage at once.
+    private static string CreateHeader(CSharpCodeBuilder source, Using[] usings)
     {
-        foreach (var section in sections)
-        {
-            if (section.Text.IndexOf(token, StringComparison.Ordinal) >= 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        var length = source.Length;
+        var text = ArrayPool<char>.Shared.Rent(length);
+        source.CopyTo(text);
+        var header = CreateHeader(token => text.AsSpan(0, length).IndexOf(token.AsSpan()) >= 0, usings);
+        ArrayPool<char>.Shared.Return(text);
+        return header;
     }
 
     /// <summary>The file header followed by one <see langword="using"/> directive per namespace, all of which the file needs.</summary>
@@ -232,17 +248,10 @@ internal static class GeneratedSource
 
     /// <summary>
     /// The file header followed by one <see langword="using"/> directive per entry of <paramref name="usings"/>, so the
-    /// emitted code can use simple names. A <see cref="Using"/> with types is written only where
-    /// <paramref name="body"/> mentions one of them, as an unused directive is a diagnostic of its own. A name that a
+    /// emitted code can use simple names. A <see cref="Using"/> with types is written only where the file mentions one of
+    /// them, which <paramref name="mentions"/> says, as an unused directive is a diagnostic of its own. A name that a
     /// type of the consuming code could shadow (<see cref="Type"/>, <see cref="Guid"/>) and the ID itself stay fully
     /// qualified.
-    /// </summary>
-    internal static string CreateHeader(string body, params Using[] usings) =>
-        CreateHeader(token => body.IndexOf(token, StringComparison.Ordinal) >= 0, usings);
-
-    /// <summary>
-    /// <see cref="CreateHeader(string, Using[])"/> for a body that is not one string: <paramref name="mentions"/> says
-    /// whether it holds a term.
     /// </summary>
     internal static string CreateHeader(Func<string, bool> mentions, Using[] usings)
     {
@@ -285,146 +294,6 @@ internal static class GeneratedSource
         }
 
         return header.Append('\n').ToString();
-    }
-
-    /// <summary>
-    /// Wraps the declaration that <paramref name="writeBody"/> appends, in the namespace and containing types of
-    /// <paramref name="declaration"/>. The callback receives the builder and the indentation of the declaration and
-    /// writes it complete with that indentation and a trailing line feed, through <see cref="AppendIndented"/> with at
-    /// least <see cref="Marking.Types"/>, so the attributes are written with the text instead of added afterwards. The callback
-    /// returns which of the two attributes it wrote, and <paramref name="bodyMentions"/> says whether the pieces it appends
-    /// hold a term, so the header is inserted without a copy of the body to search.
-    /// </summary>
-    internal static string Wrap(
-        IdDeclaration declaration,
-        Using[] usings,
-        int bodyLength,
-        Func<StringBuilder, string, (bool GeneratedCode, bool Coverage)> writeBody,
-        Func<string, bool> bodyMentions
-    )
-    {
-        // The body is indented a few levels at most; the slack covers the indentation and the wrapping.
-        var source = new StringBuilder(bodyLength + bodyLength / 4 + 256);
-
-        var indent = 0;
-        // The types of a foreign ID live in a holder class of their own, not in the ID.
-        var ns = declaration.IsForeign ? ForeignNamespace : declaration.Namespace;
-        if (ns is not null)
-        {
-            _ = source.Append("namespace ").Append(ns).Append("\n{\n");
-            indent++;
-        }
-
-        foreach (
-            var containingType in declaration.IsForeign
-                ? ImmutableArray<ContainingType>.Empty
-                : declaration.ContainingTypes.AsImmutableArray()
-        )
-        {
-            var prefix = new string(' ', indent * 4);
-            _ = source
-                .Append(prefix)
-                .Append(GetAccessibility(containingType.Accessibility))
-                .Append("partial ")
-                .Append(containingType.Keyword)
-                .Append(' ')
-                .Append(containingType.Name)
-                .Append('\n')
-                .Append(prefix)
-                .Append("{\n");
-            indent++;
-        }
-
-        var bodyPrefix = new string(' ', indent * 4);
-        var written = writeBody(source, bodyPrefix);
-
-        while (indent > 0)
-        {
-            indent--;
-            _ = source.Append(' ', indent * 4).Append("}\n");
-        }
-
-        // The same answer as a search in the finished text: what the body holds, the wrapping, and the attributes written with it.
-        bool Mentions(string token)
-        {
-            if (
-                bodyMentions(token)
-                || (ns is not null && ns.IndexOf(token, StringComparison.Ordinal) >= 0)
-                || (written.GeneratedCode && GeneratedCode.IndexOf(token, StringComparison.Ordinal) >= 0)
-                || (written.Coverage && ExcludeFromCodeCoverage.IndexOf(token, StringComparison.Ordinal) >= 0)
-            )
-            {
-                return true;
-            }
-
-            if (!declaration.IsForeign)
-            {
-                foreach (var containingType in declaration.ContainingTypes.AsImmutableArray())
-                {
-                    if (containingType.Name.IndexOf(token, StringComparison.Ordinal) >= 0)
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        return source.Insert(0, CreateHeader(Mentions, usings)).ToString();
-    }
-
-    /// <summary>
-    /// Appends <paramref name="text"/> line by line, each non-empty line behind <paramref name="prefix"/> and followed
-    /// by a line feed, without splitting the text, and adds the attributes that <paramref name="marking"/> selects on lines
-    /// of their own. Returns whether it added them.
-    /// </summary>
-    internal static bool AppendIndented(
-        StringBuilder source,
-        string prefix,
-        string text,
-        Marking marking = Marking.None
-    )
-    {
-        var marked = false;
-        var start = 0;
-        while (true)
-        {
-            var end = text.IndexOf('\n', start);
-            var stop = end < 0 ? text.Length : end;
-            if (marking != Marking.None)
-            {
-                var code = start;
-                while (code < stop && char.IsWhiteSpace(text[code]))
-                {
-                    code++;
-                }
-
-                if (IsCompleteTypeDeclaration(text, code, stop))
-                {
-                    marked = true;
-                    _ = source.Append(prefix).Append(text, start, code - start).Append(GeneratedCode).Append('\n');
-                    _ = source
-                        .Append(prefix)
-                        .Append(text, start, code - start)
-                        .Append(ExcludeFromCodeCoverage)
-                        .Append('\n');
-                }
-            }
-
-            if (stop > start)
-            {
-                _ = source.Append(prefix).Append(text, start, stop - start);
-            }
-
-            _ = source.Append('\n');
-            if (end < 0)
-            {
-                return marked;
-            }
-
-            start = end + 1;
-        }
     }
 
     /// <summary>
@@ -512,7 +381,7 @@ internal static class GeneratedSource
     /// trimming and NativeAOT safe.
     /// </summary>
     internal static void AppendTypeTable(
-        StringBuilder source,
+        CSharpCodeBuilder source,
         string name,
         string valueType,
         IEnumerable<(string Key, string Value)> entries

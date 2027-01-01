@@ -2,6 +2,7 @@ namespace NetEvolve.Ids.Generator;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Builders;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Foreign;
@@ -90,7 +91,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
             var (declaration, integrationsToGenerate, isValid, messagePackShape, guidKind) = resolved;
             if (isValid)
             {
-                var sections = new List<(GeneratedSource.Using[] Usings, string Text)>();
+                var sections = new List<(GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write)>();
                 // Both libraries declare JsonConverter, so a file with both writes their types fully qualified.
                 var qualifyJson =
                     integrationsToGenerate.HasFlag(Integrations.SystemTextJson)
@@ -179,7 +180,7 @@ internal sealed class IdGenerator : IIncrementalGenerator
 
             // One file per foreign ID, like a local ID. Newtonsoft.Json is not generated for a foreign ID, so the names of
             // System.Text.Json stay short.
-            var sections = new List<(GeneratedSource.Using[] Usings, string Text)>();
+            var sections = new List<(GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write)>();
             if (emit.HasFlag(Integrations.EntityFramework))
             {
                 sections.Add(EfCoreSourceBuilder.Build(declaration));

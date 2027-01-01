@@ -116,7 +116,7 @@ public partial class NativeAotTests
                     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                   </PropertyGroup>
                   <ItemGroup>
-                    <Analyzer Include="{Metadata("GeneratorVariantAssembly")}" />
+                    <Analyzer Include="{Metadata("GeneratorVariantAssemblies")}" />
                   </ItemGroup>
                 </Project>
                 """,

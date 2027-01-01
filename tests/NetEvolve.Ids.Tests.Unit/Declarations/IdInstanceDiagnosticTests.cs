@@ -176,6 +176,40 @@ public class IdInstanceDiagnosticTests
 
     // An invalid ID reports its own rule only.
     [Test]
+    public async Task Name_Null_ReportsNeid0016(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (diagnostics, _, _) = Run(
+            "using NetEvolve.Ids;\n[Id<int>] [IdInstance(null!, 1)] public partial struct OrderId { }",
+            cancellationToken
+        );
+
+        _ = await Assert.That(diagnostics.Single().Id).IsEqualTo("NEID0016");
+    }
+
+    // The compiler reports the missing argument, the ID itself is still generated.
+    [Test]
+    [Arguments("[IdInstance]")]
+    [Arguments("[IdInstance(\"A\")]")]
+    [Arguments("[IdInstance(\"A\", Missing)]")]
+    public async Task Attribute_ThatDoesNotCompile_IsLeftToTheCompiler(
+        string attribute,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var (diagnostics, _, generated) = Run(
+            $"using NetEvolve.Ids;\n[Id<int>] {attribute} public partial struct OrderId {{ }}",
+            cancellationToken
+        );
+
+        _ = await Assert.That(diagnostics).IsEmpty();
+        _ = await Assert.That(generated).Contains("public static OrderId Empty");
+    }
+
+    [Test]
     public async Task InvalidId_ReportsNothingAboutInstances(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

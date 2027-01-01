@@ -16,6 +16,10 @@ public class HookCodeFixTests
         "private static int NormalizeInput(int value) => value;"
     )]
     [Arguments("readonly int NormalizeInput(int value) => value;", "static int NormalizeInput(int value) => value;")]
+    [Arguments(
+        "readonly private int NormalizeInput(int value) => value;",
+        "private static int NormalizeInput(int value) => value;"
+    )]
     [Arguments("static long NormalizeInput(int value) => value;", "static int NormalizeInput(int value) => value;")]
     [Arguments("static int NormalizeInput(long value) => 0;", "static int NormalizeInput(int value) => 0;")]
     [Arguments("static int NormalizeInput(ref int value) => value;", "static int NormalizeInput(int value) => value;")]
