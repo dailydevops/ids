@@ -30,7 +30,9 @@
     <PackageVersion Include="Microting.EntityFrameworkCore.MySql" Version="11.0.1" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup Label="Marten document store for the compatibility tests">
-    <PackageVersion Include="Marten" Version="9.64.3" />
+    <!-- Marten 10 needs Npgsql 11, the EF Core 10 provider for PostgreSQL is built for Npgsql 10. -->
+    <PackageVersion Include="Marten" Version="9.64.3" Condition=" '$(TargetFramework)' == 'net10.0' " />
+    <PackageVersion Include="Marten" Version="10.7.0" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup Label="Refit REST client for the compatibility tests">
     <PackageVersion Include="Refit" Version="18.3.0" />

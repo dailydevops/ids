@@ -62,6 +62,23 @@ public class RenovateConfigTests
             .IsFalse();
     }
 
+    [Test]
+    public async Task RenovateConfig_KeepsMarten9_WhereItIsPinned(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var document = await LoadAsync(cancellationToken);
+
+        // Marten 10 needs Npgsql 11, and the EF Core 10 provider for PostgreSQL on net10.0 is built for Npgsql 10.
+        var rule = document
+            .RootElement.GetProperty("packageRules")
+            .EnumerateArray()
+            .Single(rule =>
+                rule.GetProperty("matchPackageNames").EnumerateArray().Any(name => name.GetString() == "Marten")
+            );
+        _ = await Assert.That(rule.GetProperty("matchCurrentVersion").GetString()).IsEqualTo("<10.0.0");
+        _ = await Assert.That(rule.GetProperty("allowedVersions").GetString()).IsEqualTo("<10.0.0");
+    }
+
     private static async Task<JsonDocument> LoadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

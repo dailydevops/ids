@@ -26,6 +26,17 @@
       "matchPackageNames": [
         "NSwag.*"
       ]
+    },
+    {
+      "description": "Marten 10 needs Npgsql 11, the EF Core 10 provider for PostgreSQL is built for Npgsql 10. The net10.0 pin stays on Marten 9, the net11.0 pin keeps receiving all updates.",
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "Marten"
+      ],
+      "matchCurrentVersion": "<10.0.0",
+      "allowedVersions": "<10.0.0"
     }
   ]
 }
