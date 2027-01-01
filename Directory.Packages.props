@@ -30,7 +30,7 @@
     <PackageVersion Include="Microting.EntityFrameworkCore.MySql" Version="11.0.1" Condition=" '$(TargetFramework)' == 'net11.0' " />
   </ItemGroup>
   <ItemGroup Label="Marten document store for the compatibility tests">
-    <PackageVersion Include="Marten" Version="9.64.2" />
+    <PackageVersion Include="Marten" Version="9.64.3" />
   </ItemGroup>
   <ItemGroup Label="Refit REST client for the compatibility tests">
     <PackageVersion Include="Refit" Version="18.3.0" />
