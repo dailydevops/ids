@@ -1185,6 +1185,11 @@ public sealed class Order
 }
 ```
 
+Marten 10 depends on Npgsql 11, while the 10.x versions of `Npgsql.EntityFrameworkCore.PostgreSQL` are built for
+Npgsql 10. A project that uses both gets a `MissingMethodException` at run time, for example from `EnsureCreated`.
+Generated IDs play no part in it. Stay on Marten 9 until you use EF Core 11. The integration tests run Marten 9 on
+.NET 10 and Marten 10 on .NET 11.
+
 ### Refit
 
 Refit needs no integration and no registration. A query value and a form-url-encoded body are the places that need a
