@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Builders;
 
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Integration;
 
@@ -18,17 +19,16 @@ internal static class NewtonsoftJsonSourceBuilder
     /// <summary>The section of the converter in the file of the ID.</summary>
     /// <param name="declaration">The ID.</param>
     /// <param name="qualified">Writes the types of Newtonsoft.Json fully qualified instead of importing its namespace.</param>
-    internal static (GeneratedSource.Using[] Usings, string Text) Build(
+    internal static (GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write) Build(
         IdDeclaration declaration,
         bool qualified = false
     ) =>
-        (
-            qualified ? _qualifiedUsings : _usings,
-            BuildStruct(declaration, qualified ? "global::Newtonsoft.Json." : string.Empty)
+        (qualified ? _qualifiedUsings : _usings, source =>
+            Write(source, declaration, qualified ? "global::Newtonsoft.Json." : string.Empty)
         );
 
     // json: the namespace of the types of the library, empty where the file imports it.
-    private static string BuildStruct(IdDeclaration declaration, string json)
+    private static void Write(CSharpCodeBuilder source, IdDeclaration declaration, string json)
     {
         var name = declaration.Name;
         var label = name.TrimStart('@'); // message text only: no keyword escape
@@ -47,20 +47,23 @@ internal static class NewtonsoftJsonSourceBuilder
         var attribute = declaration.HasNewtonsoftJsonConverterAttribute
             ? string.Empty
             : $"[{json}JsonConverter(typeof({name}.NewtonsoftJsonConverter))]\n";
-        var header = $$"""
+        _ = source.AppendLines(
+            $$"""
             {{attribute}}{{accessibility}}readonly partial struct {{name}}
             {
-            """;
+            """
+        );
 
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
-        var converter = declaration.DeclaredMembers.AsImmutableArray().Contains("N:NewtonsoftJsonConverter")
-            ? string.Empty
-            : $$"""
+        if (!declaration.DeclaredMembers.AsImmutableArray().Contains("N:NewtonsoftJsonConverter"))
+        {
+            _ = source.AppendLines(
+                $$"""
                     /// <summary>
                     /// Reads and writes <see cref="{{name}}"/> as its raw value for Newtonsoft.Json. The API of the library is based on
                     /// <see cref="object"/>, so the ID is boxed on this path.
                     /// </summary>
-                    {{accessibility}}sealed class NewtonsoftJsonConverter : {{json}}JsonConverter
+                    {{GeneratedSource.Marks}}{{accessibility}}sealed class NewtonsoftJsonConverter : {{json}}JsonConverter
                     {
                         public override bool CanConvert(global::System.Type objectType) =>
                             objectType == typeof({{name}}) || objectType == typeof({{name}}?);
@@ -94,10 +97,10 @@ internal static class NewtonsoftJsonSourceBuilder
                             return {{create}}({{read}});
                         }{{validated}}
                     }
-                """;
+                """
+            );
+        }
 
-        var members = converter.Length == 0 ? $"{header}\n}}" : $"{header}\n{converter}\n}}";
-
-        return members;
+        _ = source.AppendLines("}");
     }
 }

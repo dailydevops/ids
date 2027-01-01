@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Builders;
 
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 
 /// <summary>Renders the nested System.Text.Json converter of an ID from its model.</summary>
@@ -24,10 +25,10 @@ internal static class SystemTextJsonSourceBuilder
     /// <summary>The section of the converter in the file of the ID.</summary>
     /// <param name="declaration">The ID.</param>
     /// <param name="qualified">Writes the types of System.Text.Json fully qualified instead of importing its namespaces.</param>
-    internal static (GeneratedSource.Using[] Usings, string Text) Build(
+    internal static (GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write) Build(
         IdDeclaration declaration,
         bool qualified = false
-    ) => (qualified ? _qualifiedUsings : _usings, BuildStruct(declaration, qualified));
+    ) => (qualified ? _qualifiedUsings : _usings, source => Write(source, declaration, qualified));
 
     // The built-in converters of the framework are reachable without reflection, which keeps the generated code free of
     // trim and AOT warnings. Ulid has none and falls back to the options lookup, which the framework annotates.
@@ -45,7 +46,7 @@ internal static class SystemTextJsonSourceBuilder
         ["global::System.Guid"] = "GuidConverter",
     };
 
-    private static string BuildStruct(IdDeclaration declaration, bool qualified)
+    private static void Write(CSharpCodeBuilder source, IdDeclaration declaration, bool qualified)
     {
         var name = GeneratedSource.GetReference(declaration);
         var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
@@ -127,17 +128,20 @@ internal static class SystemTextJsonSourceBuilder
                 + $"            {call};\n"
                 + "        }"
             : $" => {call};";
-        var header = $$"""
+        _ = source.AppendLines(
+            $$"""
             {{attribute}}{{GeneratedSource.GetTypeHeader(declaration)}}
             {
-            """;
+            """
+        );
 
         // A nested type of the same name declared by the user wins; the attribute above then refers to it.
-        var converter = declaration.DeclaredMembers.AsImmutableArray().Contains("N:SystemTextJsonConverter")
-            ? string.Empty
-            : $$"""
+        if (!declaration.DeclaredMembers.AsImmutableArray().Contains("N:SystemTextJsonConverter"))
+        {
+            _ = source.AppendLines(
+                $$"""
                     /// <summary>Reads and writes <see cref="{{name}}"/> as its raw value, exactly like the backing type.</summary>
-                    {{accessibility}}sealed class SystemTextJsonConverter : {{serialization}}JsonConverter<{{name}}>
+                    {{GeneratedSource.Marks}}{{accessibility}}sealed class SystemTextJsonConverter : {{serialization}}JsonConverter<{{name}}>
                     {
                         public override {{name}} Read(
                             ref {{json}}Utf8JsonReader reader,
@@ -168,10 +172,10 @@ internal static class SystemTextJsonSourceBuilder
 
                         {{rawMember}}{{validated}}
                     }
-                """;
+                """
+            );
+        }
 
-        var members = converter.Length == 0 ? $"{header}\n}}" : $"{header}\n{converter}\n}}";
-
-        return members;
+        _ = source.AppendLines("}");
     }
 }

@@ -78,7 +78,7 @@ public partial class MessagePackNativeAotTests
                   </PropertyGroup>
                   <ItemGroup>
                     <PackageReference Include="MessagePack" Version="{NativeAotTests.Metadata("MessagePackVersion")}" />
-                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssembly")}" />
+                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssemblies")}" />
                   </ItemGroup>
                 </Project>
                 """,

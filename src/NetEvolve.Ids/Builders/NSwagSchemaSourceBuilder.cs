@@ -3,6 +3,7 @@ namespace NetEvolve.Ids.Builders;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Generator;
 using NetEvolve.Ids.Integration;
@@ -61,7 +62,7 @@ internal static class NSwagSchemaSourceBuilder
         string assemblyIdentifier
     )
     {
-        var source = new StringBuilder(_header);
+        var source = GeneratedSource.NewBuilder(_header);
         _ = source
             .Append(
                 """

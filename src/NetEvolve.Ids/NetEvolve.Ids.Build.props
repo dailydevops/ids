@@ -28,6 +28,25 @@
   <ItemGroup>
     <InternalsVisibleTo Include="NetEvolve.Ids.Tests.Unit" />
   </ItemGroup>
+  <ItemGroup Label="The System.Memory of the compiler">
+    <!-- The package raises System.Memory to 4.6.3, and the compilers of the .NET Framework before Roslyn 5.0 supply only
+         4.5.5: the generator would not load there. The .NET SDK has Source Link built in. -->
+    <GlobalPackageReference Remove="Microsoft.SourceLink.GitHub" />
+  </ItemGroup>
+  <ItemGroup Label="NetEvolve.CodeBuilder writes the generated code">
+    <!-- A compiler loads the dependency of a generator only if it is listed next to it: the copy in the output folder is
+         what NetEvolve.Ids.csproj packs, and the target below hands it to projects that reference this one. -->
+    <PackageReference Include="NetEvolve.CodeBuilder" PrivateAssets="all" GeneratePathProperty="true" />
+    <None Include="$(PkgNetEvolve_CodeBuilder)/lib/netstandard2.0/NetEvolve.CodeBuilder.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <PropertyGroup>
+    <GetTargetPathDependsOn>$(GetTargetPathDependsOn);_AddCodeBuilderToTargetPath</GetTargetPathDependsOn>
+  </PropertyGroup>
+  <Target Name="_AddCodeBuilderToTargetPath">
+    <ItemGroup>
+      <TargetPathWithTargetPlatformMoniker Include="$(PkgNetEvolve_CodeBuilder)/lib/netstandard2.0/NetEvolve.CodeBuilder.dll" IncludeRuntimeDependency="false" />
+    </ItemGroup>
+  </Target>
   <ItemGroup Label="Roslyn">
     <!-- RoslynApiVersion is the minimum compiler that loads this variant. It is a plain MSBuild property on
          purpose: automated dependency updates must not raise it. -->

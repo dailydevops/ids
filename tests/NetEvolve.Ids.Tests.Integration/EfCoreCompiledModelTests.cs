@@ -163,7 +163,7 @@ public partial class EfCoreCompiledModelTests
                     <IsTrimmable>true</IsTrimmable>
                   </PropertyGroup>
                   <ItemGroup>
-                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssembly")}" />
+                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssemblies")}" />
                   </ItemGroup>
                 </Project>
                 """,
@@ -184,7 +184,7 @@ public partial class EfCoreCompiledModelTests
                     <EnableAotAnalyzer>true</EnableAotAnalyzer>
                   </PropertyGroup>
                   <ItemGroup>
-                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssembly")}" />
+                    <Analyzer Include="{NativeAotTests.Metadata("GeneratorVariantAssemblies")}" />
                     <ProjectReference Include="../domain/Domain.csproj" />
                     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="{efVersion}" />
                     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="{efVersion}" PrivateAssets="all" />

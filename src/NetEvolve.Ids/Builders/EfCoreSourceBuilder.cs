@@ -1,5 +1,6 @@
 namespace NetEvolve.Ids.Builders;
 
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 
 /// <summary>Renders the nested Entity Framework Core <c>ValueConverter</c> of an ID from its model.</summary>
@@ -10,10 +11,11 @@ internal static class EfCoreSourceBuilder
         "Microsoft.EntityFrameworkCore.Storage.ValueConversion=ValueConverter",
     ];
 
-    internal static (GeneratedSource.Using[] Usings, string Text) Build(IdDeclaration declaration) =>
-        (_usings, BuildStruct(declaration));
+    internal static (GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write) Build(
+        IdDeclaration declaration
+    ) => (_usings, source => Write(source, declaration));
 
-    private static string BuildStruct(IdDeclaration declaration)
+    private static void Write(CSharpCodeBuilder source, IdDeclaration declaration)
     {
         var name = GeneratedSource.GetReference(declaration);
         var type = declaration.BackingType;
@@ -25,40 +27,51 @@ internal static class EfCoreSourceBuilder
             ? $"\n\n        {UncheckedConstruction.Accessor(declaration, name, "        ")}private static {name} FromProvider({type} value) => {UncheckedConstruction.Create(declaration, name, "value")};"
             : string.Empty;
 
-        var members = declaration.BackingIsUlid
-            ? BuildUlid(declaration, name, accessibility, header)
-            : $$"""
-                {{header}}
+        if (declaration.BackingIsUlid)
+        {
+            WriteUlid(source, declaration, name, accessibility, header);
+            return;
+        }
+
+        _ = source.AppendLines(
+            $$"""
+            {{header}}
+            {
+                /// <summary>Maps <see cref="{{name}}"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
+                {{GeneratedSource.Marks}}{{accessibility}}sealed class EfCoreValueConverter
+                    : ValueConverter<{{name}}, {{type}}>
                 {
-                    /// <summary>Maps <see cref="{{name}}"/> to its raw value with plain casts, so queries translate like the raw value.</summary>
-                    {{accessibility}}sealed class EfCoreValueConverter
-                        : ValueConverter<{{name}}, {{type}}>
-                    {
-                        public EfCoreValueConverter()
-                            : base(id => ({{type}})id, value => {{read}}) { }
+                    public EfCoreValueConverter()
+                        : base(id => ({{type}})id, value => {{read}}) { }
 
-                        // EF Core caches type mappings and comparers by converter equality, so one instance per type shares them across properties.
-                        public override bool Equals(object? obj) => obj is EfCoreValueConverter;
+                    // EF Core caches type mappings and comparers by converter equality, so one instance per type shares them across properties.
+                    public override bool Equals(object? obj) => obj is EfCoreValueConverter;
 
-                        public override int GetHashCode() => typeof(EfCoreValueConverter).GetHashCode();{{fromProvider}}
-                    }
+                    public override int GetHashCode() => typeof(EfCoreValueConverter).GetHashCode();{{fromProvider}}
                 }
-                """;
-
-        return members;
+            }
+            """
+        );
     }
 
     // Ulid has no provider mapping. Its bytes are big-endian and start with the timestamp, so binary ordering is chronological.
     // The span overload of Ulid.New cannot appear in an expression tree, hence the static helper.
-    private static string BuildUlid(IdDeclaration declaration, string name, string accessibility, string header)
+    private static void WriteUlid(
+        CSharpCodeBuilder source,
+        IdDeclaration declaration,
+        string name,
+        string accessibility,
+        string header
+    )
     {
         var accessor = UncheckedConstruction.Accessor(declaration, name, "        ");
         var create = UncheckedConstruction.Create(declaration, name, "global::ByteAether.Ulid.Ulid.New(value)");
-        return $$"""
+        _ = source.AppendLines(
+            $$"""
             {{header}}
             {
                 /// <summary>Maps <see cref="{{name}}"/> to the 16 bytes of its ULID, which sort chronologically in the database.</summary>
-                {{accessibility}}sealed class EfCoreValueConverter
+                {{GeneratedSource.Marks}}{{accessibility}}sealed class EfCoreValueConverter
                     : ValueConverter<{{name}}, byte[]>
                 {
                     public EfCoreValueConverter()
@@ -72,6 +85,7 @@ internal static class EfCoreSourceBuilder
                     {{accessor}}private static {{name}} FromBytes(byte[] value) => {{create}};
                 }
             }
-            """;
+            """
+        );
     }
 }

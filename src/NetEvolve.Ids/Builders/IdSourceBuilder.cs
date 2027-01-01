@@ -1,6 +1,7 @@
 namespace NetEvolve.Ids.Builders;
 
 using System.Text;
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Integration;
 
@@ -37,91 +38,72 @@ internal static class IdSourceBuilder
     internal static string Build(
         IdDeclaration declaration,
         GuidKind guidKind = GuidKind.Auto,
-        List<(GeneratedSource.Using[] Usings, string Text)>? sections = null
-    )
-    {
-        sections ??= [];
-        var members = BuildMembers(declaration, guidKind, out var header);
-        var length = header.Length + GeneratedSource.Length(sections) + 128;
-        foreach (var text in members)
-        {
-            length += text.Length + 1;
-        }
-
-        bool Mentions(string token)
-        {
-            if (header.IndexOf(token, StringComparison.Ordinal) >= 0 || GeneratedSource.Mentions(sections, token))
-            {
-                return true;
-            }
-
-            foreach (var member in members)
-            {
-                if (member.IndexOf(token, StringComparison.Ordinal) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        return GeneratedSource.Wrap(
+        List<(GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write)>? sections = null
+    ) =>
+        GeneratedSource.Wrap(
             declaration,
-            GeneratedSource.Usings(_usings, sections),
-            length,
-            (source, prefix) =>
-            {
-                var generatedCode = !declaration.HasGeneratedCodeAttribute;
-                var coverage = !declaration.HasExcludeFromCodeCoverageAttribute;
-                // The attributes go once on this declaration, the first of the ID in the file, as neither allows multiple uses.
-                // The other partial declarations and every member are covered by them; so are the members of the user, but
-                // an attribute that the user wrote on the ID is not repeated (CS0579).
-                if (generatedCode)
-                {
-                    _ = source.Append(prefix).Append(GeneratedSource.GeneratedCode).Append('\n');
-                }
-
-                if (coverage)
-                {
-                    _ = source.Append(prefix).Append(GeneratedSource.ExcludeFromCodeCoverage).Append('\n');
-                }
-
-                var marked = GeneratedSource.AppendIndented(source, prefix, header, GeneratedSource.Marking.Types);
-                var memberPrefix = $"{prefix}    ";
-                for (var i = 0; i < members.Count; i++)
-                {
-                    if (i > 0)
-                    {
-                        _ = source.Append('\n');
-                    }
-
-                    _ = GeneratedSource.AppendIndented(source, memberPrefix, members[i]);
-                }
-
-                _ = source.Append(prefix).Append("}\n");
-                if (sections.Count > 0)
-                {
-                    _ = source.Append('\n');
-                    marked |= GeneratedSource.AppendSections(source, prefix, sections);
-                }
-
-                return (generatedCode || marked, coverage || marked);
-            },
-            Mentions
+            [(_usings, source => Write(source, declaration, guidKind)), .. sections ?? []]
         );
+
+    private static void Write(CSharpCodeBuilder source, IdDeclaration declaration, GuidKind guidKind)
+    {
+        // The attributes go once on this declaration, the first of the ID in the file, as neither allows multiple uses.
+        // The other partial declarations and every member are covered by them; so are the members of the user, but
+        // an attribute that the user wrote on the ID is not repeated (CS0579).
+        if (!declaration.HasGeneratedCodeAttribute)
+        {
+            _ = source.AppendLine(GeneratedSource.GeneratedCode);
+        }
+
+        if (!declaration.HasExcludeFromCodeCoverageAttribute)
+        {
+            _ = source.AppendLine(GeneratedSource.ExcludeFromCodeCoverage);
+        }
+
+        WriteMembers(source, declaration, guidKind);
+        _ = source.Append('}');
     }
 
-    private static List<string> BuildMembers(IdDeclaration declaration, GuidKind guidKind, out string header)
+    private static void WriteMembers(CSharpCodeBuilder source, IdDeclaration declaration, GuidKind guidKind)
     {
         var name = declaration.Name;
         var type = declaration.BackingType;
-        var comparer = $"EqualityComparer<{type}>.Default";
+
+        // An attribute of the user wins; a second one would be CS0579. DebuggerDisplay reads a field, which needs no function
+        // evaluation, so the value shows in a dump as well. The other two make the debugger step over the ID; on the type
+        // they cost one attribute each instead of one per member, and cover the members of the user as well.
+        const string Display = "[DebuggerDisplay(\"{_value}\")]\n";
+        const string StepThrough = "[DebuggerStepThrough]\n";
+        const string NonUserCode = "[DebuggerNonUserCode]\n";
+        var debugger = declaration
+            is {
+                HasDebuggerDisplayAttribute: false,
+                HasDebuggerStepThroughAttribute: false,
+                HasDebuggerNonUserCodeAttribute: false
+            }
+            ? Display + StepThrough + NonUserCode
+            : (declaration.HasDebuggerDisplayAttribute ? string.Empty : Display)
+                + (declaration.HasDebuggerStepThroughAttribute ? string.Empty : StepThrough)
+                + (declaration.HasDebuggerNonUserCodeAttribute ? string.Empty : NonUserCode);
+        _ = source.AppendLines(
+            $$"""
+            {{debugger}}{{GeneratedSource.GetAccessibility(
+                declaration.Accessibility
+            )}}readonly partial struct {{name}} : IEquatable<{{name}}>,
+                IComparable<{{name}}>, IComparable,
+                IParsable<{{name}}>, ISpanParsable<{{name}}>,
+                IUtf8SpanParsable<{{name}}>, IFormattable,
+                ISpanFormattable, IUtf8SpanFormattable
+            """
+        );
+        _ = source.Append('{');
 
         // Integer backing types compare and hash directly; everything else goes through the default comparer.
         var isInteger = IntegerTypes.Contains(type);
-        var isEmpty = isInteger ? "_value == default" : $"{comparer}.Equals(_value, default)";
-        var equals = isInteger ? "_value == other._value" : $"{comparer}.Equals(_value, other._value)";
+        var isEmpty = isInteger ? "_value == default" : $"EqualityComparer<{type}>.Default.Equals(_value, default)";
+        var equals = isInteger
+            ? "_value == other._value"
+            : $"EqualityComparer<{type}>.Default.Equals(_value, other._value)";
         // A non-nullable struct hashes directly; the comparer indirection only makes the JIT spill the value.
         var hashCode = "_value.GetHashCode()";
 
@@ -142,18 +124,34 @@ internal static class IdSourceBuilder
         }
 
         var declared = new HashSet<string>(declaration.DeclaredMembers.AsImmutableArray());
-        var members = new List<string>();
+        var first = true;
 
-        // Only members the user did not declare are generated; the user's version is the one that runs.
-        bool Add(string key, string text)
+        // Only members the user did not declare are generated; the user's version is the one that runs. True if the
+        // caller is to write the member.
+        bool Open(string key)
         {
             if (declared.Contains(key))
             {
                 return false;
             }
 
-            members.Add(text);
+            if (!first)
+            {
+                _ = source.AppendLine();
+            }
 
+            first = false;
+            return true;
+        }
+
+        bool Add(string key, string text)
+        {
+            if (!Open(key))
+            {
+                return false;
+            }
+
+            _ = source.AppendLines(text);
             return true;
         }
 
@@ -174,17 +172,23 @@ internal static class IdSourceBuilder
         // A constructor of the user replaces the generated one, so no hook runs anywhere (NEID0014).
         var validates = declaration.HasValidate && !declared.Contains(Key(".ctor", type));
         // Every value that is parsed goes through this; with Validate it has to fail with a FormatException.
-        var parsed = validates ? "__FromParsed" : $"new {name}";
+        var parsed = validates ? "__FromParsed" : "new ";
+        var parsedName = validates ? string.Empty : name;
         // What TryParse does with the parsed value, in pieces that need no string of their own for an ID without Validate.
         var accept = validates
             ? (Before: "return TryCreate(", Name: string.Empty, After: "value, out result, out _);")
             : (Before: "result = new ", Name: name, After: "(value);\n        return true;");
 
-        _ = Add("N:_value", $"private readonly {type} _value;");
-        _ = Add(
-            Key(".ctor", type),
-            validates
-                    ? $$"""
+        if (Open("N:_value"))
+        {
+            _ = source.AppendLines($"private readonly {type} _value;");
+        }
+        if (Open(Key(".ctor", type)))
+        {
+            if (validates)
+            {
+                _ = source.AppendLines(
+                    $$"""
                     public {{name}}({{type}} value)
                     {
                         {{(
@@ -196,165 +200,266 @@ internal static class IdSourceBuilder
                         }
                     }
                     """
-                : isString
-                    ? $$"""
+                );
+            }
+            else if (isString)
+            {
+                _ = source.AppendLines(
+                    $$"""
                     public {{name}}(string value)
                     {
                         ArgumentNullException.ThrowIfNull(value);
                         _value = {{stored}};
                     }
                     """
-                : $"public {name}({type} value) => _value = {stored};"
-        );
+                );
+            }
+            else
+            {
+                _ = source.AppendLines($"public {name}({type} value) => _value = {stored};");
+            }
+        }
         if (declaration.HasHook)
         {
             AddHookMembers(declaration, validates, Add);
         }
 
-        _ = Add(
-            "N:Value",
-            isString
-                ? "/// <summary>The raw value; <see langword=\"null\"/> only for <c>default</c> (see <c>Empty</c>).</summary>\npublic string Value => _value;"
-                : $"public {type} Value => _value;"
-        );
-        _ = Add("N:Empty", $"public static {name} Empty => default;");
-        _ = Add("N:IsEmpty", $"public bool IsEmpty => {isEmpty};");
-        AddInstances(declaration, members);
+        if (Open("N:Value"))
+        {
+            if (isString)
+            {
+                _ = source.AppendLines(
+                    "/// <summary>The raw value; <see langword=\"null\"/> only for <c>default</c> (see <c>Empty</c>).</summary>\npublic string Value => _value;"
+                );
+            }
+            else
+            {
+                _ = source.AppendLines($"public {type} Value => _value;");
+            }
+        }
+        if (Open("N:Empty"))
+        {
+            _ = source.AppendLines($"public static {name} Empty => default;");
+        }
+        if (Open("N:IsEmpty"))
+        {
+            _ = source.AppendLines($"public bool IsEmpty => {isEmpty};");
+        }
+        AddInstances(declaration, Add);
         if (type == "global::System.Guid")
         {
             // Guid.CreateVersion7 exists from .NET 9; .NET 8 falls back to a random Guid.
             // [assembly: IdGuidGeneration(IdGuidKind.Version4)] keeps the .NET 8 behavior on every target framework.
-            _ = Add(
-                "M:New()",
-                guidKind == GuidKind.Version4
-                    ? $"public static {name} New() => new {name}(global::System.Guid.NewGuid());"
-                    : $"#if NET9_0_OR_GREATER\npublic static {name} New() => new {name}(global::System.Guid.CreateVersion7());\n#else\npublic static {name} New() => new {name}(global::System.Guid.NewGuid());\n#endif"
-            );
+            if (Open("M:New()"))
+            {
+                if (guidKind == GuidKind.Version4)
+                {
+                    _ = source.AppendLines($"public static {name} New() => new {name}(global::System.Guid.NewGuid());");
+                }
+                else
+                {
+                    _ = source.AppendLines(
+                        $"#if NET9_0_OR_GREATER\npublic static {name} New() => new {name}(global::System.Guid.CreateVersion7());\n#else\npublic static {name} New() => new {name}(global::System.Guid.NewGuid());\n#endif"
+                    );
+                }
+            }
         }
         if (declaration.BackingIsUlid)
         {
-            _ = Add("M:New()", $"public static {name} New() => new {name}(global::ByteAether.Ulid.Ulid.New());");
+            if (Open("M:New()"))
+            {
+                _ = source.AppendLines(
+                    $"public static {name} New() => new {name}(global::ByteAether.Ulid.Ulid.New());"
+                );
+            }
         }
 
-        _ = Add("M:Equals(@self)", $"public bool Equals({name} other) => {equals};");
-        _ = Add("M:CompareTo(@self)", $"public int CompareTo({name} other) => {compareTo};");
-        _ = Add(
-            "M:global::System.IComparable.CompareTo(object)",
-            $$"""
-            int IComparable.CompareTo(object? obj) =>
-                obj is null ? 1
-                : obj is {{name}} other ? CompareTo(other)
-                : throw new ArgumentException("Object must be of type {{name.TrimStart('@')}}.", nameof(obj));
-            """
-        );
-        _ = Add(
-            "M:Equals(object)",
-            $"public override bool Equals(object? obj) => obj is {name} other && Equals(other);"
-        );
-        _ = Add("M:GetHashCode()", $"public override int GetHashCode() => {hashCode};");
-        _ = Add("M:ToString()", $"public override string ToString() => {toText};");
-        _ = Add(
-            $"M:ToString(string,{Provider})",
-            isString
-                ? "public string ToString(string? format, IFormatProvider? provider) => ToString();"
-                : $"""
-                public string ToString(string? format, IFormatProvider? provider) =>
-                    _value.ToString(format, provider);
+        if (Open("M:Equals(@self)"))
+        {
+            _ = source.AppendLines($"public bool Equals({name} other) => {equals};");
+        }
+        if (Open("M:CompareTo(@self)"))
+        {
+            _ = source.AppendLines($"public int CompareTo({name} other) => {compareTo};");
+        }
+        if (Open("M:global::System.IComparable.CompareTo(object)"))
+        {
+            _ = source.AppendLines(
+                $$"""
+                int IComparable.CompareTo(object? obj) =>
+                    obj is null ? 1
+                    : obj is {{name}} other ? CompareTo(other)
+                    : throw new ArgumentException("Object must be of type {{name.TrimStart('@')}}.", nameof(obj));
                 """
-        );
+            );
+        }
+        if (Open("M:Equals(object)"))
+        {
+            _ = source.AppendLines(
+                $"public override bool Equals(object? obj) => obj is {name} other && Equals(other);"
+            );
+        }
+        if (Open("M:GetHashCode()"))
+        {
+            _ = source.AppendLines($"public override int GetHashCode() => {hashCode};");
+        }
+        if (Open("M:ToString()"))
+        {
+            _ = source.AppendLines($"public override string ToString() => {toText};");
+        }
+        if (Open($"M:ToString(string,{Provider})"))
+        {
+            if (isString)
+            {
+                _ = source.AppendLines(
+                    "public string ToString(string? format, IFormatProvider? provider) => ToString();"
+                );
+            }
+            else
+            {
+                _ = source.AppendLines(
+                    $"""
+                    public string ToString(string? format, IFormatProvider? provider) =>
+                        _value.ToString(format, provider);
+                    """
+                );
+            }
+        }
         // A string has no span TryFormat of its own: the value is copied (UTF-16) or encoded (UTF-8) directly.
-        _ = Add(
-            $"M:TryFormat({Chars},out int,{CharsIn},{Provider})",
-            isString
-                ? """
-                public bool TryFormat(
-                    Span<char> destination,
-                    out int charsWritten,
-                    ReadOnlySpan<char> format,
-                    IFormatProvider? provider
-                )
-                {
-                    var text = _value ?? string.Empty;
-                    if (MemoryExtensions.AsSpan(text).TryCopyTo(destination))
+        if (Open($"M:TryFormat({Chars},out int,{CharsIn},{Provider})"))
+        {
+            if (isString)
+            {
+                _ = source.AppendLines(
+                    """
+                    public bool TryFormat(
+                        Span<char> destination,
+                        out int charsWritten,
+                        ReadOnlySpan<char> format,
+                        IFormatProvider? provider
+                    )
                     {
-                        charsWritten = text.Length;
-                        return true;
-                    }
+                        var text = _value ?? string.Empty;
+                        if (MemoryExtensions.AsSpan(text).TryCopyTo(destination))
+                        {
+                            charsWritten = text.Length;
+                            return true;
+                        }
 
-                    charsWritten = 0;
-                    return false;
-                }
-                """
-                : $$"""
-                public bool TryFormat(
-                    Span<char> destination,
-                    out int charsWritten,
-                    ReadOnlySpan<char> format,
-                    IFormatProvider? provider
-                ) => _value.TryFormat(destination, out charsWritten, {{formatArguments}});
-                """
-        );
-        _ = Add(
-            $"M:TryFormat({Bytes},out int,{CharsIn},{Provider})",
-            isString
-                ? """
-                public bool TryFormat(
-                    Span<byte> utf8Destination,
-                    out int bytesWritten,
-                    ReadOnlySpan<char> format,
-                    IFormatProvider? provider
-                )
-                {
-                    var status = Utf8.FromUtf16(
-                        _value ?? string.Empty,
-                        utf8Destination,
-                        out _,
-                        out bytesWritten
-                    );
-                    if (status == OperationStatus.Done)
+                        charsWritten = 0;
+                        return false;
+                    }
+                    """
+                );
+            }
+            else
+            {
+                _ = source.AppendLines(
+                    $$"""
+                    public bool TryFormat(
+                        Span<char> destination,
+                        out int charsWritten,
+                        ReadOnlySpan<char> format,
+                        IFormatProvider? provider
+                    ) => _value.TryFormat(destination, out charsWritten, {{formatArguments}});
+                    """
+                );
+            }
+        }
+        if (Open($"M:TryFormat({Bytes},out int,{CharsIn},{Provider})"))
+        {
+            if (isString)
+            {
+                _ = source.AppendLines(
+                    """
+                    public bool TryFormat(
+                        Span<byte> utf8Destination,
+                        out int bytesWritten,
+                        ReadOnlySpan<char> format,
+                        IFormatProvider? provider
+                    )
                     {
-                        return true;
-                    }
+                        var status = Utf8.FromUtf16(
+                            _value ?? string.Empty,
+                            utf8Destination,
+                            out _,
+                            out bytesWritten
+                        );
+                        if (status == OperationStatus.Done)
+                        {
+                            return true;
+                        }
 
-                    bytesWritten = 0;
-                    return false;
-                }
-                """
-                : $$"""
-                public bool TryFormat(
-                    Span<byte> utf8Destination,
-                    out int bytesWritten,
-                    ReadOnlySpan<char> format,
-                    IFormatProvider? provider
-                ) => _value.TryFormat(utf8Destination, out bytesWritten, {{formatArguments}});
-                """
-        );
-        _ = Add(
-            $"M:Parse(string,{Provider})",
-            isString
-                ? $"public static {name} Parse(string s, IFormatProvider? provider) => {parsed}(s);"
-                : $"public static {name} Parse(string s, IFormatProvider? provider) =>\n    {parsed}({parse}(s, provider));"
-        );
-        _ = Add(
-            $"M:Parse({CharsIn},{Provider})",
-            isString
-                ? $"public static {name} Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>\n    {parsed}(s.ToString());"
-                : $"public static {name} Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>\n    {parsed}({parse}(s, provider));"
-        );
-        _ = Add(
-            $"M:Parse({BytesIn},{Provider})",
-            isString
-                    ? $$"""
+                        bytesWritten = 0;
+                        return false;
+                    }
+                    """
+                );
+            }
+            else
+            {
+                _ = source.AppendLines(
+                    $$"""
+                    public bool TryFormat(
+                        Span<byte> utf8Destination,
+                        out int bytesWritten,
+                        ReadOnlySpan<char> format,
+                        IFormatProvider? provider
+                    ) => _value.TryFormat(utf8Destination, out bytesWritten, {{formatArguments}});
+                    """
+                );
+            }
+        }
+        if (Open($"M:Parse(string,{Provider})"))
+        {
+            if (isString)
+            {
+                _ = source.AppendLines(
+                    $"public static {name} Parse(string s, IFormatProvider? provider) => {parsed}{parsedName}(s);"
+                );
+            }
+            else
+            {
+                _ = source.AppendLines(
+                    $"public static {name} Parse(string s, IFormatProvider? provider) =>\n    {parsed}{parsedName}({parse}(s, provider));"
+                );
+            }
+        }
+        if (Open($"M:Parse({CharsIn},{Provider})"))
+        {
+            if (isString)
+            {
+                _ = source.AppendLines(
+                    $"public static {name} Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>\n    {parsed}{parsedName}(s.ToString());"
+                );
+            }
+            else
+            {
+                _ = source.AppendLines(
+                    $"public static {name} Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>\n    {parsed}{parsedName}({parse}(s, provider));"
+                );
+            }
+        }
+        if (Open($"M:Parse({BytesIn},{Provider})"))
+        {
+            if (isString)
+            {
+                _ = source.AppendLines(
+                    $$"""
                     public static {{name}} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
                         Utf8.IsValid(utf8Text)
-                            ? {{parsed}}(Encoding.UTF8.GetString(utf8Text))
+                            ? {{parsed}}{{parsedName}}(Encoding.UTF8.GetString(utf8Text))
                             : throw new FormatException("The value is not valid UTF-8.");
                     """
-                : type == "global::System.Guid"
-                    ? $$"""
+                );
+            }
+            else if (type == "global::System.Guid")
+            {
+                _ = source.AppendLines(
+                    $$"""
                     #if NET10_0_OR_GREATER
                     public static {{name}} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>
-                        {{parsed}}(global::System.Guid.Parse(utf8Text, provider));
+                        {{parsed}}{{parsedName}}(global::System.Guid.Parse(utf8Text, provider));
                     #else
                     public static {{name}} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider)
                     {
@@ -365,51 +470,82 @@ internal static class IdSourceBuilder
                             && Utf8.ToUtf16(utf8Text, chars, out _, out var written, false, true) == OperationStatus.Done
                         )
                         {
-                            return {{parsed}}(global::System.Guid.Parse(chars.Slice(0, written), provider));
+                            return {{parsed}}{{parsedName}}(global::System.Guid.Parse(chars.Slice(0, written), provider));
                         }
 
                         throw new FormatException("The value is not a valid UTF-8 encoded Guid.");
                     }
                     #endif
                     """
-                : $"public static {name} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>\n    {parsed}({parse}(utf8Text, provider));"
-        );
-        _ = Add(
-            $"M:TryParse(string,{Provider},out @self)",
-            isString && validates
-                    ? $"public static bool TryParse(\n    [NotNullWhen(true)] string? s,\n    IFormatProvider? provider,\n    out {name} result\n) => TryCreate(s, out result, out _);"
-                : isString
-                    ? """
+                );
+            }
+            else
+            {
+                _ = source.AppendLines(
+                    $"public static {name} Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider) =>\n    {parsed}{parsedName}({parse}(utf8Text, provider));"
+                );
+            }
+        }
+        if (Open($"M:TryParse(string,{Provider},out @self)"))
+        {
+            if (isString && validates)
+            {
+                _ = source.AppendLines(
+                    $"public static bool TryParse(\n    [NotNullWhen(true)] string? s,\n    IFormatProvider? provider,\n    out {name} result\n) => TryCreate(s, out result, out _);"
+                );
+            }
+            else if (isString)
+            {
+                _ = source.AppendLines(
+                    $$"""
                     public static bool TryParse(
                         [NotNullWhen(true)] string? s,
                         IFormatProvider? provider,
-                        out %s result
+                        out {{name}} result
                     )
                     {
-                        result = s is null ? default : new %s(s);
+                        result = s is null ? default : new {{name}}(s);
                         return s is not null;
                     }
-                    """.Replace("%s", name)
-                : TryParse(name, tryParse, "[NotNullWhen(true)] string? s", "s", accept)
-        );
-        _ = Add(
-            $"M:TryParse({CharsIn},{Provider},out @self)",
-            isString && validates
-                    ? $"public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out {name} result) =>\n    TryCreate(s.ToString(), out result, out _);"
-                : isString
-                    ? $$"""
+                    """
+                );
+            }
+            else
+            {
+                WriteTryParse(source, name, tryParse, "[NotNullWhen(true)] string? s", "s", accept);
+            }
+        }
+        if (Open($"M:TryParse({CharsIn},{Provider},out @self)"))
+        {
+            if (isString && validates)
+            {
+                _ = source.AppendLines(
+                    $"public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out {name} result) =>\n    TryCreate(s.ToString(), out result, out _);"
+                );
+            }
+            else if (isString)
+            {
+                _ = source.AppendLines(
+                    $$"""
                     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out {{name}} result)
                     {
                         result = new {{name}}(s.ToString());
                         return true;
                     }
                     """
-                : TryParse(name, tryParse, "ReadOnlySpan<char> s", "s", accept)
-        );
-        _ = Add(
-            $"M:TryParse({BytesIn},{Provider},out @self)",
-            isString
-                    ? $$"""
+                );
+            }
+            else
+            {
+                WriteTryParse(source, name, tryParse, "ReadOnlySpan<char> s", "s", accept);
+            }
+        }
+        if (Open($"M:TryParse({BytesIn},{Provider},out @self)"))
+        {
+            if (isString)
+            {
+                _ = source.AppendLines(
+                    $$"""
                     public static bool TryParse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider, out {{name}} result)
                     {
                         if (Utf8.IsValid(utf8Text))
@@ -425,8 +561,12 @@ internal static class IdSourceBuilder
                         return false;
                     }
                     """
-                : type == "global::System.Guid"
-                    ? $$"""
+                );
+            }
+            else if (type == "global::System.Guid")
+            {
+                _ = source.AppendLines(
+                    $$"""
                     #if NET10_0_OR_GREATER
                     {{TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text", accept)}}
                     #else
@@ -447,80 +587,63 @@ internal static class IdSourceBuilder
                     }
                     #endif
                     """
-                : TryParse(name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text", accept)
-        );
+                );
+            }
+            else
+            {
+                WriteTryParse(source, name, tryParse, "ReadOnlySpan<byte> utf8Text", "utf8Text", accept);
+            }
+        }
 
         // Integers compare directly (branchless-capable) unless the user supplied CompareTo, which the operators must honor.
         var direct = isInteger && !declared.Contains("M:CompareTo(@self)");
         var (lhs, rhs) = direct ? ("left._value", "right._value") : ("left.CompareTo(right)", "0");
-        _ = Add(
-            "M:op_Equality(@self,@self)",
-            $"public static bool operator ==({name} left, {name} right) => left.Equals(right);"
-        );
-        _ = Add(
-            "M:op_Inequality(@self,@self)",
-            $"public static bool operator !=({name} left, {name} right) => !left.Equals(right);"
-        );
-        _ = Add(
-            "M:op_LessThan(@self,@self)",
-            $"public static bool operator <({name} left, {name} right) => {lhs} < {rhs};"
-        );
-        _ = Add(
-            "M:op_LessThanOrEqual(@self,@self)",
-            $"public static bool operator <=({name} left, {name} right) => {lhs} <= {rhs};"
-        );
-        _ = Add(
-            "M:op_GreaterThan(@self,@self)",
-            $"public static bool operator >({name} left, {name} right) => {lhs} > {rhs};"
-        );
-        _ = Add(
-            "M:op_GreaterThanOrEqual(@self,@self)",
-            $"public static bool operator >=({name} left, {name} right) => {lhs} >= {rhs};"
-        );
-        _ = Add(
-            $"{Key("op_Explicit", type)}:@self",
-            $"public static explicit operator {name}({type} value) => new {name}(value);"
-        );
-        _ = Add($"M:op_Explicit(@self):{type}", $"public static explicit operator {type}({name} id) => id._value;");
-
-        var formattable = $"IUtf8SpanParsable<{name}>, IFormattable,\n    ISpanFormattable, IUtf8SpanFormattable";
-        // An attribute of the user wins; a second one would be CS0579. DebuggerDisplay reads a field, which needs no function
-        // evaluation, so the value shows in a dump as well. The other two make the debugger step over the ID; on the type
-        // they cost one attribute each instead of one per member, and cover the members of the user as well.
-        const string Display = "[DebuggerDisplay(\"{_value}\")]\n";
-        const string StepThrough = "[DebuggerStepThrough]\n";
-        const string NonUserCode = "[DebuggerNonUserCode]\n";
-        var debugger = declaration
-            is {
-                HasDebuggerDisplayAttribute: false,
-                HasDebuggerStepThroughAttribute: false,
-                HasDebuggerNonUserCodeAttribute: false
-            }
-            ? Display + StepThrough + NonUserCode
-            : (declaration.HasDebuggerDisplayAttribute ? string.Empty : Display)
-                + (declaration.HasDebuggerStepThroughAttribute ? string.Empty : StepThrough)
-                + (declaration.HasDebuggerNonUserCodeAttribute ? string.Empty : NonUserCode);
-        header = $$"""
-            {{debugger}}{{GeneratedSource.GetAccessibility(
-                declaration.Accessibility
-            )}}readonly partial struct {{name}} : IEquatable<{{name}}>,
-                IComparable<{{name}}>, IComparable,
-                IParsable<{{name}}>, ISpanParsable<{{name}}>,
-                {{formattable}}
-            {
-            """;
-        return members;
+        if (Open("M:op_Equality(@self,@self)"))
+        {
+            _ = source.AppendLines($"public static bool operator ==({name} left, {name} right) => left.Equals(right);");
+        }
+        if (Open("M:op_Inequality(@self,@self)"))
+        {
+            _ = source.AppendLines(
+                $"public static bool operator !=({name} left, {name} right) => !left.Equals(right);"
+            );
+        }
+        if (Open("M:op_LessThan(@self,@self)"))
+        {
+            _ = source.AppendLines($"public static bool operator <({name} left, {name} right) => {lhs} < {rhs};");
+        }
+        if (Open("M:op_LessThanOrEqual(@self,@self)"))
+        {
+            _ = source.AppendLines($"public static bool operator <=({name} left, {name} right) => {lhs} <= {rhs};");
+        }
+        if (Open("M:op_GreaterThan(@self,@self)"))
+        {
+            _ = source.AppendLines($"public static bool operator >({name} left, {name} right) => {lhs} > {rhs};");
+        }
+        if (Open("M:op_GreaterThanOrEqual(@self,@self)"))
+        {
+            _ = source.AppendLines($"public static bool operator >=({name} left, {name} right) => {lhs} >= {rhs};");
+        }
+        if (Open($"{Key("op_Explicit", type)}:@self"))
+        {
+            _ = source.AppendLines($"public static explicit operator {name}({type} value) => new {name}(value);");
+        }
+        if (Open($"M:op_Explicit(@self):{type}"))
+        {
+            _ = source.AppendLines($"public static explicit operator {type}({name} id) => id._value;");
+        }
     }
 
     // A property per valid [IdInstance]; it skips the hooks, so it uses the unchecked constructor where there is one.
-    private static void AddInstances(IdDeclaration declaration, List<string> members)
+    private static void AddInstances(IdDeclaration declaration, Func<string, string, bool> add)
     {
         var name = declaration.Name;
         foreach (var instance in declaration.Instances.AsImmutableArray())
         {
             if (instance.IsValid)
             {
-                members.Add(
+                _ = add(
+                    string.Empty,
                     $"{Summary(instance.Description)}public static {name} {IdDeclarationFactory.Escape(instance.Name)} => {UncheckedConstruction.Create(declaration, name, instance.Value!)};"
                 );
             }
@@ -710,4 +833,31 @@ internal static class IdSourceBuilder
             return false;
         }
         """;
+
+    private static void WriteTryParse(
+        CSharpCodeBuilder source,
+        string name,
+        string callee,
+        string input,
+        string argument,
+        (string Before, string Name, string After) accept
+    ) =>
+        source.AppendLines(
+            $$"""
+            public static bool TryParse(
+                {{input}},
+                IFormatProvider? provider,
+                out {{name}} result
+            )
+            {
+                if ({{callee}}({{argument}}, provider, out var value))
+                {
+                    {{accept.Before}}{{accept.Name}}{{accept.After}}
+                }
+
+                result = default;
+                return false;
+            }
+            """
+        );
 }

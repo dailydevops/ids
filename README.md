@@ -161,6 +161,8 @@ templates/             # Documentation and file templates
   equatable models, so an edit outside an ID does not regenerate code
 - **Roslyn-version builds**: the package contains one build per supported compiler under `analyzers/dotnet/roslynX.Y/cs`,
   and the SDK loads the highest one its compiler supports
+- **Code writer**: the builders write straight into a pooled buffer of
+  [NetEvolve.CodeBuilder](https://github.com/dailydevops/codebuilder), which ships next to each build of the generator
 - **Integration detection**: the generator emits an integration only when the project references its library, or when
   it is requested with an `IdSupport*` attribute
 - **IDs of referenced projects**: `[assembly: IdSupport*<T>]` builds the same model from the referenced type and feeds the

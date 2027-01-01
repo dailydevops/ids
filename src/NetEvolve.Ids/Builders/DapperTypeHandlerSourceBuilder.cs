@@ -3,6 +3,7 @@ namespace NetEvolve.Ids.Builders;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using NetEvolve.CodeBuilder;
 using NetEvolve.Ids.Declarations;
 using NetEvolve.Ids.Generator;
 using NetEvolve.Ids.Integration;
@@ -46,10 +47,11 @@ internal static class DapperTypeHandlerSourceBuilder
         "Dapper"
     );
 
-    internal static (GeneratedSource.Using[] Usings, string Text) Build(IdDeclaration declaration) =>
-        (_usings, BuildStruct(declaration));
+    internal static (GeneratedSource.Using[] Usings, Action<CSharpCodeBuilder> Write) Build(
+        IdDeclaration declaration
+    ) => (_usings, source => Write(source, declaration));
 
-    private static string BuildStruct(IdDeclaration declaration)
+    private static void Write(CSharpCodeBuilder source, IdDeclaration declaration)
     {
         var name = GeneratedSource.GetReference(declaration);
         var label = declaration.Name.TrimStart('@'); // message text only: no keyword escape
@@ -73,14 +75,15 @@ internal static class DapperTypeHandlerSourceBuilder
             _ => $"value switch\n            {{\n                {cases}{fail}\n            }}",
         };
 
-        return $$"""
+        _ = source.AppendLines(
+            $$"""
             {{GeneratedSource.GetTypeHeader(declaration)}}
             {
                 /// <summary>
                 /// Reads and writes <see cref="{{name}}"/> as its raw value for Dapper. Dapper passes the value as <see cref="object"/>,
                 /// so the raw value is boxed on this path.
                 /// </summary>
-                {{accessibility}}sealed class DapperTypeHandler : SqlMapper.TypeHandler<{{name}}>
+                {{GeneratedSource.Marks}}{{accessibility}}sealed class DapperTypeHandler : SqlMapper.TypeHandler<{{name}}>
                 {
                     public override void SetValue(IDbDataParameter parameter, {{name}} value)
                     {
@@ -96,7 +99,8 @@ internal static class DapperTypeHandlerSourceBuilder
                         {{body}};
                 }
             }
-            """;
+            """
+        );
     }
 
     private static (string DbType, string Assign, string Parse) Describe(
@@ -165,7 +169,7 @@ internal static class DapperTypeHandlerSourceBuilder
 
     internal static string BuildRegistration(ImmutableArray<string> typeNames, string assemblyIdentifier)
     {
-        var source = new StringBuilder(_registrationHeader);
+        var source = GeneratedSource.NewBuilder(_registrationHeader);
         _ = source
             .Append(
                 """
