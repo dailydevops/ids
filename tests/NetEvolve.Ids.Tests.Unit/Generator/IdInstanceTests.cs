@@ -27,6 +27,10 @@ public class IdInstanceTests
     [Arguments("long", "long.MinValue", "-9223372036854775808")]
     [Arguments("long", "9223372036854775807", "9223372036854775807")]
     [Arguments("long", "(byte)1", "1")]
+    [Arguments("long", "(sbyte)-1", "-1")]
+    [Arguments("long", "(short)-1", "-1")]
+    [Arguments("long", "(ushort)1", "1")]
+    [Arguments("long", "1u", "1")]
     [Arguments("ulong", "18446744073709551615", "18446744073709551615")]
     [Arguments("ulong", "9223372036854775808", "9223372036854775808")]
     [Arguments("System.Guid", "\"00000000-0000-0000-0000-000000000000\"", "00000000-0000-0000-0000-000000000000")]
@@ -295,6 +299,7 @@ public class IdInstanceTests
     [Arguments("A & <b> \"c\"", "A & <b> \"c\"")]
     [Arguments("first\nsecond\r\nthird\u2028fourth\u0085fifth", "first\nsecond\nthird\nfourth\nfifth")]
     [Arguments("</summary>\u0001\uD800x", "</summary>x")]
+    [Arguments("\U0001F600\uFFFF\uDE00 \tx\ry", "\U0001F600 \tx\ny")]
     public async Task Description_BecomesTheDocumentation(
         string description,
         string expected,

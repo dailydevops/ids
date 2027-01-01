@@ -90,6 +90,13 @@ public class IdInstanceCodeFixTests
         "/// <summary>The system &amp; more.</summary>\n    public static readonly OrderId A = new(1);",
         "[IdInstance(\"A\", 1, Description = \"The system & more.\")]"
     )]
+    [Arguments("int", "public static readonly OrderId A = new(int.MaxValue);", "[IdInstance(\"A\", int.MaxValue)]")]
+    [Arguments("int", "/// <summary>Broken.\n    public static readonly OrderId A = new(1);", "[IdInstance(\"A\", 1)]")]
+    [Arguments(
+        "int",
+        "/// <remarks>No summary.</remarks>\n    public static readonly OrderId A = new(1);",
+        "[IdInstance(\"A\", 1)]"
+    )]
     public async Task Refactoring_TurnsTheFieldIntoTheAttribute(
         string backing,
         string field,
@@ -131,6 +138,46 @@ public class IdInstanceCodeFixTests
         var actions = await CodeFixHarness.GetRefactoringsAsync(solution, " = ", cancellationToken);
 
         _ = await Assert.That(actions.Where(a => a.Title.Contains("IdInstance", StringComparison.Ordinal))).IsEmpty();
+    }
+
+    [Test]
+    // A constant of the ID itself is out of scope in an attribute of the type, so its value is written.
+    [Arguments(
+        "using NetEvolve.Ids;\n[Id<int>]\npublic partial struct OrderId\n{\n    private const int One = 1;\n    public static readonly OrderId A = new(One);\n}",
+        "using NetEvolve.Ids;\n[Id<int>]\n[IdInstance(\"A\", 1)]\npublic partial struct OrderId\n{\n    private const int One = 1;\n}"
+    )]
+    // The part with the field has no attribute of its own.
+    [Arguments(
+        "using NetEvolve.Ids;\n[Id<int>] public partial struct OrderId { }\n// part\npublic partial struct OrderId\n{\n    public static readonly OrderId A = new(1);\n}",
+        "using NetEvolve.Ids;\n[Id<int>] public partial struct OrderId { }\n// part\n[IdInstance(\"A\", 1)]\npublic partial struct OrderId\n{\n}"
+    )]
+    // The new attribute takes over the indentation.
+    [Arguments(
+        "using NetEvolve.Ids;\npublic partial class Outer\n{\n    [Id<int>]\n    public partial struct OrderId\n    {\n        public static readonly OrderId A = new(1);\n    }\n}",
+        "using NetEvolve.Ids;\npublic partial class Outer\n{\n    [Id<int>]\n    [IdInstance(\"A\", 1)]\n    public partial struct OrderId\n    {\n    }\n}"
+    )]
+    // Without the directive only the qualified name resolves.
+    [Arguments(
+        "[NetEvolve.Ids.Id<int>]\npublic partial struct OrderId\n{\n    public static readonly OrderId A = new(1);\n}",
+        "[NetEvolve.Ids.Id<int>]\n[global::NetEvolve.Ids.IdInstance(\"A\", 1)]\npublic partial struct OrderId\n{\n}"
+    )]
+    public async Task Refactoring_KeepsTheSurroundingsOfTheType(
+        string source,
+        string expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var solution = CodeFixHarness.CreateSolution(null, source, MarkerAttributes.Source);
+
+        var action = (
+            await CodeFixHarness.GetRefactoringsAsync(solution, "readonly OrderId", cancellationToken)
+        ).Single();
+        var changed = await CodeFixHarness.ApplyAsync(action, cancellationToken);
+
+        _ = await Assert
+            .That((await CodeFixHarness.GetSourcesAsync(changed, cancellationToken))[0])
+            .IsEqualTo(expected);
     }
 
     private static string Id(string backing, string? attributes, string members = "") =>

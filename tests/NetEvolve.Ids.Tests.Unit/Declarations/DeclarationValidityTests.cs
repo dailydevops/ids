@@ -77,4 +77,30 @@ public class DeclarationValidityTests
 
         _ = await Assert.That(DeclarationRules.Descriptors.Select(d => d.Id).Except(covered)).IsEmpty();
     }
+
+    // The compiler rejects the attribute on an enum. The model must still describe it as no struct instead of failing.
+    [Test]
+    public async Task Build_Enum_IsNoPlainPartialStruct(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (compilation, _) = GeneratorHarness.Run(
+            GeneratorHarness.CreateCompilation(
+                "EnumTests",
+                "using NetEvolve.Ids;\n[Id<int>] public enum OrderId { }",
+                cancellationToken: cancellationToken
+            ),
+            cancellationToken
+        );
+        var symbol = compilation.GetTypeByMetadataName("OrderId")!;
+        var attributes = IdDeclarationFactory.Scan(
+            symbol,
+            symbol.GetAttributes().Single().AttributeClass!.OriginalDefinition
+        );
+
+        var declaration = IdDeclarationFactory.Build(symbol, attributes, cancellationToken);
+
+        _ = await Assert.That(declaration.Keyword).IsEqualTo("type");
+        _ = await Assert.That(declaration.IsPartial).IsFalse();
+        _ = await Assert.That(DeclarationRules.IsValid(declaration)).IsFalse();
+    }
 }

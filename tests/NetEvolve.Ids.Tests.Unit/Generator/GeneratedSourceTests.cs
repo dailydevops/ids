@@ -205,6 +205,17 @@ public class GeneratedSourceTests
         }
     }
 
+    [Test]
+    public async Task EquatableArray_EqualsAnObject_ComparesTheItems()
+    {
+        var array = new EquatableArray<string>(["A", "B"]);
+
+        _ = await Assert.That(array.Equals((object)new EquatableArray<string>(["A", "B"]))).IsTrue();
+        _ = await Assert.That(array.Equals((object)new EquatableArray<string>(["A", "C"]))).IsFalse();
+        _ = await Assert.That(array.Equals((object)new EquatableArray<string>(["A"]))).IsFalse();
+        _ = await Assert.That(array.Equals("A")).IsFalse();
+    }
+
     private static IdDeclaration Declaration(string? ns)
     {
         var location = new SourceLocation(string.Empty, default, default);

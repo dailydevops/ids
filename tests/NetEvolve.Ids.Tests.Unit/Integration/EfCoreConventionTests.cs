@@ -3,6 +3,7 @@ namespace NetEvolve.Ids.Tests.Unit.Integration;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NetEvolve.Ids.Builders;
 using NetEvolve.Ids.Generator;
 using NetEvolve.Ids.Tests.Unit.Generator;
 
@@ -532,4 +533,11 @@ public class EfCoreConventionTests
                             or "System.Threading.Tasks.dll";
             })
             .Select(path => GeneratorHarness.CreateFileReference(path));
+
+    [Test]
+    [Arguments("Shop.Orders_2", "ShopOrders_2")]
+    [Arguments("", "")]
+    [Arguments(null, "")]
+    public async Task ToIdentifier_KeepsOnlyIdentifierCharacters(string? assemblyName, string expected) =>
+        _ = await Assert.That(EfCoreConventionSourceBuilder.ToIdentifier(assemblyName)).IsEqualTo(expected);
 }

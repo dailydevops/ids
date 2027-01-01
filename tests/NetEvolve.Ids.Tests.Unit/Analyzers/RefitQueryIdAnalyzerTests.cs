@@ -40,6 +40,9 @@ public class RefitQueryIdAnalyzerTests
         class WithCollection { public OrderId Order { get; set; } public List<OrderId> Orders { get; set; } = new(); }
         class Node { public Node? Next { get; set; } }
         class Formatted { [Query(Format = "D")] public OrderId Order { get; set; } }
+        class EmptyFormat { [Query(Format = "")] public OrderId Order { get; set; } }
+        class DataIgnored { [IgnoreDataMember] public OrderId Order { get; set; } }
+        class IgnoreDataMemberAttribute : Attribute { }
         class AsString { [Query(TreatAsString = true)] public OrderId Order { get; set; } }
         class WithDictionary { public OrderId Order { get; set; } public Dictionary<string, OrderId> Map { get; set; } = new(); }
         class Other { public string A { get; set; } = ""; }
@@ -92,6 +95,7 @@ public class RefitQueryIdAnalyzerTests
     [Arguments("[Get(\"/o\")] Task M(Nested filter);")]
     [Arguments("[Get(\"/o\")] Task M(NullableFilter filter);")]
     [Arguments("[Get(\"/o\")] Task M(AsString filter);")]
+    [Arguments("[Get(\"/o\")] Task M(EmptyFormat filter);")]
     [Arguments("[Get(\"/o\")] Task M(BaseFilter filter);")]
     [Arguments("[Post(\"/o\")] Task M([Query] Filter filter);")]
     [Arguments("[Get(\"/o/{filter.Name}\")] Task M(Filter filter);")]
@@ -137,6 +141,8 @@ public class RefitQueryIdAnalyzerTests
     [Arguments("[Post(\"/o\")] Task M(Filter body);")]
     [Arguments("[Get(\"/o\")] Task M(Declared filter);")]
     [Arguments("[Get(\"/o\")] Task M(Ignored filter);")]
+    [Arguments("[Get(\"/o\")] Task M(DataIgnored filter);")]
+    [Arguments("[Get(\"/o\")] Task M<T>(T filter);")]
     [Arguments("[Get(\"/o\")] Task M(Hidden filter);")]
     [Arguments("[Get(\"/o\")] Task M(Node node);")]
     [Arguments("[Get(\"/o\")] Task M(Formatted filter);")]

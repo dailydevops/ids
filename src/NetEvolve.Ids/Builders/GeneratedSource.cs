@@ -248,17 +248,10 @@ internal static class GeneratedSource
 
     /// <summary>
     /// The file header followed by one <see langword="using"/> directive per entry of <paramref name="usings"/>, so the
-    /// emitted code can use simple names. A <see cref="Using"/> with types is written only where
-    /// <paramref name="body"/> mentions one of them, as an unused directive is a diagnostic of its own. A name that a
+    /// emitted code can use simple names. A <see cref="Using"/> with types is written only where the file mentions one of
+    /// them, which <paramref name="mentions"/> says, as an unused directive is a diagnostic of its own. A name that a
     /// type of the consuming code could shadow (<see cref="Type"/>, <see cref="Guid"/>) and the ID itself stay fully
     /// qualified.
-    /// </summary>
-    internal static string CreateHeader(string body, params Using[] usings) =>
-        CreateHeader(token => body.IndexOf(token, StringComparison.Ordinal) >= 0, usings);
-
-    /// <summary>
-    /// <see cref="CreateHeader(string, Using[])"/> for a body that is not one string: <paramref name="mentions"/> says
-    /// whether it holds a term.
     /// </summary>
     internal static string CreateHeader(Func<string, bool> mentions, Using[] usings)
     {

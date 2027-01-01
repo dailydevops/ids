@@ -220,6 +220,126 @@ public class ForeignIdRecognitionTests
         _ = await Assert.That(ForeignIdFactory.Collect(compilation, cancellationToken).AsImmutableArray()).IsEmpty();
     }
 
+    // A type that carries the attribute but is written by hand: every member the generated code of this assembly uses must exist.
+    [Test]
+    [Arguments("", "", true)]
+    [Arguments("public Good(int value)", "internal Good(int value)", false)]
+    [Arguments("public Good(int value)", "public Good(long value)", false)]
+    [Arguments("public Good(int value)", "public Good(int value, int other)", false)]
+    [Arguments("public int Value { get; }", "internal int Value { get; }", false)]
+    [Arguments("public int Value { get; }", "public int Value { internal get; set; }", false)]
+    [Arguments("public int Value { get; }", "public int Value { set { } }", false)]
+    [Arguments("public int Value { get; }", "public static int Value { get; }", false)]
+    [Arguments("public int Value { get; }", "public long Value { get; }", false)]
+    [Arguments("public int Value { get; }", "public int Value;", false)]
+    [Arguments("explicit operator int(Good id)", "explicit operator long(Good id)", false)]
+    [Arguments("explicit operator Good(int value)", "explicit operator Good(long value)", false)]
+    public async Task Create_HandWrittenType_NeedsTheWholeShape(
+        string member,
+        string replacement,
+        bool expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(member);
+        var source = HandWritten("");
+        if (member.Length > 0)
+        {
+            source = source.Replace(member, replacement, StringComparison.Ordinal);
+        }
+
+        var model = Recognize(source, "Good", [], "Infra", cancellationToken);
+
+        _ = await Assert.That(model is not null).IsEqualTo(expected);
+    }
+
+    // Only the TryCreate of this generator says that the ID validates its value.
+    [Test]
+    [Arguments(
+        "[GeneratedCode(\"NetEvolve.Ids\", \"1.0\")] public static",
+        "int value, out Good id, out string error",
+        true
+    )]
+    [Arguments("public static", "int value, out Good id, out string error", false)]
+    [Arguments("[GeneratedCode(\"Other\", \"1.0\")] public static", "int value, out Good id, out string error", false)]
+    [Arguments("[System.Obsolete] public static", "int value, out Good id, out string error", false)]
+    [Arguments(
+        "[GeneratedCode(\"NetEvolve.Ids\", \"1.0\")] internal static",
+        "int value, out Good id, out string error",
+        false
+    )]
+    [Arguments("[GeneratedCode(\"NetEvolve.Ids\", \"1.0\")] public static", "int value, out Good id", false)]
+    [Arguments(
+        "[GeneratedCode(\"NetEvolve.Ids\", \"1.0\")] public static",
+        "long value, out Good id, out string error",
+        false
+    )]
+    [Arguments(
+        "[GeneratedCode(\"NetEvolve.Ids\", \"1.0\")] public static",
+        "int value, out int id, out string error",
+        false
+    )]
+    public async Task Create_TryCreate_CountsAsValidationOnlyWhenGenerated(
+        string modifiers,
+        string parameters,
+        bool expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(parameters);
+        var error = parameters.Contains("error", StringComparison.Ordinal) ? "error = \"\"; " : "";
+        var source = HandWritten($"{modifiers} bool TryCreate({parameters}) {{ id = default; {error}return true; }}");
+
+        var model = Recognize(source, "Good", [], "Infra", cancellationToken);
+
+        _ = await Assert.That(model!.HasValidate).IsEqualTo(expected);
+    }
+
+    // `protected internal` is accessible for a friend assembly, but the generated extensions could not name the type.
+    [Test]
+    public async Task Request_ForAnIdThatBreaksARule_GeneratesNoFileForIt(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var domain = GeneratorHarness.EmitDomain(
+            "Domain" + Guid.NewGuid().ToString("N"),
+            HandWritten("")
+                .Replace(
+                    "[Id<int>] public struct Good",
+                    "[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"Infra\")]\n"
+                        + "public class Outer { [Id<int>] protected internal struct Good",
+                    StringComparison.Ordinal
+                ) + "}",
+            cancellationToken: cancellationToken
+        );
+        var compilation = GeneratorHarness.CreateCompilation(
+            "Infra",
+            "using NetEvolve.Ids;\n[assembly: IdSupportEntityFramework<Outer.Good>]",
+            [.. GeneratorHarness.EfCoreReferences(), MetadataReference.CreateFromImage(domain)],
+            cancellationToken
+        );
+
+        var result = GeneratorHarness.Run(compilation, cancellationToken).Driver.GetRunResult();
+
+        _ = await Assert
+            .That(result.GeneratedTrees.Where(t => t.FilePath.Contains("Good", StringComparison.Ordinal)))
+            .IsEmpty();
+    }
+
+    private static string HandWritten(string member) => $$"""
+        using NetEvolve.Ids;
+        using System.CodeDom.Compiler;
+        [Id<int>] public struct Good
+        {
+            public Good(int value) { }
+            public int Value { get; }
+            public static explicit operator int(Good id) => 0;
+            public static explicit operator Good(int value) => default;
+            {{member}}
+        }
+        """;
+
     private static IdDeclaration? Recognize(
         string domainSource,
         string metadataName,

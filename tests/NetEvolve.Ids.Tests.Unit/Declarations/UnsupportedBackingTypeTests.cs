@@ -63,6 +63,26 @@ public class UnsupportedBackingTypeTests
     }
 
     [Test]
+    [Arguments("using Marker = NetEvolve.Ids;", "Marker::Id<decimal>", "decimal")]
+    // The name of the attribute has no type argument to point at, so the name of the ID is marked.
+    [Arguments("using DecimalId = NetEvolve.Ids.IdAttribute<decimal>;", "DecimalId", "ReleaseId")]
+    public async Task Diagnostic_UnsupportedBackingType_ThroughAnAlias_IsReported(
+        string directive,
+        string attribute,
+        string expected,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = $"{directive}\n[{attribute}] public partial struct ReleaseId;";
+
+        var result = Run(source, withIntegrations: false, [], cancellationToken);
+
+        var span = result.Diagnostics.Single(d => d.Id == "NEID0010").Location.SourceSpan;
+        _ = await Assert.That(source.Substring(span.Start, span.Length)).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task Diagnostic_LookAlikeUlidFromAnotherAssembly_IsReported(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
